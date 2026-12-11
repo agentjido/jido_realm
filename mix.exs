@@ -90,7 +90,7 @@ defmodule Jido.Realm.MixProject do
       {:jido, github: "agentjido/jido", ref: "aa61e26d50f8035dcffd9149515e60fcda9dcc6a"},
       {:sprites, "~> 0.2.4"},
       # Sprites 0.2.4 caps Cowlib at 2.19. Use the 2.22 security fixes.
-      {:cowlib, "~> 2.22.0", override: true},
+      {:cowlib, "~> 2.23.0", override: true},
 
       # Dev/Test
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
