@@ -188,9 +188,11 @@ defmodule Jido.Realm.Host.ActionSignalBoundaryTest do
     assert steps > 0
     assert File.read!(Path.join(ctx.sandbox.root, "site/current/index.txt")) == bytes
 
+    controller = ctx.deployment
+    monitor = Process.monitor(controller)
     assert :ok = Sandbox.destroy(ctx.sandbox)
     refute File.exists?(ctx.sandbox.root)
-    refute Process.alive?(ctx.deployment)
+    assert_receive {:DOWN, ^monitor, :process, ^controller, :normal}, 2_000
   end
 
   defp request(ctx, operation, data, resource_id \\ "draft", outcome \\ "succeeded") do
