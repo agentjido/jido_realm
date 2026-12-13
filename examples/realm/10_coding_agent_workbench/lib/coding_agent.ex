@@ -154,7 +154,7 @@ defmodule RealmWorkbench.BuildAction do
 
   defp requirements("phoenix"),
     do: """
-    Create a true Mix OTP project named :realm_hello. Pin Phoenix 1.8.17 and Bandit 1.15.0.
+    Create a true Mix OTP project named :realm_hello. Pin Phoenix 1.8.18 and Bandit 1.15.0.
     Use Phoenix.Router and `use Phoenix.Endpoint, otp_app: :realm_hello`.
     Start the endpoint under the application supervisor.
     Define all modules in lib/hello.ex. Define the controller before the router and the
