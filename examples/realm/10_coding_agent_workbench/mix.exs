@@ -18,7 +18,7 @@ defmodule RealmWorkbench.MixProject do
   defp deps do
     [
       {:jido_realm, path: "../../.."},
-      {:phoenix, "1.8.17"},
+      {:phoenix, "1.8.18"},
       {:bandit, "1.15.0"}
     ]
   end

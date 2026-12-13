@@ -278,7 +278,27 @@ defmodule Jido.Realm.Integration.NativePreviewTest do
   end
 
   @tag service: :stubborn
+  test "05.02 stop reports unconfirmed cleanup while a native child remains", ctx do
+    with_surviving_child(ctx, fn id ->
+      assert :cleanup_unconfirmed = reason(job(ctx, %{mode: :stop, name: id}))
+    end)
+  end
+
+  @tag service: :stubborn
   test "05.02 close keeps the lease while a native child remains", ctx do
+    with_surviving_child(ctx, fn _id ->
+      AgentJobs.rejected(ctx.agent, :close, :cleanup_unconfirmed, %{realm: :work})
+
+      Files.assert_rejected(ctx.agent, :create, "blocked.txt", :session_closed, %{
+        realm: :work,
+        content: "blocked"
+      })
+    end)
+  end
+
+  # Use a fresh group for each check. Erlexec can kill the child between
+  # two consecutive cleanup attempts after the leader exits.
+  defp with_surviving_child(ctx, check) do
     %{id: id} = started(ctx)
     [leader, child, _] = read_pids(ctx)
     marker = Path.join(Path.dirname(ctx.pids), "child-ready")
@@ -289,17 +309,11 @@ defmodule Jido.Realm.Integration.NativePreviewTest do
       assert {_, 0} = System.cmd("/bin/kill", ["-KILL", leader])
       assert eventually(fn -> not process_alive?(leader) end)
 
-      assert :cleanup_unconfirmed = reason(job(ctx, %{mode: :stop, name: id}))
-      AgentJobs.rejected(ctx.agent, :close, :cleanup_unconfirmed, %{realm: :work})
+      check.(id)
       assert process_alive?(child)
       assert File.dir?(ctx.placement)
       assert {:error, :not_found} = Preview.target(ctx.session, id, :reviewer)
       refute_received {:placement_released, :work, _}
-
-      Files.assert_rejected(ctx.agent, :create, "blocked.txt", :session_closed, %{
-        realm: :work,
-        content: "blocked"
-      })
     after
       if process_alive?(child), do: System.cmd("/bin/kill", ["-KILL", child])
     end

@@ -85,12 +85,14 @@ defmodule Jido.Realm.MixProject do
       {:telemetry, "~> 1.0"},
       # Enable the optional Bash backend in Shell.
       {:bash, "~> 0.6.0"},
-      {:erlexec, "~> 2.6.0"},
+      # Build the locked exec-port against the host libc. The default download
+      # uses the latest release and can require a newer glibc than the runner.
+      {:erlexec, "~> 2.6.0", system_env: [{"REBUILD_ERLEXEC", "1"}]},
       {:lua, "~> 1.0.2"},
       {:jido, github: "agentjido/jido", ref: "aa61e26d50f8035dcffd9149515e60fcda9dcc6a"},
       {:sprites, "~> 0.2.4"},
-      # Sprites 0.2.4 caps Cowlib at 2.19. Use the 2.22 security fixes.
-      {:cowlib, "~> 2.22.0", override: true},
+      # Sprites 0.2.4 caps Cowlib at 2.19. Keep the override for security fixes.
+      {:cowlib, "~> 2.23.0", override: true},
 
       # Dev/Test
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
