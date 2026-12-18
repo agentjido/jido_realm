@@ -87,7 +87,7 @@ defmodule Jido.Realm.MixProject do
       {:bash, "~> 0.6.0"},
       # Build the locked exec-port against the host libc. The default download
       # uses the latest release and can require a newer glibc than the runner.
-      {:erlexec, "~> 2.6.0", system_env: [{"REBUILD_ERLEXEC", "1"}]},
+      {:erlexec, "~> 2.7.0", system_env: [{"REBUILD_ERLEXEC", "1"}]},
       {:lua, "~> 1.0.2"},
       {:jido, github: "agentjido/jido", ref: "aa61e26d50f8035dcffd9149515e60fcda9dcc6a"},
       {:sprites, "~> 0.2.4"},
