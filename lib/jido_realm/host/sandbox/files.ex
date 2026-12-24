@@ -182,7 +182,7 @@ defmodule Jido.Realm.Host.Sandbox.Files do
   @spec delete(String.t(), String.t()) :: :ok | error()
   def delete(root, relative) do
     with {:ok, full} <- path(root, relative, :literal),
-         true <- full != root,
+         true <- Path.expand(full) != Path.expand(root),
          {:ok, stat} <- File.lstat(full) do
       if stat.type == :directory, do: remove_directory(full), else: File.rm(full)
     else
