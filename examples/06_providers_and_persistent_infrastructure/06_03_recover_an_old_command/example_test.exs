@@ -3,6 +3,7 @@ Code.require_file("support.exs", __DIR__)
 defmodule Jido.Realm.Host.Examples.RecoverOldCommandTest do
   use ExUnit.Case, async: false
   @moduletag :integration
+  @moduletag :example
 
   alias Jido.Realm.Host
   alias Jido.Realm.Host.{CommandRef, Error, InfrastructureRef}

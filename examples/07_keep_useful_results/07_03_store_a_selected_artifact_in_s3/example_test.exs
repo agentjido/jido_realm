@@ -5,6 +5,7 @@ defmodule Jido.Realm.Host.Examples.StoreS3ArtifactTest do
   use ExUnit.Case, async: false
 
   @moduletag :integration
+  @moduletag :example
   @moduletag :s3
   @moduletag :tmp_dir
   @moduletag capture_log: true

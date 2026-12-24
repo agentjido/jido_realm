@@ -3,6 +3,7 @@ Code.require_file("../06_03_recover_an_old_command/support.exs", __DIR__)
 defmodule Jido.Realm.Host.Examples.ExternalMaintainerTest do
   use ExUnit.Case, async: false
   @moduletag :integration
+  @moduletag :example
   @moduletag :tmp_dir
 
   import Jido.Realm.Host.Examples.RecoverySupport

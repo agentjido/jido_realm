@@ -9,6 +9,7 @@ defmodule Jido.Realm.Host.Examples.DeploymentRecoveryTest do
   alias Jido.Realm.Host.Examples.LifecycleSupport
 
   @moduletag :integration
+  @moduletag :example
   @moduletag :tmp_dir
 
   @verify_script ~S"""

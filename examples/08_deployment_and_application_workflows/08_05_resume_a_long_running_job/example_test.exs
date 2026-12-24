@@ -15,6 +15,7 @@ defmodule Jido.Realm.Host.Examples.ResumeJobTest do
   alias Jido.Realm.Host.Examples.{MachinePool, RecoveryHost, ResumeJob}
 
   @moduletag :integration
+  @moduletag :example
   @moduletag :tmp_dir
   @moduletag timeout: 120_000
 
