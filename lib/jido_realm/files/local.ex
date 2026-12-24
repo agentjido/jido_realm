@@ -18,6 +18,7 @@ defmodule Jido.Realm.Local do
   }
 
   @impl true
+  @doc false
   def run(root, operation, path, content) do
     root = Path.expand(root)
     components = String.split(path, "/")
@@ -33,10 +34,12 @@ defmodule Jido.Realm.Local do
 
   # Capture and writes take the same lock across sessions on this node.
   @spec with_lock(Path.t(), (-> result)) :: result | :aborted when result: term()
+  @doc false
   def with_lock(root, fun),
     do: :global.trans({{__MODULE__, Path.expand(root)}, self()}, fun, [node()])
 
   @spec captured_file(Path.t(), atom(), String.t()) :: :ok | {:ok, term()} | {:error, term()}
+  @doc false
   def captured_file(root, operation, path),
     do: run_locked(root, String.split(path, "/"), operation, nil)
 

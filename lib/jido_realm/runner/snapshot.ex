@@ -18,6 +18,7 @@ defmodule Jido.Realm.Runner.Snapshot do
              inputs: %{optional(String.t()) => term()}
            }}
           | {:error, term()}
+  @doc false
   def capture(root, inputs, toolchain, stage) do
     read = &Local.captured_file(root, &1, &2)
 

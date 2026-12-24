@@ -42,14 +42,18 @@ defmodule Jido.Realm.Files do
   }
 
   @spec grant(atom()) :: atom()
+  @doc false
   def grant(operation), do: Map.get(@grants, operation, operation)
   @spec capability(atom()) :: atom()
+  @doc false
   def capability(operation), do: Map.get(@capabilities, operation, :files)
   @spec mutating?(atom()) :: boolean()
+  @doc false
   def mutating?(operation), do: grant(operation) == :write and operation != :reconcile
 
   @spec execute({module(), term()}, atom(), String.t(), term()) ::
           {:ok, term()} | {:error, term()}
+  @doc false
   def execute({module, handle}, :consume, path, {chunk_size, consume}) do
     with :ok <- FilePath.validate(path),
          {:ok, stream} <- module.run(handle, :read_stream, path, chunk_size),
@@ -66,6 +70,7 @@ defmodule Jido.Realm.Files do
   def execute(_, _, _, _), do: {:error, :unsupported_file_operation}
 
   @spec validate_stream_options(term(), term()) :: :ok | {:error, :invalid_file_options}
+  @doc false
   def validate_stream_options(chunk_size, replace)
       when is_integer(chunk_size) and chunk_size in 1..1_048_576 and is_boolean(replace),
       do: :ok
@@ -73,6 +78,7 @@ defmodule Jido.Realm.Files do
   def validate_stream_options(_, _), do: {:error, :invalid_file_options}
 
   @spec validate_paths(atom(), term(), term()) :: :ok | {:error, :invalid_path}
+  @doc false
   def validate_paths(:rename, path, destination) do
     with :ok <- FilePath.validate(path), do: FilePath.validate(destination)
   end

@@ -6,6 +6,7 @@ defmodule Jido.Realm.Coding.Request do
   @limit 30_000
 
   @spec build(atom(), map(), String.t(), map()) :: {:ok, map()} | {:error, atom()}
+  @doc false
   def build(kind, params, id, checks) do
     with true <- is_binary(id) and byte_size(id) in 1..128,
          {:ok, request} <- options(kind, params, checks) do
@@ -25,6 +26,7 @@ defmodule Jido.Realm.Coding.Request do
           String.t(),
           String.t() | nil
         ) :: {:ok, map()} | {:error, atom()}
+  @doc false
   def check_entrypoint(runtime, path, opts, name, id, source_ref) do
     with true <- valid_source?(source_ref),
          {:ok, request} <- Runner.request(runtime, path, opts) do
@@ -36,6 +38,7 @@ defmodule Jido.Realm.Coding.Request do
   end
 
   @spec control(:bash | :check | :grep) :: :bash_command | :checked_source | :native_grep
+  @doc false
   def control(:bash), do: :bash_command
   def control(:check), do: :checked_source
   def control(:grep), do: :native_grep
@@ -119,6 +122,7 @@ defmodule Jido.Realm.Coding.Request do
         not String.contains?(command, <<0>>)
 
   @spec result(map(), {:ok, map()} | {:error, term()}) :: {:ok, map()} | {:error, term()}
+  @doc false
   def result(%{kind: :grep, limit: limit, cwd: cwd}, {:ok, result})
       when result.status in [:succeeded, :resource_limit] do
     matches =

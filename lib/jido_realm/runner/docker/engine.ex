@@ -16,6 +16,7 @@ defmodule Jido.Realm.Runner.Docker.Engine do
   @spec connect(keyword()) ::
           {:ok, %{docker: String.t(), prefix: [String.t()], network: term()}}
           | {:error, :runtime_unavailable}
+  @doc false
   def connect(opts) do
     with executable when is_binary(executable) <- System.find_executable("docker"),
          {:ok, prefix} <- context(opts[:context]) do
@@ -26,6 +27,7 @@ defmodule Jido.Realm.Runner.Docker.Engine do
   end
 
   @spec image_identity(config(), String.t()) :: {:ok, String.t()} | {:error, :image_unavailable}
+  @doc false
   def image_identity(config, image) do
     args = [
       "image",
@@ -46,10 +48,12 @@ defmodule Jido.Realm.Runner.Docker.Engine do
   end
 
   @spec create(config(), [String.t()], non_neg_integer(), reference() | nil) :: CLI.outcome()
+  @doc false
   def create(config, args, timeout, watch),
     do: command(config, ["container", "create" | args], timeout, watch)
 
   @spec boot(config(), String.t()) :: CLI.outcome()
+  @doc false
   def boot(config, name), do: command(config, ["container", "start", name])
 
   @spec attach(config(), String.t(), non_neg_integer(), reference() | nil) :: CLI.outcome()
@@ -60,10 +64,12 @@ defmodule Jido.Realm.Runner.Docker.Engine do
           reference() | nil,
           (binary(), boolean() -> any()) | nil
         ) :: CLI.outcome()
+  @doc false
   def attach(config, name, timeout, watch, on_output \\ nil),
     do: command(config, ["container", "start", "--attach", name], timeout, watch, on_output)
 
   @spec remove(config(), String.t()) :: :ok | {:error, :unknown}
+  @doc false
   def remove(config, name) do
     case command(config, ["container", "rm", "--force", "--volumes", name]) do
       {0, _} -> :ok
@@ -72,28 +78,33 @@ defmodule Jido.Realm.Runner.Docker.Engine do
   end
 
   @spec absent?(config(), String.t()) :: boolean()
+  @doc false
   def absent?(config, name) do
     args = ["container", "ls", "--all", "--filter", "name=^/#{name}$", "--format", "{{.Names}}"]
     command(config, args) == {0, ""}
   end
 
   @spec running?(config(), String.t()) :: boolean()
+  @doc false
   def running?(config, name),
     do:
       command(config, ["container", "inspect", "--format", "{{.State.Running}}", name]) ==
         {0, "true\n"}
 
   @spec logs(config(), String.t()) :: String.t()
+  @doc false
   def logs(config, name) do
     {_, output} = command(config, ["container", "logs", "--tail", "50", name])
     String.replace_invalid(output, "?")
   end
 
   @spec host_port(term()) :: {:ok, nil}
+  @doc false
   def host_port(_), do: {:ok, nil}
 
   @spec published_port(config(), String.t(), pos_integer(), term()) ::
           {:ok, 1..65_535} | {:error, :preview_port_unavailable}
+  @doc false
   def published_port(config, name, guest_port, _) do
     with {0, "127.0.0.1:" <> port} <-
            command(config, ["container", "port", name, "#{guest_port}/tcp"]),
@@ -105,6 +116,7 @@ defmodule Jido.Realm.Runner.Docker.Engine do
   end
 
   @spec preview_network(config()) :: :ok | {:error, :private_network_unavailable}
+  @doc false
   def preview_network(%{network: network} = config) when is_binary(network) and network != "" do
     if command(config, ["network", "inspect", "--format={{.Driver}}", "--", network]) ==
          {0, "bridge\n"},
@@ -115,12 +127,15 @@ defmodule Jido.Realm.Runner.Docker.Engine do
   def preview_network(_), do: {:error, :private_network_unavailable}
 
   @spec mount_options() :: String.t()
+  @doc false
   def mount_options, do: ",bind-recursive=disabled"
 
   @spec run_flags() :: [String.t()]
+  @doc false
   def run_flags, do: ["--network", "none", "--log-driver", "none"]
 
   @spec preview_flags(config(), term(), pos_integer()) :: [String.t()]
+  @doc false
   def preview_flags(config, _host_port, port) do
     [
       "--network",
@@ -135,6 +150,7 @@ defmodule Jido.Realm.Runner.Docker.Engine do
   end
 
   @spec staged_flags() :: [String.t()]
+  @doc false
   def staged_flags do
     [
       "--pull=never",
@@ -147,6 +163,7 @@ defmodule Jido.Realm.Runner.Docker.Engine do
   end
 
   @spec pinned_image(String.t(), String.t()) :: String.t()
+  @doc false
   def pinned_image(_image, identity), do: identity
 
   @spec command(config(), [String.t()]) :: CLI.outcome()
@@ -159,6 +176,7 @@ defmodule Jido.Realm.Runner.Docker.Engine do
           reference() | nil,
           (binary(), boolean() -> any()) | nil
         ) :: CLI.outcome()
+  @doc false
   def command(config, args, timeout \\ @timeout, watch \\ nil, on_output \\ nil),
     do: CLI.run(config.docker, config.prefix ++ args, timeout, watch, on_output: on_output)
 

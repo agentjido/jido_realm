@@ -7,6 +7,7 @@ defmodule Jido.Realm.Commands do
   @type grants :: :all | [atom()]
 
   @spec prepare(term()) :: %{optional(atom()) => map()}
+  @doc false
   def prepare(commands) when is_map(commands) do
     Map.filter(commands, fn
       {name, %{schema: schema, grant: grant, read: paths, run: handler}}
@@ -26,6 +27,7 @@ defmodule Jido.Realm.Commands do
   def prepare(_), do: %{}
 
   @spec available(map(), grants()) :: [%{name: atom(), schema: map()}]
+  @doc false
   def available(commands, grants) do
     for {name, command} <- Enum.sort(commands), allowed?(command, grants) do
       %{name: name, schema: Joi.to_json_schema(command.schema)}
@@ -40,6 +42,7 @@ defmodule Jido.Realm.Commands do
   @spec request(map(), term(), term(), grants()) ::
           {:ok, map()}
           | {:error, :command_unavailable | :permission_denied | :invalid_command_arguments}
+  @doc false
   def request(commands, name, input, grants) do
     with {:ok, command} <- Map.fetch(commands, name),
          true <- allowed?(command, grants),
@@ -53,6 +56,7 @@ defmodule Jido.Realm.Commands do
   end
 
   @spec run(map(), term(), {module(), term()}) :: term()
+  @doc false
   def run(command, input, binding) do
     command.run.(input, fn path ->
       if path in command.read,

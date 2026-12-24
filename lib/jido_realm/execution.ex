@@ -13,6 +13,7 @@ defmodule Jido.Realm.Execution do
         }
 
   @spec validate(term(), term()) :: :ok | {:error, :invalid_request_id | :invalid_run_options}
+  @doc false
   def validate(id, mode) do
     cond do
       not (is_binary(id) and byte_size(id) in 1..128) -> {:error, :invalid_request_id}
@@ -23,6 +24,7 @@ defmodule Jido.Realm.Execution do
 
   @spec prepare(map(), term(), keyword(), String.t(), grants()) ::
           {:ok, work()} | {:error, term()}
+  @doc false
   def prepare(_, {:prepared, request}, [], _id, _grants),
     do: {:ok, guest_run(request)}
 
@@ -112,6 +114,7 @@ defmodule Jido.Realm.Execution do
   end
 
   @spec options(term(), [atom()]) :: {:ok, map()} | {:error, :invalid_run_options}
+  @doc false
   def options(opts, keys) do
     with true <- Keyword.keyword?(opts),
          {:ok, options} <- Keyword.validate(opts, keys) do
@@ -136,6 +139,7 @@ defmodule Jido.Realm.Execution do
 
   @spec authorize(%{:required => [atom()], optional(atom()) => term()}, grants()) ::
           :ok | {:error, :permission_denied}
+  @doc false
   def authorize(%{required: required}, grants) do
     if Enum.all?(required, &Runner.allowed?(grants, &1)),
       do: :ok,
@@ -143,10 +147,12 @@ defmodule Jido.Realm.Execution do
   end
 
   @spec replay(map()) :: {:ok, map()} | {:error, term()}
+  @doc false
   def replay(%{mode: :background, request: %{id: id}}), do: {:ok, %{id: id}}
   def replay(%{reply: reply}), do: reply
 
   @spec adapter_request(String.t(), pos_integer(), map()) :: map()
+  @doc false
   def adapter_request(session_id, max_run_ms, %{timeout_ms: timeout} = request) do
     resource_id =
       :crypto.hash(:sha256, :erlang.term_to_binary({session_id, request.id}))
@@ -166,6 +172,7 @@ defmodule Jido.Realm.Execution do
   defp command_capability(_), do: {:error, :session_closed}
 
   @spec terminal_status(map(), {:ok, map()} | {:error, term()}, String.t()) :: map()
+  @doc false
   def terminal_status(_entry, {:ok, result}, _id), do: Map.put_new(result, :status, :succeeded)
 
   def terminal_status(entry, {:error, {:unknown, id}}, id),

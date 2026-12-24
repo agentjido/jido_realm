@@ -20,6 +20,7 @@ defmodule Jido.Realm.Host.Discovery do
         }
 
   @spec schema() :: Zoi.schema()
+  @doc false
   def schema do
     Zoi.map(
       %{
@@ -35,6 +36,7 @@ defmodule Jido.Realm.Host.Discovery do
   end
 
   @spec validate(settings()) :: :ok | :error
+  @doc false
   def validate(settings) do
     if Enum.all?(Map.get(settings, :exclude, []), &(&1 != "." and Schemas.relative_path?(&1))),
       do: :ok,
@@ -49,6 +51,7 @@ defmodule Jido.Realm.Host.Discovery do
              {:ok, [Entry.t()], non_neg_integer()} | {:error, term()}),
           (String.t(), non_neg_integer() -> {:ok, binary()} | {:error, term()})
         ) :: {:ok, [Entry.t()]} | {:error, term()}
+  @doc false
   def find(path, needle, settings, list, read) do
     settings = Map.merge(@defaults, settings)
     query = %{needle: needle, settings: settings, list: list, read: read}
