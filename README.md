@@ -289,8 +289,8 @@ Use `mode: :background` with a runner that reports bounded progress.
 Jido.Realm.run_status(context, :work, id)
 ```
 
-The host registers named commands with a schema and a grant.
-`Realm.commands/2` lists commands for the caller's grants. A guest command
+The host registers named commands with a schema and a grant in the
+`:commands` option of `Jido.Realm.Session.start_link/1`. `Realm.commands/2` lists commands for the caller's grants. A guest command
 runs a host-configured script or entry point. A trusted host callback receives
 the input and a reader limited to its approved paths. Its return value is
 in the result's `:value` field.
@@ -317,7 +317,7 @@ and private scratch space. The host can configure the runtime binary,
 flags, environment, toolchain probe, and check exit codes. Set `grep: true`
 to check for native ripgrep and make it available in the Bash guest.
 
-Set `coding: [bash: true]` to allow
+Set the session option `coding: [bash: true]` to allow
 `Realm.exec(context, :work, {:shell, :bash, "rg TODO lib"})` or the
 `Jido.Realm.Coding.Bash` action. Grant `:read` and `:run` to that binding.
 A host-approved check can use a Bash command or a program entry point.
@@ -396,9 +396,9 @@ services = %{
 ```
 
 Starting a service requires `:read`, `:run`, and `:service`. Stopping it
-requires `:service`. Opening or closing a route requires `:expose`. The
-host can also allow a public route with `:publish_preview` and a bounded
-`:ttl_ms` on `expose_port/5`. The gateway uses `Preview.target/3` or
+requires `:service`. Opening or closing a route requires `:expose`. With the
+`:publish_preview` grant, pass `access: :public` and a bounded `:ttl_ms` to
+`expose_port/5` for a public route. The gateway uses `Preview.target/3` or
 `Preview.public_target/2` to resolve each request.
 
 The adapter checks HTTP readiness before returning a service ID. A staged
@@ -435,6 +435,8 @@ preview_options = [
 # In an agent action with the Realm open
 {:ok, preview} = Jido.Realm.start_preview(context, :work, :native, "report")
 ```
+
+Starting a preview requires the `:preview`, `:run`, and `:read` grants.
 
 Reserve the port for this service. The executable, its scripts, and its
 configuration must come from a trusted host location outside agent-writable
