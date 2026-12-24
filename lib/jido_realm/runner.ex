@@ -42,8 +42,10 @@ defmodule Jido.Realm.Runner do
           optional(:publication_error) => term()
         }
 
+  @doc "Checks the runtime against the actual lease and returns the prepared state."
   @callback prepare(atom(), Jido.Realm.Provider.lease(), term()) ::
               {:ok, term()} | {:error, term()}
+  @doc "Runs a validated request with the host grants and returns a terminal result."
   @callback execute(term(), request(), :all | [atom()]) ::
               {:ok, result()} | {:error, term()}
   @doc "Returns the controls the adapter enforces for every run with this prepared state."
@@ -148,6 +150,7 @@ defmodule Jido.Realm.Runner do
     |> Map.put(:runners, runners)
   end
 
+  @doc "Returns whether the runner's `controls/1` lists every required control."
   @spec provides_controls?(module(), term(), [atom()]) :: boolean()
   def provides_controls?(_module, _state, []), do: true
 

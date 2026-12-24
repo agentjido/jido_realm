@@ -314,6 +314,7 @@ defmodule Jido.Realm.Host do
   def list(%Handle{lifetime: {:profile, _}} = ws), do: list(ws, ".")
   def list(ws), do: list(ws, "/")
 
+  @doc "Lists the entries under `path` in path order."
   def list(%Handle{lifetime: {:profile, _}} = ws, path), do: profile_file(ws, :list, path, [])
 
   def list(ws, path) do

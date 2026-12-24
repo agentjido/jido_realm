@@ -21,12 +21,18 @@ defmodule Jido.Realm.Session do
   @type result :: {:ok, map()} | {:error, term()}
   @type route_result :: {:ok, %{id: String.t(), url: String.t()}} | {:error, term()}
 
+  @doc """
+  Starts a session for a placement. Pass the `:provider`, and optionally
+  `:owner`, `:runners`, `:max_run_ms`, `:commands`, `:coding`, and `:services`.
+  """
   @spec start_link(keyword()) :: GenServer.on_start()
   def start_link(opts), do: GenServer.start_link(__MODULE__, opts)
 
+  @doc "Opens the placement. A different profile returns `{:error, :realm_profile_mismatch}`."
   @spec open(GenServer.server()) :: {:ok, info()} | {:error, term()}
   @spec open(GenServer.server(), profile()) :: {:ok, info()} | {:error, term()}
   def open(session, profile \\ :configured), do: call(session, {:open, profile}, :unknown)
+  @doc "Drains admitted operations and releases the placement."
   @spec close(GenServer.server()) :: :ok | {:error, term()}
   @spec close(GenServer.server(), profile()) :: :ok | {:error, term()}
   def close(session, profile \\ :configured), do: call(session, {:close, profile}, :unknown)

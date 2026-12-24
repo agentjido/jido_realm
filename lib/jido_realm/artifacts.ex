@@ -34,9 +34,11 @@ defmodule Jido.Realm.Artifacts do
   @type read_result ::
           {:ok, %{content: String.t(), headers: %{optional(String.t()) => String.t()}}}
           | {:error, :not_found}
+  @doc "Stores a captured bundle and returns a reference to the immutable version."
   @callback publish(term(), String.t(), bundle()) ::
               {:ok, artifact_reference()} | {:error, term()}
 
+  @doc "Starts an artifact store. Pass `:viewers` and `:max_artifacts`."
   @spec start_link(keyword()) :: GenServer.on_start()
   def start_link(opts), do: GenServer.start_link(__MODULE__, opts)
 

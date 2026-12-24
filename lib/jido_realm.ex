@@ -59,6 +59,10 @@ defmodule Jido.Realm do
   def exec(context, realm, request) when is_tuple(request),
     do: exec(context, realm, request, [])
 
+  @doc """
+  Runs a request with options, or a runtime and entry point with default options.
+  An unknown request tuple returns `{:error, :invalid_run_options}`.
+  """
   def exec(context, realm, {kind, _, _} = request, opts)
       when kind in [:entrypoint, :shell, :command] do
     with {:ok, opts} <- exec_options(opts) do
