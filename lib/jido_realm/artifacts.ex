@@ -31,21 +31,35 @@ defmodule Jido.Realm.Artifacts do
           media_type: String.t()
         }
   @type bundle :: %{optional(String.t()) => String.t()}
+  @type read_result ::
+          {:ok, %{content: String.t(), headers: %{optional(String.t()) => String.t()}}}
+          | {:error, :not_found}
+  @doc "Stores a captured bundle and returns a reference to the immutable version."
   @callback publish(term(), String.t(), bundle()) ::
               {:ok, artifact_reference()} | {:error, term()}
 
+  @doc "Starts an artifact store. Pass `:viewers` and `:max_artifacts`."
+  @spec start_link(keyword()) :: GenServer.on_start()
   def start_link(opts), do: GenServer.start_link(__MODULE__, opts)
 
   @doc "Stores a bundle and returns a reference to its immutable version."
+  @spec publish(GenServer.server(), String.t(), bundle()) ::
+          {:ok, artifact_reference()}
+          | {:error, :invalid_artifact_bundle | :artifact_too_large | :artifact_capacity}
   def publish(store, entrypoint, files), do: GenServer.call(store, {:publish, entrypoint, files})
 
   @doc "Reads one file as a host-authenticated viewer. Omit the path to read the entry page."
+  @spec read(GenServer.server(), term(), String.t()) :: read_result()
+  @spec read(GenServer.server(), term(), String.t(), String.t() | nil) :: read_result()
   def read(store, viewer, id, path \\ nil), do: GenServer.call(store, {:read, viewer, id, path})
 
   @doc "Revokes access to a previously published version."
+  @spec revoke(GenServer.server(), String.t()) :: :ok
   def revoke(store, id), do: GenServer.call(store, {:revoke, id})
 
   @doc false
+  @spec capture(String.t(), [String.t()], (String.t() -> {:ok, map()} | {:error, term()})) ::
+          {:ok, bundle()} | {:error, term()}
   def capture(entrypoint, paths, read) do
     with :ok <- validate_bundle(entrypoint, paths) do
       paths

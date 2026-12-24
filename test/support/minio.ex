@@ -39,7 +39,8 @@ defmodule Jido.Realm.TestSupport.Minio do
 
       ExUnit.after_suite(fn _ ->
         if Process.alive?(pid), do: Supervisor.stop(pid)
-        File.rm_rf!(directory)
+        # MinIO can still be writing as it stops; a leftover temp dir is harmless.
+        File.rm_rf(directory)
       end)
 
       {:ok, pid}

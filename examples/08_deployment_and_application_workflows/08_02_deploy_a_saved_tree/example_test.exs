@@ -9,6 +9,7 @@ defmodule Jido.Realm.Host.Examples.DeploySavedTreeTest do
   alias Jido.Realm.Host.Examples.LifecycleSupport
 
   @moduletag :integration
+  @moduletag :example
   @moduletag :tmp_dir
 
   @report_path "bin/report; v1.txt"

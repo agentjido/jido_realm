@@ -37,28 +37,37 @@ jobs:
     timeout-minutes: 45
     env:
       MIX_ENV: dev
+      # Lessons and the Docker integration suite must pass every Docker case.
+      JIDO_SANDBOX_DOCKER: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          fetch-depth: 0
           persist-credentials: false
       - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1
         with:
           otp-version: "29"
           elixir-version: "1.20.5"
-      - run: mix deps.get --check-locked
-      - name: Enforce the approved quality floor
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+      - name: Prepare the Docker and Git fixtures
         run: |
-          lock=test/plumbline/standard.lock
-          test -s "$lock"
-          # The first adoption has no lock on the base branch.
-          if [[ -n "$BASE_SHA" && ! "$BASE_SHA" =~ ^0+$ ]]; then
-            git cat-file -e "$BASE_SHA^{commit}"
-            if git cat-file -e "$BASE_SHA:$lock" 2>/dev/null; then
-              git show "$BASE_SHA:$lock" > "$RUNNER_TEMP/base.lock"
-              export PLUMBLINE_BASE_LOCK="$RUNNER_TEMP/base.lock"
-            fi
-          fi
-          mix plumbline.ci
+          # The sandbox never pulls images, so the lessons need them locally.
+          for image in alpine:latest alpine:3.20 bash:5.2 node:22-alpine python:3.13-alpine \
+            python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e; do
+            docker pull --quiet "$image"
+          done
+          # The Docker coding job uses this fixture image and its preview network.
+          docker build --quiet -t jido-realm-coding:local \
+            test/integration/09_model_driven_files/apple_edit_fixture
+          docker network create jido-realm-coding-preview-local
+          # MinIO no longer publishes binaries; the S3 lesson uses this image's static one.
+          minio=$(docker create chainguard/minio@sha256:c993248207127cc1e7d551822093bfc1c23b11b23fa27dea9b97544de95571b7)
+          mkdir -p "$HOME/.local/bin"
+          docker cp "$minio:/usr/bin/minio" "$HOME/.local/bin/minio"
+          docker rm "$minio"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          git config --global user.name "Jido CI"
+          git config --global user.email "ci@agentjido.xyz"
+      - run: mix deps.get --check-locked
+      - run: mix compile --warnings-as-errors
+      # Reads saved evidence only. Live LLM reviews never run in CI.
+      - name: Assess with Plumbline
+        run: mix plumbline

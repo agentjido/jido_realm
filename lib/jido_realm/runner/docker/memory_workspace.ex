@@ -2,6 +2,11 @@ defmodule Jido.Realm.Runner.Docker.MemoryWorkspace do
   @moduledoc false
 
   alias Jido.Realm.Runner
+  alias Jido.Realm.Runner.Docker.Engine
+
+  @typedoc "Declared output paths with the revision each one must still match."
+  @type outputs :: [{String.t(), String.t() | nil}]
+  @type workspace :: %{inputs: [String.t()], outputs: outputs(), stdin: binary()}
 
   @file_budget 1_048_576
   @wire_budget 4 * div(@file_budget + 2, 3) + 4 * 32 + 6
@@ -41,6 +46,11 @@ defmodule Jido.Realm.Runner.Docker.MemoryWorkspace do
   done
   """
 
+  @spec capture(
+          {module(), term()},
+          Runner.request(),
+          ({module(), term()}, String.t() -> {:ok, iodata()} | {:error, term()})
+        ) :: {:ok, workspace()} | {:error, term()}
   def capture(binding, request, read_bytes) do
     paths = Enum.uniq([request.entrypoint | request.inputs || []])
     roots = Enum.map(paths, &Runner.rooted(request.cwd, &1))
@@ -88,6 +98,15 @@ defmodule Jido.Realm.Runner.Docker.MemoryWorkspace do
     end
   end
 
+  @spec command(
+          %{
+            required(:binary) => String.t(),
+            required(:flags) => [String.t()],
+            optional(atom()) => term()
+          },
+          Runner.request(),
+          workspace()
+        ) :: {[String.t()], String.t(), [String.t()]}
   def command(config, request, workspace) do
     mounts = ["--tmpfs", "/workspace:rw,exec,nosuid,nodev,size=16m,mode=1777"]
     inputs = Enum.map(workspace.inputs, &("./" <> &1))
@@ -97,6 +116,10 @@ defmodule Jido.Realm.Runner.Docker.MemoryWorkspace do
     {mounts, "/bin/sh", args ++ ["--", "./" <> request.cwd] ++ outputs ++ ["--" | runtime]}
   end
 
+  @spec attach(Engine.config(), Runner.request(), String.t(), binary(), reference() | nil) ::
+          {:exited, binary(), binary()}
+          | {:resource_limit | :timed_out, binary()}
+          | {:error, :unknown | :runtime_launch_failed}
   def attach(config, request, name, stdin, watch) do
     args = config.prefix ++ ["container", "start", "--attach", "--interactive", name]
     deadline = System.monotonic_time(:millisecond) + request.timeout_ms
@@ -150,6 +173,7 @@ defmodule Jido.Realm.Runner.Docker.MemoryWorkspace do
     end
   end
 
+  @spec publish({module(), term()}, outputs(), Runner.result(), binary()) :: Runner.result()
   def publish(binding, outputs, %{status: :succeeded} = result, files) do
     case decode(outputs, :binary.split(files, "\n", [:global]), %{}, 0) do
       {:ok, drafts} -> Runner.publish(drafts, binding, result)

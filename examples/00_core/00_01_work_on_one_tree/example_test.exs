@@ -3,6 +3,7 @@ Code.require_file("example.ex", __DIR__)
 defmodule Jido.Realm.Host.Examples.ReportTest do
   use ExUnit.Case, async: false
   @moduletag :integration
+  @moduletag :example
 
   alias Jido.Realm.Host
   alias Jido.Realm.Host.Examples.Report

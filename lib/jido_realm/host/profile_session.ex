@@ -10,6 +10,13 @@ defmodule Jido.Realm.Host.ProfileSession do
   @stop_grace 1_250
   @default_write_stream_bytes 64 * 1024 * 1024
 
+  @type handle :: {pid(), :atomics.atomics_ref()}
+
+  @spec start(
+          {String.t(), pid(), map(), Jido.VFS.Capture.t() | nil,
+           Jido.Realm.Host.InfrastructureRef.t() | nil},
+          non_neg_integer()
+        ) :: {:ok, {:profile, handle()}} | {:error, term()}
   def start({id, owner, profile, capture, infrastructure}, timeout) do
     # The handle retains a release confirmation even after its controller stops.
     release = :atomics.new(1, signed: false)
@@ -34,14 +41,20 @@ defmodule Jido.Realm.Host.ProfileSession do
       {:error, :cleanup_unconfirmed}
   end
 
+  @spec start_link(
+          {String.t(), pid(), map(), Jido.Realm.Host.InfrastructureRef.t() | nil, pid(),
+           integer(), :atomics.atomics_ref()}
+        ) :: GenServer.on_start()
   def start_link(args), do: GenServer.start_link(__MODULE__, args)
 
+  @spec call(pid(), term()) :: term()
   def call(pid, message) do
     GenServer.call(pid, message, :infinity)
   catch
     :exit, _ -> {:error, :closed}
   end
 
+  @spec close(handle(), non_neg_integer()) :: :ok | {:error, :cleanup_unconfirmed}
   def close({pid, release}, timeout) do
     if :atomics.get(release, 1) == 1,
       do: :ok,

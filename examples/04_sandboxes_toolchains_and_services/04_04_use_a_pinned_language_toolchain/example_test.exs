@@ -3,6 +3,7 @@ Code.require_file("../../05_lifecycle/support.exs", __DIR__)
 defmodule Jido.Realm.Host.Examples.PinnedToolchainTest do
   use ExUnit.Case, async: false
   @moduletag :integration
+  @moduletag :example
   @moduletag :tmp_dir
 
   if System.get_env("JIDO_SANDBOX_DOCKER") != "1" do

@@ -8,10 +8,13 @@ defmodule Jido.Realm.Host.Deploy.OTP do
   This local spike uses the installed ERTS. It does not replace ERTS or make a
   release permanent. Failed installation can cause OTP to restart the target.
   """
-  alias Jido.Realm.Host.Deploy.{Artifact, Snapshot, Target}
+  alias Jido.Realm.Host.Deploy.{Artifact, Plan, Snapshot, Source, Target}
   alias Jido.Realm.Host.Sandbox
 
   @doc "Projects an OTP release into the sandbox and starts its target runtime."
+  @spec start(Sandbox.t(), String.t(), Artifact.t()) :: {:ok, Target.t()} | {:error, term()}
+  @spec start(Sandbox.t(), String.t(), Artifact.t(), keyword()) ::
+          {:ok, Target.t()} | {:error, term()}
   def start(sandbox, name, %Artifact{kind: :otp} = artifact, opts \\ []) do
     path = Keyword.get(opts, :path, name)
 
@@ -70,6 +73,7 @@ defmodule Jido.Realm.Host.Deploy.OTP do
   end
 
   @doc "Reconnects target control after an OTP restart. It does not restore lost process state."
+  @spec reconnect(Target.t()) :: {:ok, Target.t()} | {:error, {:reconnect, term()}}
   def reconnect(%Target{kind: :otp} = target) do
     with {:ok, pid} when is_pid(pid) <- call(target, :erlang, :whereis, [:release_handler]),
          {:ok, releases} <- call(target, :release_handler, :which_releases, []),
@@ -97,6 +101,7 @@ defmodule Jido.Realm.Host.Deploy.OTP do
   end
 
   @doc "Reads release identity and runtime state from the target release handler."
+  @spec inspect(Target.t()) :: {:ok, %{identity: map(), runtime: map()}} | {:error, term()}
   def inspect(target) do
     with {:ok, observation} <- call(target, :jido_realm_deploy_target, :identity, []) do
       {:ok, %{identity: Map.take(observation, [:generation, :release]), runtime: observation}}
@@ -133,6 +138,8 @@ defmodule Jido.Realm.Host.Deploy.OTP do
   end
 
   @doc "Stages and installs an OTP release. The caller receives progress evidence."
+  @spec execute(Target.t(), Plan.t(), Source.notify()) ::
+          {:ok, map()} | {:error, term()} | {:recovery_required, term()}
   def execute(target, plan, notify) do
     with :ok <- stage(target, plan.artifact, plan.id),
          _ <- notify.(:stage, :verified) do
@@ -218,6 +225,7 @@ defmodule Jido.Realm.Host.Deploy.OTP do
   end
 
   @doc "Calls a function on the target through the sandbox control channel."
+  @spec call(Target.t(), module(), atom(), [term()]) :: {:ok, term()} | {:error, term()}
   def call(target, module, function, args),
     do: Sandbox.call(target.sandbox, target.service, module, function, args, 10_000)
 

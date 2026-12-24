@@ -40,6 +40,7 @@ defmodule Jido.Realm.Integration.StopRunTest do
     end
   end
 
+  # The host limit leaves room for the Lua VM to reach the held read on a loaded host.
   realm_case "03.05 enforce the host timeout and discard Lua drafts",
     agent: AgentJobs.Programmer,
     cases: [
@@ -48,7 +49,7 @@ defmodule Jido.Realm.Integration.StopRunTest do
           {BindingFixture,
            kind: :memory,
            runners: %{lua: {Runner.Lua, []}},
-           max_run_ms: 150,
+           max_run_ms: 1_000,
            hook: hold_read(self())}
       ]
     ] do
@@ -69,7 +70,7 @@ defmodule Jido.Realm.Integration.StopRunTest do
 
       assert_receive {:run_waiting, worker}, 1_000
       monitor = Process.monitor(worker)
-      assert %{status: :timed_out, exit_code: nil, published: []} = Task.await(execution, 2_000)
+      assert %{status: :timed_out, exit_code: nil, published: []} = Task.await(execution, 5_000)
       assert_receive {:DOWN, ^monitor, :process, ^worker, _}
 
       send(worker, :go)

@@ -3,6 +3,7 @@ defmodule Jido.Realm.Application do
   use Application
 
   @doc "Starts the Realm controller supervisors and registries."
+  @spec start(Application.start_type(), term()) :: {:ok, pid()} | {:error, term()}
   def start(_, _) do
     Supervisor.start_link(
       [

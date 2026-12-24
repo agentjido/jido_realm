@@ -17,8 +17,11 @@ defmodule Jido.Realm.Host.Deploy.Snapshot do
           entries: %{String.t() => entry()},
           directories: [String.t()] | nil
         }
+  @type directory_error :: :invalid_snapshot | {:unsupported_file, String.t()} | File.posix()
 
   @doc "Creates a snapshot from relative paths, bytes, and file modes. Conflicting paths are refused."
+  @spec new(map()) :: {:ok, t()} | {:error, :invalid_snapshot}
+  @spec new(map(), keyword()) :: {:ok, t()} | {:error, :invalid_snapshot}
   def new(entries, opts \\ []) when is_map(entries), do: build(entries, nil, opts)
 
   defp build(entries, directories, opts) do
@@ -77,6 +80,8 @@ defmodule Jido.Realm.Host.Deploy.Snapshot do
     do: not Map.has_key?(entries, parent) and no_file_parent?(Path.dirname(parent), entries)
 
   @doc "Captures regular files from a directory. Symbolic links and special files are refused."
+  @spec from_directory(Path.t()) :: {:ok, t()} | {:error, directory_error()}
+  @spec from_directory(Path.t(), keyword()) :: {:ok, t()} | {:error, directory_error()}
   def from_directory(directory, opts \\ []) do
     with {:ok, entries} <- read_tree(Path.expand(directory), "", %{}), do: new(entries, opts)
   end
@@ -110,6 +115,7 @@ defmodule Jido.Realm.Host.Deploy.Snapshot do
   refused. The optional `:id` is the caller's source identity, not a VFS revision.
   Without `:id`, the content digest is used, as in `new/2`.
   """
+  @spec from_capture(Jido.VFS.Capture.t()) :: {:ok, t()} | {:error, :invalid_capture}
   @spec from_capture(Jido.VFS.Capture.t(), keyword()) :: {:ok, t()} | {:error, :invalid_capture}
   def from_capture(capture, opts \\ [])
 
@@ -154,6 +160,7 @@ defmodule Jido.Realm.Host.Deploy.Snapshot do
         capture_parent?(Path.dirname(path), entries)
 
   @doc "Checks snapshot paths, modes, and content digest."
+  @spec valid?(term()) :: boolean()
   def valid?(%__MODULE__{entries: entries} = snapshot) when is_map(entries) do
     case build(entries, Map.get(snapshot, :directories), id: snapshot.id) do
       {:ok, rebuilt} -> rebuilt.digest == snapshot.digest
@@ -164,6 +171,7 @@ defmodule Jido.Realm.Host.Deploy.Snapshot do
   def valid?(_), do: false
 
   @doc "Writes a valid snapshot into a new sandbox directory and checks the resulting files."
+  @spec project(t(), Sandbox.t(), String.t()) :: :ok | {:error, term()}
   def project(%__MODULE__{} = snapshot, sandbox, relative) do
     with :ok <- Sandbox.authorize(sandbox, :write),
          true <- valid?(snapshot),
@@ -184,6 +192,7 @@ defmodule Jido.Realm.Host.Deploy.Snapshot do
   end
 
   @doc false
+  @spec ensure_directories(t(), Sandbox.t(), String.t()) :: :ok | {:error, term()}
   def ensure_directories(snapshot, sandbox, relative) do
     Enum.reduce_while(Map.get(snapshot, :directories) || [], :ok, fn path, :ok ->
       case Sandbox.mkdir(sandbox, Path.join(relative, path)) do
@@ -203,6 +212,7 @@ defmodule Jido.Realm.Host.Deploy.Snapshot do
   end
 
   @doc "Checks that a directory has exactly the snapshot content and file modes."
+  @spec verify(t(), Path.t()) :: :ok | {:error, :content_mismatch}
   def verify(%__MODULE__{directories: directories} = snapshot, directory)
       when is_list(directories) do
     if valid?(snapshot),
@@ -218,6 +228,7 @@ defmodule Jido.Realm.Host.Deploy.Snapshot do
   end
 
   @doc "Checks tracked entries in a host-side directory. Use verify_tracked/3 for Sandbox files."
+  @spec verify_tracked(t(), Path.t()) :: :ok | {:error, {:source_changed, String.t()}}
   def verify_tracked(snapshot, directory),
     do:
       Sandbox.Files.verify(
@@ -229,6 +240,7 @@ defmodule Jido.Realm.Host.Deploy.Snapshot do
       )
 
   @doc "Checks tracked entries through Sandbox. Generated files and directories are permitted."
+  @spec verify_tracked(t(), Sandbox.t(), String.t()) :: :ok | {:error, term()}
   def verify_tracked(snapshot, sandbox, relative),
     do:
       Sandbox.verify_files(
@@ -240,6 +252,7 @@ defmodule Jido.Realm.Host.Deploy.Snapshot do
       )
 
   @doc "Checks that a path is relative and has no empty, current, or parent components."
+  @spec valid_path?(term()) :: boolean()
   def valid_path?(path) when is_binary(path) do
     path != "" and Path.type(path) == :relative and not String.contains?(path, ["\\", <<0>>]) and
       Enum.all?(String.split(path, "/"), &(&1 not in ["", ".", ".."]))

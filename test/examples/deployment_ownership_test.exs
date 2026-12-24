@@ -22,7 +22,7 @@ defmodule Jido.Realm.Host.DeploymentOwnershipTest do
     {task, _} = :sys.get_state(controller).task
     monitor = Process.monitor(task.pid)
     wait_for_command(sandbox)
-    :erlang.suspend_process(task.pid)
+    suspend_in_sandbox_call(sandbox, task.pid)
     Process.exit(controller, :kill)
     ref = Process.monitor(controller)
     assert_receive {:DOWN, ^ref, :process, ^controller, _}
@@ -77,6 +77,30 @@ defmodule Jido.Realm.Host.DeploymentOwnershipTest do
     assert_receive {:DOWN, ^monitor, :process, ^owner, :normal}
     assert {:error, :stale_deployment} = Sandbox.write(handle, "marker", "bad")
     assert {:ok, _} = Sandbox.claim_deployment(sandbox, {sandbox.id, "app"})
+  end
+
+  # OTP 29 loses a suspended process whose receive timeout falls due during
+  # the suspension (erlang/otp#12300). The worker polls with Process.sleep(10),
+  # so hold the sandbox until the worker waits in its 30-second status call.
+  defp suspend_in_sandbox_call(sandbox, pid) do
+    :sys.suspend(sandbox.pid)
+    wait_for_call(pid)
+    :erlang.suspend_process(pid)
+    :sys.resume(sandbox.pid)
+  end
+
+  defp wait_for_call(pid, remaining \\ 200)
+  defp wait_for_call(_, 0), do: flunk("The worker did not call the sandbox")
+
+  defp wait_for_call(pid, remaining) do
+    case Process.info(pid, :current_function) do
+      {:current_function, {:gen, :do_call, 4}} ->
+        :ok
+
+      _ ->
+        Process.sleep(5)
+        wait_for_call(pid, remaining - 1)
+    end
   end
 
   defp wait_for_command(sandbox, remaining \\ 200)

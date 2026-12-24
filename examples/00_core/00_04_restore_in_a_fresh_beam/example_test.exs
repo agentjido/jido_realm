@@ -3,6 +3,7 @@ Code.require_file("example.ex", __DIR__)
 defmodule Jido.Realm.Host.Examples.PersistedReportTest do
   use ExUnit.Case, async: false
   @moduletag :integration
+  @moduletag :example
   @moduletag :tmp_dir
   @moduletag timeout: 60_000
 

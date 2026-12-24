@@ -5,6 +5,7 @@ Code.require_file("machine_provider.ex", __DIR__)
 defmodule Jido.Realm.Host.Examples.PersistentMachineTest do
   use ExUnit.Case, async: false
   @moduletag :integration
+  @moduletag :example
   @moduletag :tmp_dir
 
   alias Jido.Realm.Host

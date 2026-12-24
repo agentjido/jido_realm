@@ -4,6 +4,7 @@ Code.require_file("../../05_lifecycle/support.exs", __DIR__)
 defmodule Jido.Realm.Host.Examples.AppleContainerTest do
   use ExUnit.Case, async: false
   @moduletag :integration
+  @moduletag :example
   @moduletag :tmp_dir
 
   if System.get_env("JIDO_SANDBOX_APPLE") != "1",

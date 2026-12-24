@@ -1,9 +1,14 @@
 defmodule Jido.Realm.Host.Deploy.Source do
   @moduledoc "Source deployment with versioned directories and an atomic current link switch."
-  alias Jido.Realm.Host.Deploy.{Recipe, Snapshot}
+  alias Jido.Realm.Host.Deploy.{Plan, Recipe, Snapshot, Target}
   alias Jido.Realm.Host.Sandbox
 
+  @type notify :: (atom(), term() -> term())
+
   @doc "Reads the active source link and service state."
+  @spec inspect(Target.t()) ::
+          {:ok, %{identity: map(), runtime: {:ok, map()} | {:error, term()} | nil}}
+          | {:error, term()}
   def inspect(target) do
     with {:ok, _} <- Sandbox.location(target.sandbox, target.path) do
       current =
@@ -25,6 +30,10 @@ defmodule Jido.Realm.Host.Deploy.Source do
   end
 
   @doc "Prepares the source payload, switches the active link, and runs the recipe checks."
+  @spec execute(Target.t(), Plan.t(), notify()) ::
+          {:ok, map()}
+          | {:error, %{phase: :prepare, reason: term()}}
+          | {:recovery_required, %{phase: :activate | :verify, reason: term()}}
   def execute(target, plan, notify) do
     recipe = plan.recipe || %Recipe{}
     relative = Path.join([target.path, "releases", plan.id])

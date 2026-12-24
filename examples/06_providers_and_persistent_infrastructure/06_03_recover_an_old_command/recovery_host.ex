@@ -379,6 +379,9 @@ defmodule Jido.Realm.Host.Examples.RecoveryHost do
       "64m",
       "--log-driver",
       "none",
+      # Without capabilities, only the tree's owner can write to the bind mount.
+      "--user",
+      host_user(),
       "--mount",
       "type=bind,source=" <> state.tree <> ",target=/workspace,bind-recursive=disabled",
       "--entrypoint",
@@ -386,6 +389,12 @@ defmodule Jido.Realm.Host.Examples.RecoveryHost do
       state.pool.image
       | args
     ])
+  end
+
+  defp host_user do
+    {uid, 0} = System.cmd("id", ["-u"])
+    {gid, 0} = System.cmd("id", ["-g"])
+    String.trim(uid) <> ":" <> String.trim(gid)
   end
 
   defp exited?(pool, job), do: match?({:ok, _, {:exited, _}}, inspect_job(pool, job))

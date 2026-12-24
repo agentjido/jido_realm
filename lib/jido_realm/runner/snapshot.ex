@@ -5,6 +5,19 @@ defmodule Jido.Realm.Runner.Snapshot do
 
   @max_bytes 4_194_304
 
+  @spec capture(
+          Path.t(),
+          %{files: [String.t()], directories: [String.t()]},
+          map(),
+          Path.t()
+        ) ::
+          {:ok,
+           %{
+             source_ref: String.t(),
+             toolchain: map(),
+             inputs: %{optional(String.t()) => term()}
+           }}
+          | {:error, term()}
   def capture(root, inputs, toolchain, stage) do
     read = &Local.captured_file(root, &1, &2)
 

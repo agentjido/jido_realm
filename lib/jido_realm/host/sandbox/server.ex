@@ -12,10 +12,18 @@ defmodule Jido.Realm.Host.Sandbox.Server do
   @write_files [:mkdir, :delete, :replace_link, :move, :write_checked]
   @file_operations @read_files ++ @write_files
 
+  @type init_arg ::
+          {String.t(), {:owned | :checkout, String.t()}, Jido.Realm.Host.Policy.t(), module(),
+           keyword(), pid() | nil}
+  @type state :: map() | {:failed_open, String.t()}
+
+  @spec start_link(init_arg()) :: GenServer.on_start()
   def start_link(args), do: GenServer.start_link(__MODULE__, args)
 
+  @spec format_status(map()) :: map()
   def format_status(status), do: CommandIO.redact_status(status)
 
+  @spec init(init_arg()) :: {:ok, state()} | {:stop, term()}
   def init({id, root_spec, policy, backend, opts, owner}) do
     Process.flag(:trap_exit, true)
     owner_monitor = if is_pid(owner), do: Process.monitor(owner)
@@ -70,6 +78,8 @@ defmodule Jido.Realm.Host.Sandbox.Server do
     with {:ok, key} <- Files.checkout_key(root), do: {:ok, root, key}
   end
 
+  @spec handle_call(term(), GenServer.from(), state()) ::
+          {:reply, term(), state()} | {:stop, :normal, :ok, state()}
   def handle_call(_, _, {:failed_open, _} = state),
     do: {:reply, {:error, :cleanup_unconfirmed}, state}
 
@@ -307,6 +317,7 @@ defmodule Jido.Realm.Host.Sandbox.Server do
     end
   end
 
+  @spec handle_info(term(), state()) :: {:noreply, state()} | {:stop, :normal, state()}
   def handle_info(:release_failed_root, {:failed_open, root} = state) do
     case File.rm_rf(root) do
       {:ok, _} ->
@@ -418,6 +429,7 @@ defmodule Jido.Realm.Host.Sandbox.Server do
   def handle_info(:release_owner_resources, state), do: release_owner_resources(state)
 
   def handle_info(_, state), do: {:noreply, state}
+  @spec terminate(term(), state()) :: term()
   def terminate(:normal, {:failed_open, _}), do: :ok
   def terminate(_, {:failed_open, root}), do: File.rm_rf(root)
   def terminate(_, state), do: cleanup(state)

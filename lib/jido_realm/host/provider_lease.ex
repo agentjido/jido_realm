@@ -7,6 +7,10 @@ defmodule Jido.Realm.Host.ProviderLease do
 
   @retry_ms 1_000
 
+  @type handle :: {pid(), :atomics.atomics_ref()}
+
+  @spec start({module(), term()}, map()) ::
+          {:ok, handle(), Provider.lease()} | {:error, :operation_failed}
   def start({module, options}, scope) do
     lease = %{
       id: "lease-" <> Base.url_encode64(:crypto.strong_rand_bytes(24), padding: false),
@@ -23,14 +27,17 @@ defmodule Jido.Realm.Host.ProviderLease do
     end
   end
 
+  @spec start_link({Provider.lease(), module(), term(), map()}) :: GenServer.on_start()
   def start_link(args), do: GenServer.start_link(__MODULE__, args)
 
+  @spec confirm(handle(), integer()) :: :ok | {:error, :open_timeout}
   def confirm({pid, _}, deadline) do
     GenServer.call(pid, :confirm, max(0, deadline - now()))
   catch
     :exit, _ -> {:error, :open_timeout}
   end
 
+  @spec release(handle()) :: :ok | {:error, :cleanup_unconfirmed}
   def release({pid, confirmation}) do
     GenServer.call(pid, :release, :infinity)
   catch
@@ -38,6 +45,7 @@ defmodule Jido.Realm.Host.ProviderLease do
       if :atomics.get(confirmation, 1) == 1, do: :ok, else: {:error, :cleanup_unconfirmed}
   end
 
+  @spec available?(handle()) :: boolean()
   def available?({pid, _}), do: Process.alive?(pid)
 
   @impl true

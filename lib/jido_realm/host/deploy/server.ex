@@ -1,14 +1,26 @@
 defmodule Jido.Realm.Host.Deploy.Server do
   @moduledoc false
   use GenServer, restart: :temporary
-  alias Jido.Realm.Host.Deploy.{Plan, Recipe, Snapshot}
+  alias Jido.Realm.Host.Deploy.{Plan, Recipe, Snapshot, Target}
 
+  @type state :: %{
+          target: Target.t(),
+          execution_sandbox: Jido.Realm.Host.Sandbox.t(),
+          plans: %{optional(String.t()) => Plan.t()},
+          operations: %{optional(String.t()) => map()},
+          task: {Task.t(), String.t()} | nil,
+          blocked_by: String.t() | nil,
+          sandbox_monitor: reference()
+        }
+
+  @spec start_link({term(), Target.t()}) :: GenServer.on_start()
   def start_link({key, target}),
     do:
       GenServer.start_link(__MODULE__, {key, target},
         name: {:via, Registry, {Jido.Realm.Host.Deploy.Registry, key}}
       )
 
+  @spec init({term(), Target.t()}) :: {:ok, state()} | {:stop, term()}
   def init({key, target}) do
     with {:ok, sandbox} <- Jido.Realm.Host.Sandbox.claim_deployment(target.sandbox, key) do
       {:ok,
@@ -26,6 +38,7 @@ defmodule Jido.Realm.Host.Deploy.Server do
     end
   end
 
+  @spec handle_call(term(), GenServer.from(), state()) :: {:reply, term(), state()}
   def handle_call(:inspect, _, state) do
     result =
       with {:ok, observation} <- executor(state.target).inspect(state.target) do
@@ -113,6 +126,7 @@ defmodule Jido.Realm.Host.Deploy.Server do
     {:reply, result, state}
   end
 
+  @spec handle_info(term(), state()) :: {:noreply, state()} | {:stop, :normal, state()}
   def handle_info(
         {ref, %{result: result, after: observation}},
         %{task: {%Task{ref: ref}, id}} = state

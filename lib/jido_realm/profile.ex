@@ -20,6 +20,7 @@ defmodule Jido.Realm.Profile do
   @callback requirements() :: t()
 
   @doc false
+  @spec resolve(:files | :program | module()) :: {:ok, t()} | {:error, :invalid_realm_profile}
   def resolve(:files) do
     {:ok, %__MODULE__{optional: [:tree, :revisions, :search, :streams, :reconcile, :commands]}}
   end
@@ -63,6 +64,8 @@ defmodule Jido.Realm.Profile do
   defp valid_controls?(_, _), do: false
 
   @doc false
+  @spec admit(t(), map(), :all | [atom()]) ::
+          {:ok, [atom()]} | {:error, {:required_capability_unavailable, atom()}}
   def admit(%__MODULE__{} = profile, report, permitted) do
     verified = for {key, true} <- report, permitted == :all or key in permitted, do: key
 

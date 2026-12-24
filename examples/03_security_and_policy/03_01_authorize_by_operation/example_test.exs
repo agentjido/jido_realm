@@ -4,6 +4,7 @@ Code.require_file("example.ex", __DIR__)
 defmodule Jido.Realm.Host.Examples.PublishReportTest do
   use ExUnit.Case, async: false
   @moduletag :integration
+  @moduletag :example
   @moduletag :tmp_dir
 
   alias Jido.Realm.Host

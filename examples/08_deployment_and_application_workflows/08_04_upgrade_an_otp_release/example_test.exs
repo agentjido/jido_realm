@@ -11,6 +11,7 @@ defmodule Jido.Realm.Host.Examples.OTPUpgradeTest do
   alias Jido.Realm.Host.TestSupport.TargetCoverage
 
   @moduletag :integration
+  @moduletag :example
   @moduletag :tmp_dir
   @moduletag timeout: 120_000
 

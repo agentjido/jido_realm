@@ -6,9 +6,10 @@ defmodule Jido.Realm.Host.Deploy do
   and recovery. Workspace policy controls deployment. Acceptance belongs to the calling application.
   Results stay in controller memory. A lost controller requires runtime inspection.
   """
-  alias Jido.Realm.Host.Deploy.{Artifact, Server, Target}
+  alias Jido.Realm.Host.Deploy.{Artifact, Plan, Server, Target}
 
   @doc "Connects to the controller for a target. Conflicting target definitions are refused."
+  @spec connect(Target.t()) :: {:ok, pid()} | {:error, term()}
   def connect(%Target{} = target) do
     with {:ok, location} <- Jido.Realm.Host.Sandbox.location(target.sandbox, target.path) do
       canonical = %{target | id: location.id, path: location.path, sandbox: location.sandbox}
@@ -32,6 +33,10 @@ defmodule Jido.Realm.Host.Deploy do
   end
 
   @doc "Creates a source target and its shared directory in the sandbox."
+  @spec source_target(Jido.Realm.Host.Sandbox.t(), String.t()) ::
+          {:ok, Target.t()} | {:error, term()}
+  @spec source_target(Jido.Realm.Host.Sandbox.t(), String.t(), keyword()) ::
+          {:ok, Target.t()} | {:error, term()}
   def source_target(sandbox, name, opts \\ []) do
     path = Keyword.get(opts, :path, name)
 
@@ -53,15 +58,21 @@ defmodule Jido.Realm.Host.Deploy do
   end
 
   @doc "Reads the target identity, runtime state, and any operation blocking deployment."
+  @spec inspect(GenServer.server()) :: {:ok, map()} | {:error, term()}
   def inspect(session), do: GenServer.call(session, :inspect)
 
   @doc "Creates a plan bound to the current target observation. It does not apply the plan."
+  @spec prepare(GenServer.server(), Artifact.t()) :: {:ok, Plan.t()} | {:error, term()}
+  @spec prepare(GenServer.server(), Artifact.t(), keyword()) ::
+          {:ok, Plan.t()} | {:error, term()}
   def prepare(session, %Artifact{} = artifact, opts \\ []),
     do: GenServer.call(session, {:prepare, artifact, opts}, 15_000)
 
   @doc "Starts the supplied plan after its target preconditions pass."
+  @spec apply(GenServer.server(), Plan.t()) :: {:ok, String.t()} | {:error, term()}
   def apply(session, plan), do: GenServer.call(session, {:apply, plan})
   @doc "Reads the recorded status and evidence for an operation."
+  @spec status(GenServer.server(), String.t()) :: {:ok, map()} | {:error, :operation_not_found}
   def status(session, id), do: GenServer.call(session, {:status, id})
 
   @doc """
@@ -70,11 +81,19 @@ defmodule Jido.Realm.Host.Deploy do
   A blocked target accepts only the ID in `controller.blocked_by`, from
   `inspect/1`. A blocked source target requires a recipe with a verify command.
   """
+  @spec recover(GenServer.server(), String.t(), Artifact.t()) ::
+          {:ok, Plan.t()} | {:error, term()}
+  @spec recover(GenServer.server(), String.t(), Artifact.t(), keyword()) ::
+          {:ok, Plan.t()} | {:error, term()}
   def recover(session, operation_id, %Artifact{} = artifact, opts \\ []) do
     GenServer.call(session, {:recover, operation_id, artifact, opts}, 15_000)
   end
 
   @doc "Waits for an operation. A timeout does not cancel execution."
+  @spec await(GenServer.server(), String.t()) ::
+          {:ok, map()} | {:error, :operation_not_found | {:timeout, String.t()}}
+  @spec await(GenServer.server(), String.t(), non_neg_integer()) ::
+          {:ok, map()} | {:error, :operation_not_found | {:timeout, String.t()}}
   def await(session, id, timeout \\ 30_000),
     do: wait(session, id, System.monotonic_time(:millisecond) + timeout)
 

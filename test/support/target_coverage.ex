@@ -30,6 +30,8 @@ defmodule Jido.Realm.Host.TestSupport.TargetCoverage do
 
       assert {:ok, :ok} = OTP.call(target, :cover, :export, [String.to_charlist(file)])
       assert File.stat!(file).size > 0
+      # Count the target's lines in this run's report as well.
+      :ok = :cover.import(String.to_charlist(file))
     end
 
     :ok

@@ -4,9 +4,9 @@
 
 ## Scope Boundary
 
-- `jido_realm` owns workspace state + artifact/session convenience only.
-- Do not add provider orchestration, harness runtime policy, or sprite workflow orchestration here.
-- Keep this package reusable as a shell+VFS workspace library.
+- The host sets provider orchestration, runtime policy, and Sprite bindings.
+- Keep host deployment authority separate from Realm agent grants.
+- Use the public Shell and VFS APIs; they run as separate applications.
 
 ### Allowed Operations
 
@@ -18,10 +18,11 @@
 
 ### Path Rules
 
-- Paths MUST be absolute (start with `/`)
+- A workspace opened without `:profile` takes absolute paths (start with `/`)
+- A workspace opened with `:profile` takes relative paths
 - Path traversal (`..`) is blocked
 - Paths are case-sensitive
-- Multiple slashes are normalized
+- Without `:profile`, multiple slashes are normalized; a profile rejects empty components
 
 ### Session Rules
 

@@ -10,8 +10,19 @@ defmodule Jido.Realm.Doctor do
   ]
   @command_timeout 3_000
 
+  @spec lanes() :: [atom()]
   def lanes, do: @lanes
 
+  @spec report([atom()]) :: %{
+          host: %{os: atom(), architecture: String.t(), elixir: String.t(), otp: String.t()},
+          lanes: [
+            %{
+              name: atom(),
+              status: :ready | :attention,
+              checks: [%{id: atom() | String.t(), status: :ok | :missing, detail: String.t()}]
+            }
+          ]
+        }
   def report(lanes) do
     host = %{
       os: elem(:os.type(), 1),

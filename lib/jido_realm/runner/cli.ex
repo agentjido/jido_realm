@@ -3,6 +3,14 @@ defmodule Jido.Realm.Runner.CLI do
 
   alias Jido.Realm.Runner
 
+  @typedoc "How the command ended, with its retained output."
+  @type outcome ::
+          {non_neg_integer() | :output_limit | :abandoned | :timed_out | :unavailable, binary()}
+
+  @spec run(Path.t(), [String.t()], non_neg_integer()) :: outcome()
+  @spec run(Path.t(), [String.t()], non_neg_integer(), reference() | nil) :: outcome()
+  @spec run(Path.t(), [String.t()], non_neg_integer(), reference() | nil, keyword()) ::
+          outcome()
   def run(executable, args, timeout, watch \\ nil, options \\ []) do
     port =
       Port.open({:spawn_executable, executable}, [

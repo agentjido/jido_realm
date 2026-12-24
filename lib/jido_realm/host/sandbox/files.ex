@@ -1,7 +1,24 @@
 defmodule Jido.Realm.Host.Sandbox.Files do
   @moduledoc false
 
+  @type error :: {:error, term()}
+  @type entry ::
+          %{type: :directory}
+          | %{type: :symlink, target: String.t()}
+          | %{bytes: binary(), mode: 0o644 | 0o755}
+  @type entries :: %{optional(String.t()) => entry()}
+  @type budget :: :unlimited | {non_neg_integer(), non_neg_integer()}
+  @type stage :: %{
+          file: File.io_device(),
+          temporary: String.t(),
+          target: String.t(),
+          mode: non_neg_integer()
+        }
+  @type write_check :: :any | ({:ok, binary()} | {:error, File.posix()} -> :ok | error())
+
   # Local provider implementation. All roots come from the Sandbox controller.
+  @spec checkout_key(String.t()) ::
+          {:ok, String.t()} | {:error, :symlink_path | :not_directory | File.posix()}
   def checkout_key(root) do
     case File.lstat(root) do
       {:ok, %{type: :directory, major_device: major, minor_device: minor, inode: inode}} ->
@@ -18,6 +35,7 @@ defmodule Jido.Realm.Host.Sandbox.Files do
     end
   end
 
+  @spec check_checkout(String.t(), String.t() | nil) :: :ok | {:error, :checkout_changed}
   def check_checkout(_, nil), do: :ok
 
   def check_checkout(root, key) do
@@ -28,6 +46,7 @@ defmodule Jido.Realm.Host.Sandbox.Files do
   end
 
   @doc "Checks whether file names on the root filesystem are case sensitive."
+  @spec case_sensitive?(String.t()) :: boolean()
   def case_sensitive?(root) do
     name = ".jido-case-" <> Base.encode16(:crypto.strong_rand_bytes(8), case: :lower)
     path = Path.join(root, name)
@@ -41,6 +60,8 @@ defmodule Jido.Realm.Host.Sandbox.Files do
   end
 
   @doc "Resolves a path within the root and refuses symbolic link traversal."
+  @spec path(String.t(), String.t()) :: {:ok, String.t()} | error()
+  @spec path(String.t(), String.t(), :canonical | :literal) :: {:ok, String.t()} | error()
   def path(root, relative, spelling \\ :canonical)
 
   def path(root, relative, spelling) when is_binary(relative) do
@@ -96,12 +117,14 @@ defmodule Jido.Realm.Host.Sandbox.Files do
   end
 
   @doc "Reads bytes from a checked path."
+  @spec read(String.t(), String.t()) :: {:ok, binary()} | error()
   def read(root, relative) do
     with {:ok, path} <- path(root, relative, :literal),
          {:ok, _} <- regular_file(path),
          do: File.read(path)
   end
 
+  @spec read(String.t(), String.t(), non_neg_integer()) :: {:ok, binary()} | error()
   def read(root, relative, limit) do
     with {:ok, path} <- path(root, relative, :literal),
          {:ok, %{size: size}} <- regular_file(path),
@@ -119,6 +142,8 @@ defmodule Jido.Realm.Host.Sandbox.Files do
     end
   end
 
+  @spec read(String.t(), String.t(), non_neg_integer(), non_neg_integer()) ::
+          {:ok, binary()} | error()
   def read(root, relative, offset, count) do
     with {:ok, path} <- path(root, relative, :literal),
          {:ok, %{size: size}} <- regular_file(path) do
@@ -146,6 +171,7 @@ defmodule Jido.Realm.Host.Sandbox.Files do
   end
 
   @doc "Creates a directory at a checked path."
+  @spec mkdir(String.t(), String.t(), boolean()) :: :ok | error()
   def mkdir(root, relative, parents) do
     with {:ok, path} <- path(root, relative) do
       if parents, do: File.mkdir_p(path), else: File.mkdir(path)
@@ -153,9 +179,10 @@ defmodule Jido.Realm.Host.Sandbox.Files do
   end
 
   @doc "Deletes a file or an empty directory."
+  @spec delete(String.t(), String.t()) :: :ok | error()
   def delete(root, relative) do
     with {:ok, full} <- path(root, relative, :literal),
-         true <- full != root,
+         true <- Path.expand(full) != Path.expand(root),
          {:ok, stat} <- File.lstat(full) do
       if stat.type == :directory, do: remove_directory(full), else: File.rm(full)
     else
@@ -172,6 +199,7 @@ defmodule Jido.Realm.Host.Sandbox.Files do
   end
 
   @doc "Moves a regular file or directory to an unused path."
+  @spec move(String.t(), String.t(), String.t()) :: :ok | error()
   def move(root, source, destination) do
     with :ok <- valid_leaf(source),
          :ok <- valid_leaf(destination),
@@ -196,6 +224,7 @@ defmodule Jido.Realm.Host.Sandbox.Files do
   end
 
   @doc "Writes bytes and a supported file mode at a checked path."
+  @spec write(String.t(), String.t(), iodata(), non_neg_integer()) :: :ok | error()
   def write(root, relative, bytes, mode) when mode in [0o644, 0o755] do
     with {:ok, path} <- path(root, relative),
          :ok <- File.mkdir_p(Path.dirname(path)),
@@ -205,6 +234,7 @@ defmodule Jido.Realm.Host.Sandbox.Files do
 
   def write(_, _, _, _), do: {:error, :invalid_mode}
 
+  @spec write_checked(String.t(), String.t(), iodata(), write_check()) :: :ok | error()
   def write_checked(root, relative, bytes, :any) do
     with {:ok, target} <- write_target(root, relative),
          {:ok, mode} <- write_mode(target),
@@ -223,6 +253,7 @@ defmodule Jido.Realm.Host.Sandbox.Files do
     end
   end
 
+  @spec stage_write(String.t(), String.t()) :: {:ok, stage()} | error()
   def stage_write(root, relative) do
     with {:ok, target} <- write_target(root, relative),
          {:ok, mode} <- write_mode(target) do
@@ -271,14 +302,17 @@ defmodule Jido.Realm.Host.Sandbox.Files do
     end
   end
 
+  @spec append_stage(stage(), iodata()) :: :ok | error()
   def append_stage(stage, bytes), do: :file.write(stage.file, bytes)
 
+  @spec commit_stage(stage()) :: :ok | error()
   def commit_stage(stage) do
     with :ok <- File.close(stage.file),
          :ok <- File.chmod(stage.temporary, stage.mode),
          do: File.rename(stage.temporary, stage.target)
   end
 
+  @spec discard_stage(stage()) :: :ok | error()
   def discard_stage(stage) do
     File.close(stage.file)
 
@@ -289,6 +323,7 @@ defmodule Jido.Realm.Host.Sandbox.Files do
   end
 
   @doc "Reads a link after checking its parent directory and leaf name."
+  @spec read_link(String.t(), String.t()) :: {:ok, String.t()} | error()
   def read_link(root, relative) do
     with {:ok, parent} <- path(root, Path.dirname(relative)),
          :ok <- valid_leaf(relative),
@@ -296,6 +331,7 @@ defmodule Jido.Realm.Host.Sandbox.Files do
   end
 
   @doc "Replaces a checked link with a relative destination through an atomic rename."
+  @spec replace_link(String.t(), String.t(), String.t(), String.t()) :: :ok | error()
   def replace_link(root, relative, destination, nonce) do
     with :ok <- valid_leaf(relative),
          :ok <- valid_leaf(destination),
@@ -321,6 +357,9 @@ defmodule Jido.Realm.Host.Sandbox.Files do
   end
 
   @doc "Captures file entries below a checked directory. Links are optional."
+  @spec capture(String.t(), String.t()) :: {:ok, entries()} | error()
+  @spec capture(String.t(), String.t(), boolean()) :: {:ok, entries()} | error()
+  @spec capture(String.t(), String.t(), boolean(), budget()) :: {:ok, entries()} | error()
   def capture(root, relative, links \\ false, budget \\ :unlimited) do
     with {:ok, directory} <- path(root, relative),
          {:ok, {entries, _budget}} <- tree(directory, "", {%{}, budget}, links),
@@ -381,6 +420,10 @@ defmodule Jido.Realm.Host.Sandbox.Files do
   end
 
   @doc "Checks captured content or only the supplied tracked entries."
+  @spec verify(String.t(), String.t(), entries(), boolean()) ::
+          :ok | {:error, :content_mismatch | {:source_changed, String.t()}}
+  @spec verify(String.t(), String.t(), entries(), boolean(), [String.t()] | nil) ::
+          :ok | {:error, :content_mismatch | {:source_changed, String.t()}}
   def verify(root, relative, entries, tracked, directories \\ nil) do
     entries =
       Enum.reduce(directories || [], entries, fn path, expected ->

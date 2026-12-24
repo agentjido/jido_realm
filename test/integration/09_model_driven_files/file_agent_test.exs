@@ -73,22 +73,17 @@ defmodule Jido.Realm.Integration.LiveFileAgentTest do
              _ -> raise ArgumentError, "JIDO_REALM_PRESSURE_RUNS must be an integer from 1 to 50"
            end)
 
-  use ExUnit.Case,
-    async: true,
-    parameterize:
-      for(
-        backend <- [:local, :memory],
-        trial <- 1..@trials,
-        do: %{backend: backend, trial: trial}
-      )
+  import ExUnit.Assertions
+  import ExUnit.Callbacks, only: [start_supervised!: 1]
 
   alias Jido.Realm.Conformance.{BindingFixture, Scenarios}
   alias Jido.Realm.LiveFileAgent
 
-  @moduletag :lmstudio
-  @moduletag timeout: 140_000
+  @doc false
+  def trials, do: @trials
 
-  test "Qwen manages real files and gets a denial from the read-only Realm", context do
+  @doc false
+  def run(context) do
     %{backend: backend, trial: trial} = context
     instance = Module.concat(__MODULE__, "#{backend}_#{trial}")
     start_supervised!({Jido, name: instance})
@@ -193,5 +188,24 @@ defmodule Jido.Realm.Integration.LiveFileAgentTest do
         fixture_options: [kind: backend, mode: :static, grants: grants]
       })
     )
+  end
+end
+
+# ExUnit reports excluded tests without their parameters. One async module per
+# run keeps each run distinct and lets the runs proceed concurrently.
+for backend <- [:local, :memory], trial <- 1..Jido.Realm.Integration.LiveFileAgentTest.trials() do
+  defmodule Module.concat(
+              Jido.Realm.Integration.LiveFileAgentTest,
+              "#{Macro.camelize(to_string(backend))}#{trial}Test"
+            ) do
+    use ExUnit.Case, async: true
+
+    @moduletag :lmstudio
+    @moduletag timeout: 140_000
+    @moduletag backend: backend, trial: trial
+
+    test "Qwen manages real files and gets a denial from the read-only Realm", context do
+      Jido.Realm.Integration.LiveFileAgentTest.run(context)
+    end
   end
 end

@@ -7,6 +7,9 @@ defmodule Jido.Realm.Memory do
 
   alias Jido.Realm.Tree
 
+  @doc "Starts an empty store. Options go to `Agent.start_link/2`."
+  @spec start_link() :: Agent.on_start()
+  @spec start_link(keyword()) :: Agent.on_start()
   def start_link(opts \\ []), do: Agent.start_link(fn -> %{} end, opts)
 
   @impl true

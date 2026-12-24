@@ -1,0 +1,21 @@
+# The Jido standard makes Plumbline Credo a goal. The earlier Readable floor
+# required it, so it stays required here.
+#
+# The integration and Docker suites and the Linux realm examples run in the
+# same ExUnit run as coverage, and their Docker cases must pass, not skip.
+# Browser, LM Studio and Apple Container cases stay excluded by their tags.
+[
+  :jido,
+  :plumbline_credo,
+  {:test_suite,
+   docker: [tag: :docker, include: [:integration, :docker], min: 29],
+   realm_examples: [
+     files: [
+       "examples/realm/01_organize_a_note/example_test.exs",
+       "examples/realm/02_copy_between_realms/example_test.exs",
+       "examples/realm/03_build_and_revise_a_report/example_test.exs",
+       "examples/realm/11_work_on_a_shared_checkout/example_test.exs"
+     ],
+     min: 1
+   ]}
+]

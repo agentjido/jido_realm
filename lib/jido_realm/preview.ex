@@ -10,6 +10,14 @@ defmodule Jido.Realm.Preview do
   alias Jido.Realm.{Provider, Runner, Session}
 
   @type target :: %{host: String.t(), port: pos_integer()}
+  @typedoc "A prepared adapter with its private gateway base URL, viewers, and sharing policy."
+  @type prepared :: %{
+          module: module(),
+          state: term(),
+          base: String.t(),
+          viewers: MapSet.t(),
+          sharing: %{base: String.t(), max_ttl: pos_integer()} | nil
+        }
   @callback prepare(Provider.lease(), term()) :: {:ok, term()} | {:error, term()}
   @callback start(term(), Runner.request()) ::
               {:ok, term(), target()} | {:error, term()} | {:error, term(), term()}
@@ -22,6 +30,8 @@ defmodule Jido.Realm.Preview do
   @optional_callbacks running?: 1, verified_source?: 1
 
   @doc false
+  @spec verify_source(prepared() | nil, String.t() | nil) ::
+          :ok | {:error, :verified_service_unavailable}
   def verify_source(_, nil), do: :ok
 
   def verify_source(%{module: module, state: adapter}, _) do
@@ -31,16 +41,20 @@ defmodule Jido.Realm.Preview do
   end
 
   @doc false
+  @spec running?(prepared(), term()) :: boolean()
   def running?(%{module: module}, handle),
     do: not function_exported?(module, :running?, 1) or module.running?(handle)
 
   @doc "Resolves a route for an identity authenticated by the host gateway."
+  @spec target(GenServer.server(), String.t(), term()) :: {:ok, target()} | {:error, term()}
   def target(session, id, viewer), do: Session.preview_target(session, id, {:private, viewer})
 
   @doc "Resolves an anonymous route on the host gateway’s HTTPS listener."
+  @spec public_target(GenServer.server(), String.t()) :: {:ok, target()} | {:error, term()}
   def public_target(session, id), do: Session.preview_target(session, id, :public)
 
   @doc false
+  @spec prepare(term(), Provider.lease(), keyword()) :: prepared() | nil
   def prepare({:native, options}, lease, opts),
     do: prepare({__MODULE__.Native, options}, lease, opts)
 
@@ -64,6 +78,7 @@ defmodule Jido.Realm.Preview do
   def prepare(_, _, _), do: nil
 
   @doc false
+  @spec ready?(:inet.port_number()) :: boolean()
   def ready?(port) do
     case :gen_tcp.connect(
            {127, 0, 0, 1},

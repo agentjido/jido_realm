@@ -157,13 +157,26 @@ defmodule Jido.Realm.Host.Profile do
             unrecognized_keys: :error
           )
 
+  @type t :: %{
+          required(:provider) => atom() | {module(), term()},
+          required(:policy) => Policy.t(),
+          required(:discovery) => map(),
+          required(:limits) => map(),
+          required(:require) => map(),
+          optional(atom()) => term()
+        }
+
   @doc "Returns the schema for a host profile."
+  @spec schema() :: Zoi.schema()
   def schema, do: @schema
 
   @doc false
+  @spec provider_capabilities(term()) ::
+          {:ok, Provider.capabilities()} | {:error, [Zoi.Error.t()]}
   def provider_capabilities(capabilities), do: Zoi.parse(@capabilities_schema, capabilities)
 
   @doc false
+  @spec fetch(term()) :: {:ok, t()} | {:error, :unknown_profile | :invalid_profile}
   def fetch(name) when is_atom(name) and not is_nil(name) do
     profiles = Application.get_env(:jido_realm, :profiles, %{})
 
@@ -192,6 +205,7 @@ defmodule Jido.Realm.Host.Profile do
   end
 
   @doc false
+  @spec allows_tool?(t(), String.t()) :: boolean()
   def allows_tool?(%{provider: :memory, policy: policy} = profile, tool) do
     tool in Map.get(profile, :tools, @virtual_tools) and
       (tool in @read_only_tools or Policy.allows?(policy, :write))
@@ -205,11 +219,13 @@ defmodule Jido.Realm.Host.Profile do
   end
 
   @doc false
+  @spec command_limits(t()) :: %{timeout_ms: pos_integer(), output_limit: non_neg_integer()}
   def command_limits(profile) do
     Map.merge(Schemas.command_limits(), Map.take(profile.limits, [:timeout_ms, :output_limit]))
   end
 
   @doc false
+  @spec limit_run(t(), map()) :: map()
   def limit_run(profile, opts) do
     Map.merge(opts, command_limits(profile), fn _, requested, maximum ->
       min(requested, maximum)
@@ -217,6 +233,13 @@ defmodule Jido.Realm.Host.Profile do
   end
 
   @doc false
+  @spec infrastructure(t(), {:ok, term()} | :error) ::
+          {:ok, InfrastructureRef.t() | nil}
+          | {:error,
+             :infrastructure_mismatch
+             | :invalid_infrastructure
+             | :infrastructure_required
+             | {:unsupported_capability, :infrastructure}}
   def infrastructure(%{infrastructure: provider}, {:ok, value}) do
     case InfrastructureRef.parse(value) do
       {:ok, %{provider: ^provider} = reference} -> {:ok, reference}
