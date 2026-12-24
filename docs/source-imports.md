@@ -41,8 +41,8 @@ modules and tests keep their paths, except:
   `test/jido_vfs/jido_v3_contract_test.exs`.
 - The private cross-filesystem copy helpers moved from `lib/jido_vfs.ex` to
   `Jido.VFS.CopyBetween`, so the file meets Realm's required 1500-line limit.
-- The Shell atom-leak test tolerates atoms that other suites create in the
-  shared VM and also checks that session IDs never become atoms.
+- The Shell atom-leak test counts atoms in a fresh peer node, because other
+  suites create atoms in the shared test VM.
 
 Guides moved to `docs/guides/vfs/` and `docs/guides/shell/`, usage rules to
 `usage-rules/`, and each change log, with its v3 compatibility record, to
