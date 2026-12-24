@@ -9,12 +9,15 @@ defmodule Jido.Realm.Host.SnapshotStore do
   @max_bundle 24 * 1024 * 1024
 
   @spec capture_budget() :: {pos_integer(), pos_integer()}
+  @doc false
   def capture_budget, do: {@max_entries, @max_bytes}
 
   @spec configured?(term()) :: boolean()
+  @doc false
   def configured?(store), do: match?({:ok, _}, root(store))
 
   @spec put(String.t() | nil, Capture.t()) :: {:ok, Snapshot.t()} | {:error, term()}
+  @doc false
   def put(store, %Capture{entries: entries}) when is_binary(store) do
     with {:ok, root} <- root(store),
          :ok <- validate(entries),
@@ -29,6 +32,7 @@ defmodule Jido.Realm.Host.SnapshotStore do
 
   @spec fetch(%{required(:policy) => Policy.t(), optional(atom()) => term()}, term()) ::
           {:ok, Snapshot.t(), Capture.t()} | {:error, term()}
+  @doc false
   def fetch(profile, snapshot) do
     with :ok <- Policy.authorize(profile.policy, :import),
          {:ok, reference} <- parse(snapshot),

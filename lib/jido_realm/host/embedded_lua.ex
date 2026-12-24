@@ -17,6 +17,7 @@ defmodule Jido.Realm.Host.EmbeddedLua do
           | {:stopped, :cancelled | :timed_out}
           | :failed
           | {:error, :invalid_input | :start_failed}
+  @doc false
   def run([script | args], opts, read) do
     with {:ok, path} <- scoped_path(opts.cwd, script) do
       # The worker can read the tree and stage data. Only its caller can

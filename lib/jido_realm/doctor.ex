@@ -11,6 +11,7 @@ defmodule Jido.Realm.Doctor do
   @command_timeout 3_000
 
   @spec lanes() :: [atom()]
+  @doc false
   def lanes, do: @lanes
 
   @spec report([atom()]) :: %{
@@ -23,6 +24,7 @@ defmodule Jido.Realm.Doctor do
             }
           ]
         }
+  @doc false
   def report(lanes) do
     host = %{
       os: elem(:os.type(), 1),

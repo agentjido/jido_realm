@@ -9,6 +9,7 @@ defmodule Jido.Realm.Host.Sandbox.Backends.Erlexec do
   @group_wait_ms 500
 
   @spec available() :: :ok | {:error, {:unsupported_capability, :process_group}}
+  @doc false
   def available do
     with :absent <- probe_group(2_147_483_647),
          {:ok, _} <- Application.ensure_all_started(:erlexec) do
@@ -19,6 +20,7 @@ defmodule Jido.Realm.Host.Sandbox.Backends.Erlexec do
   end
 
   @spec start(String.t(), String.t(), map()) :: {:ok, map()} | {:error, {:start_failed, term()}}
+  @doc false
   def start(executable, directory, spec) do
     owner = self()
 
@@ -46,6 +48,7 @@ defmodule Jido.Realm.Host.Sandbox.Backends.Erlexec do
   end
 
   @spec finish(map(), term()) :: map()
+  @doc false
   def finish(service, reason) do
     case exit_code(reason) do
       {:ok, code} ->
@@ -62,6 +65,7 @@ defmodule Jido.Realm.Host.Sandbox.Backends.Erlexec do
   end
 
   @spec stop(map()) :: :ok | {:error, :cleanup_unconfirmed}
+  @doc false
   def stop(%{leader_exited: true, os_pid: pid}), do: wait_for_group(pid)
   def stop(%{handle: nil}), do: @cleanup_error
 

@@ -11,6 +11,7 @@ defmodule Jido.Realm.Runner.CLI do
   @spec run(Path.t(), [String.t()], non_neg_integer(), reference() | nil) :: outcome()
   @spec run(Path.t(), [String.t()], non_neg_integer(), reference() | nil, keyword()) ::
           outcome()
+  @doc false
   def run(executable, args, timeout, watch \\ nil, options \\ []) do
     port =
       Port.open({:spawn_executable, executable}, [

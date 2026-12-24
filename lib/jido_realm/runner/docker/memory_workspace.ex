@@ -51,6 +51,7 @@ defmodule Jido.Realm.Runner.Docker.MemoryWorkspace do
           Runner.request(),
           ({module(), term()}, String.t() -> {:ok, iodata()} | {:error, term()})
         ) :: {:ok, workspace()} | {:error, term()}
+  @doc false
   def capture(binding, request, read_bytes) do
     paths = Enum.uniq([request.entrypoint | request.inputs || []])
     roots = Enum.map(paths, &Runner.rooted(request.cwd, &1))
@@ -107,6 +108,7 @@ defmodule Jido.Realm.Runner.Docker.MemoryWorkspace do
           Runner.request(),
           workspace()
         ) :: {[String.t()], String.t(), [String.t()]}
+  @doc false
   def command(config, request, workspace) do
     mounts = ["--tmpfs", "/workspace:rw,exec,nosuid,nodev,size=16m,mode=1777"]
     inputs = Enum.map(workspace.inputs, &("./" <> &1))
@@ -120,6 +122,7 @@ defmodule Jido.Realm.Runner.Docker.MemoryWorkspace do
           {:exited, binary(), binary()}
           | {:resource_limit | :timed_out, binary()}
           | {:error, :unknown | :runtime_launch_failed}
+  @doc false
   def attach(config, request, name, stdin, watch) do
     args = config.prefix ++ ["container", "start", "--attach", "--interactive", name]
     deadline = System.monotonic_time(:millisecond) + request.timeout_ms
@@ -174,6 +177,7 @@ defmodule Jido.Realm.Runner.Docker.MemoryWorkspace do
   end
 
   @spec publish({module(), term()}, outputs(), Runner.result(), binary()) :: Runner.result()
+  @doc false
   def publish(binding, outputs, %{status: :succeeded} = result, files) do
     case decode(outputs, :binary.split(files, "\n", [:global]), %{}, 0) do
       {:ok, drafts} -> Runner.publish(drafts, binding, result)

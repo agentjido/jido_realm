@@ -19,6 +19,7 @@ defmodule Jido.Realm.Service do
         }
 
   @spec prepare(term()) :: %{optional(atom()) => config()}
+  @doc false
   def prepare(services) when is_map(services) do
     for {name, %{exec: exec, ports: ports} = service} <- services,
         is_atom(name),
@@ -41,6 +42,7 @@ defmodule Jido.Realm.Service do
 
   @spec fetch(%{optional(atom()) => config()}, term()) ::
           {:ok, config()} | {:error, :unknown_service}
+  @doc false
   def fetch(services, name) do
     case Map.fetch(services, name) do
       {:ok, config} -> {:ok, config}
@@ -49,6 +51,7 @@ defmodule Jido.Realm.Service do
   end
 
   @spec request(config(), String.t() | nil, pos_integer()) :: {:ok, map()} | {:error, term()}
+  @doc false
   def request(config, source_ref, max_run_ms) do
     with {:ok, request} <- build(config.exec, config.options),
          false <- Map.has_key?(request, :outputs) do
@@ -85,6 +88,7 @@ defmodule Jido.Realm.Service do
 
   @spec endpoint(map(), map(), keyword()) ::
           {:ok, route()} | {:error, :public_preview_unavailable | :invalid_preview_ttl}
+  @doc false
   def endpoint(service, gateway, opts) do
     case opts[:access] do
       :private -> {:ok, service.private || route(gateway.base)}

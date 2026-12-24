@@ -7,6 +7,13 @@ defmodule Jido.VFS.CopyBetween do
 
   alias Jido.VFS.Errors
 
+  @doc false
+  @spec copy_between_with_strategy(
+          {Jido.VFS.filesystem(), Path.t()},
+          {Jido.VFS.filesystem(), Path.t()},
+          :native | :stream | :tempfile,
+          keyword()
+        ) :: :ok | {:error, term()}
   def copy_between_with_strategy(
         {{adapter, config_source}, source_path},
         {{adapter, config_destination}, destination_path},
@@ -40,6 +47,8 @@ defmodule Jido.VFS.CopyBetween do
     copy_via_tempfile(source, destination, opts)
   end
 
+  @doc false
+  @spec copy_between_runtime_opts(keyword()) :: keyword()
   def copy_between_runtime_opts(opts) do
     Keyword.drop(opts, [:copy_between_strategy, :copy_between_temp_dir, :chunk_size])
   end
@@ -50,6 +59,9 @@ defmodule Jido.VFS.CopyBetween do
     |> Keyword.put(:chunk_size, chunk_size)
   end
 
+  @doc false
+  @spec copy_between_strategy_from_opts(keyword()) ::
+          {:ok, :native | :stream | :tempfile} | {:error, term()}
   def copy_between_strategy_from_opts(opts) do
     case Keyword.get(opts, :copy_between_strategy, :tempfile) do
       strategy when strategy in [:native, :stream, :tempfile] ->
@@ -251,6 +263,8 @@ defmodule Jido.VFS.CopyBetween do
     end
   end
 
+  @doc false
+  @spec copy_between_chunk_size_from_opts(keyword()) :: {:ok, pos_integer()} | {:error, term()}
   def copy_between_chunk_size_from_opts(opts) do
     case Keyword.get(opts, :chunk_size, 64 * 1024) do
       size when is_integer(size) and size > 0 ->
@@ -268,6 +282,9 @@ defmodule Jido.VFS.CopyBetween do
     end
   end
 
+  @doc false
+  @spec normalize_copy_paths(Path.t(), Path.t()) ::
+          {:ok, Path.t(), Path.t()} | {:error, {:source | :destination, term()}}
   def normalize_copy_paths(source_path, destination_path) do
     case Jido.VFS.RelativePath.normalize(source_path) do
       {:ok, normalized_source} ->
