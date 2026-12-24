@@ -182,8 +182,12 @@ defmodule Jido.Realm.Host.Examples.FinishWorkTest do
 
     assert_closed_to_work(workspace)
 
-    assert {_, 0} =
+    # The command exits once it reads the line, and its cleanup can kill this
+    # exec (137) before it returns. The command result proves the write arrived.
+    assert {_, status} =
              docker(["exec", container, "sh", "-c", ~S(printf 'finished\n' >/tmp/finish)])
+
+    assert status in [0, 137]
 
     assert {:ok, %{exit_status: 0, output: "finished"}} = Task.await(command, 10_000)
     assert {:closed, ^snapshot} = FinishWork.close(workspace, snapshot, 10_000)
