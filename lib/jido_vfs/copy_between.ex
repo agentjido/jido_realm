@@ -35,8 +35,8 @@ defmodule Jido.VFS.CopyBetween do
     end
   end
 
-  def copy_between_with_strategy(_source, _destination, :native, _opts) do
-    unsupported(Jido.VFS, :copy_between)
+  def copy_between_with_strategy({{adapter, _config}, _path}, _destination, :native, _opts) do
+    unsupported(adapter, :copy_between)
   end
 
   def copy_between_with_strategy(source, destination, :stream, opts) do

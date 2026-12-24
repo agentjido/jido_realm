@@ -180,6 +180,22 @@ defmodule Jido.VFS do
     {:error, Errors.UnsupportedOperation.exception(operation: operation, adapter: adapter)}
   end
 
+  # Calls a core adapter callback. A missing callback or a bare
+  # {:error, :unsupported} becomes UnsupportedOperation for this operation and adapter.
+  defp adapter_call(adapter, operation, fun) do
+    if supports_adapter?(adapter, operation) do
+      case normalize_adapter_call(fun) do
+        {:error, %Errors.UnsupportedOperation{operation: :unknown}} ->
+          unsupported(adapter, operation)
+
+        result ->
+          result
+      end
+    else
+      unsupported(adapter, operation)
+    end
+  end
+
   defp normalize_adapter_result(result) do
     case result do
       {:error, %Errors.UnsupportedOperation{}} = error ->
@@ -229,7 +245,9 @@ defmodule Jido.VFS do
   @spec write(filesystem, Path.t(), iodata(), keyword()) :: :ok | {:error, term}
   def write({adapter, config}, path, contents, opts \\ []) do
     with {:ok, normalized_path} <- Jido.VFS.RelativePath.normalize(path) do
-      normalize_adapter_call(fn -> adapter.write(config, normalized_path, contents, opts) end)
+      adapter_call(adapter, :write, fn ->
+        adapter.write(config, normalized_path, contents, opts)
+      end)
     else
       {:error, reason} -> {:error, convert_path_error(reason, path)}
     end
@@ -271,7 +289,9 @@ defmodule Jido.VFS do
   @spec write_stream(filesystem, Path.t(), keyword()) :: {:ok, Enumerable.t()} | {:error, term}
   def write_stream({adapter, config}, path, opts \\ []) do
     with {:ok, normalized_path} <- Jido.VFS.RelativePath.normalize(path) do
-      normalize_adapter_call(fn -> adapter.write_stream(config, normalized_path, opts) end)
+      adapter_call(adapter, :write_stream, fn ->
+        adapter.write_stream(config, normalized_path, opts)
+      end)
     else
       {:error, reason} -> {:error, convert_path_error(reason, path)}
     end
@@ -315,7 +335,7 @@ defmodule Jido.VFS do
 
   def read({adapter, config}, path, _opts) do
     with {:ok, normalized_path} <- Jido.VFS.RelativePath.normalize(path) do
-      normalize_adapter_call(fn -> adapter.read(config, normalized_path) end)
+      adapter_call(adapter, :read, fn -> adapter.read(config, normalized_path) end)
     else
       {:error, reason} -> {:error, convert_path_error(reason, path)}
     end
@@ -357,7 +377,9 @@ defmodule Jido.VFS do
   @spec read_stream(filesystem, Path.t(), keyword()) :: {:ok, Enumerable.t()} | {:error, term}
   def read_stream({adapter, config}, path, opts \\ []) do
     with {:ok, normalized_path} <- Jido.VFS.RelativePath.normalize(path) do
-      normalize_adapter_call(fn -> adapter.read_stream(config, normalized_path, opts) end)
+      adapter_call(adapter, :read_stream, fn ->
+        adapter.read_stream(config, normalized_path, opts)
+      end)
     else
       {:error, reason} -> {:error, convert_path_error(reason, path)}
     end
@@ -387,7 +409,7 @@ defmodule Jido.VFS do
   @spec delete(filesystem, Path.t(), keyword()) :: :ok | {:error, term}
   def delete({adapter, config}, path, _opts \\ []) do
     with {:ok, normalized_path} <- Jido.VFS.RelativePath.normalize(path) do
-      normalize_adapter_call(fn -> adapter.delete(config, normalized_path) end)
+      adapter_call(adapter, :delete, fn -> adapter.delete(config, normalized_path) end)
     else
       {:error, reason} -> {:error, convert_path_error(reason, path)}
     end
@@ -418,7 +440,7 @@ defmodule Jido.VFS do
   def move({adapter, config}, source, destination, opts \\ []) do
     with {:ok, normalized_source} <- Jido.VFS.RelativePath.normalize(source) do
       with {:ok, normalized_destination} <- Jido.VFS.RelativePath.normalize(destination) do
-        normalize_adapter_call(fn ->
+        adapter_call(adapter, :move, fn ->
           adapter.move(config, normalized_source, normalized_destination, opts)
         end)
       else
@@ -454,7 +476,7 @@ defmodule Jido.VFS do
   def copy({adapter, config}, source, destination, opts \\ []) do
     with {:ok, normalized_source} <- Jido.VFS.RelativePath.normalize(source) do
       with {:ok, normalized_destination} <- Jido.VFS.RelativePath.normalize(destination) do
-        normalize_adapter_call(fn ->
+        adapter_call(adapter, :copy, fn ->
           adapter.copy(config, normalized_source, normalized_destination, opts)
         end)
       else
@@ -491,7 +513,7 @@ defmodule Jido.VFS do
   @spec file_exists(filesystem, Path.t(), keyword()) :: {:ok, :exists | :missing} | {:error, term}
   def file_exists({adapter, config}, path, _opts \\ []) do
     with {:ok, normalized_path} <- Jido.VFS.RelativePath.normalize(path) do
-      normalize_adapter_call(fn -> adapter.file_exists(config, normalized_path) end)
+      adapter_call(adapter, :file_exists, fn -> adapter.file_exists(config, normalized_path) end)
     else
       {:error, reason} -> {:error, convert_path_error(reason, path)}
     end
@@ -522,7 +544,9 @@ defmodule Jido.VFS do
           {:ok, [%Jido.VFS.Stat.Dir{} | %Jido.VFS.Stat.File{}]} | {:error, term}
   def list_contents({adapter, config}, path, _opts \\ []) do
     with {:ok, normalized_path} <- Jido.VFS.RelativePath.normalize(path) do
-      normalize_adapter_call(fn -> adapter.list_contents(config, normalized_path) end)
+      adapter_call(adapter, :list_contents, fn ->
+        adapter.list_contents(config, normalized_path)
+      end)
     else
       {:error, reason} -> {:error, convert_path_error(reason, path)}
     end
@@ -553,7 +577,9 @@ defmodule Jido.VFS do
   def create_directory({adapter, config}, path, opts \\ []) do
     with {:ok, normalized_path} <- Jido.VFS.RelativePath.normalize(path),
          {:ok, normalized_path} <- Jido.VFS.RelativePath.assert_directory(normalized_path) do
-      normalize_adapter_call(fn -> adapter.create_directory(config, normalized_path, opts) end)
+      adapter_call(adapter, :create_directory, fn ->
+        adapter.create_directory(config, normalized_path, opts)
+      end)
     else
       {:error, reason} -> {:error, convert_path_error(reason, path)}
     end
@@ -588,7 +614,9 @@ defmodule Jido.VFS do
   def delete_directory({adapter, config}, path, opts \\ []) do
     with {:ok, normalized_path} <- Jido.VFS.RelativePath.normalize(path),
          {:ok, normalized_path} <- Jido.VFS.RelativePath.assert_directory(normalized_path) do
-      normalize_adapter_call(fn -> adapter.delete_directory(config, normalized_path, opts) end)
+      adapter_call(adapter, :delete_directory, fn ->
+        adapter.delete_directory(config, normalized_path, opts)
+      end)
     else
       {:error, reason} -> {:error, convert_path_error(reason, path)}
     end
@@ -619,7 +647,7 @@ defmodule Jido.VFS do
   """
   @spec clear(filesystem, keyword()) :: :ok | {:error, term}
   def clear({adapter, config}, _opts \\ []) do
-    normalize_adapter_call(fn -> adapter.clear(config) end)
+    adapter_call(adapter, :clear, fn -> adapter.clear(config) end)
   end
 
   @doc """
@@ -630,7 +658,7 @@ defmodule Jido.VFS do
   @spec set_visibility(filesystem, Path.t(), Jido.VFS.Visibility.t()) :: :ok | {:error, term}
   def set_visibility({adapter, config}, path, visibility) do
     with {:ok, normalized_path} <- Jido.VFS.RelativePath.normalize(path) do
-      normalize_adapter_call(fn ->
+      adapter_call(adapter, :set_visibility, fn ->
         adapter.set_visibility(config, normalized_path, visibility)
       end)
     else
@@ -646,7 +674,7 @@ defmodule Jido.VFS do
   @spec visibility(filesystem, Path.t()) :: {:ok, Jido.VFS.Visibility.t()} | {:error, term}
   def visibility({adapter, config}, path) do
     with {:ok, normalized_path} <- Jido.VFS.RelativePath.normalize(path) do
-      normalize_adapter_call(fn -> adapter.visibility(config, normalized_path) end)
+      adapter_call(adapter, :visibility, fn -> adapter.visibility(config, normalized_path) end)
     else
       {:error, reason} -> {:error, convert_path_error(reason, path)}
     end
@@ -680,7 +708,7 @@ defmodule Jido.VFS do
   def stat({adapter, config}, path) do
     if supports?({adapter, config}, :stat) do
       with {:ok, normalized_path} <- Jido.VFS.RelativePath.normalize(path) do
-        normalize_adapter_call(fn -> adapter.stat(config, normalized_path) end)
+        adapter_call(adapter, :stat, fn -> adapter.stat(config, normalized_path) end)
       else
         {:error, reason} -> {:error, convert_path_error(reason, path)}
       end
@@ -721,7 +749,7 @@ defmodule Jido.VFS do
   def access({adapter, config}, path, modes) do
     if supports?({adapter, config}, :access) do
       with {:ok, normalized_path} <- Jido.VFS.RelativePath.normalize(path) do
-        normalize_adapter_call(fn -> adapter.access(config, normalized_path, modes) end)
+        adapter_call(adapter, :access, fn -> adapter.access(config, normalized_path, modes) end)
       else
         {:error, reason} -> {:error, convert_path_error(reason, path)}
       end
@@ -758,7 +786,9 @@ defmodule Jido.VFS do
   def append({adapter, config}, path, contents, opts \\ []) do
     if supports?({adapter, config}, :append) do
       with {:ok, normalized_path} <- Jido.VFS.RelativePath.normalize(path) do
-        normalize_adapter_call(fn -> adapter.append(config, normalized_path, contents, opts) end)
+        adapter_call(adapter, :append, fn ->
+          adapter.append(config, normalized_path, contents, opts)
+        end)
       else
         {:error, reason} -> {:error, convert_path_error(reason, path)}
       end
@@ -795,7 +825,9 @@ defmodule Jido.VFS do
   def truncate({adapter, config}, path, new_size) do
     if supports?({adapter, config}, :truncate) do
       with {:ok, normalized_path} <- Jido.VFS.RelativePath.normalize(path) do
-        normalize_adapter_call(fn -> adapter.truncate(config, normalized_path, new_size) end)
+        adapter_call(adapter, :truncate, fn ->
+          adapter.truncate(config, normalized_path, new_size)
+        end)
       else
         {:error, reason} -> {:error, convert_path_error(reason, path)}
       end
@@ -831,7 +863,7 @@ defmodule Jido.VFS do
   def utime({adapter, config}, path, mtime) do
     if supports?({adapter, config}, :utime) do
       with {:ok, normalized_path} <- Jido.VFS.RelativePath.normalize(path) do
-        normalize_adapter_call(fn -> adapter.utime(config, normalized_path, mtime) end)
+        adapter_call(adapter, :utime, fn -> adapter.utime(config, normalized_path, mtime) end)
       else
         {:error, reason} -> {:error, convert_path_error(reason, path)}
       end
@@ -1060,7 +1092,7 @@ defmodule Jido.VFS do
   def commit({adapter, config}, message \\ nil, opts \\ []) do
     with versioning_module when not is_nil(versioning_module) <- get_versioning_module(adapter),
          true <- supports?({adapter, config}, :commit) do
-      normalize_adapter_call(fn -> versioning_module.commit(config, message, opts) end)
+      adapter_call(adapter, :commit, fn -> versioning_module.commit(config, message, opts) end)
     else
       _ -> unsupported(adapter, :commit)
     end
@@ -1130,7 +1162,7 @@ defmodule Jido.VFS do
     with versioning_module when not is_nil(versioning_module) <- get_versioning_module(adapter),
          true <- supports?({adapter, config}, :read_revision),
          {:ok, normalized_path} <- Jido.VFS.RelativePath.normalize(path) do
-      normalize_adapter_call(fn ->
+      adapter_call(adapter, :read_revision, fn ->
         versioning_module.read_revision(config, normalized_path, revision, opts)
       end)
     else
@@ -1164,7 +1196,9 @@ defmodule Jido.VFS do
   def rollback({adapter, config}, revision, opts \\ []) do
     with versioning_module when not is_nil(versioning_module) <- get_versioning_module(adapter),
          true <- supports?({adapter, config}, :rollback) do
-      normalize_adapter_call(fn -> versioning_module.rollback(config, revision, opts) end)
+      adapter_call(adapter, :rollback, fn ->
+        versioning_module.rollback(config, revision, opts)
+      end)
     else
       _ -> unsupported(adapter, :rollback)
     end
@@ -1174,7 +1208,7 @@ defmodule Jido.VFS do
   @spec capture(filesystem()) :: {:ok, Jido.VFS.Capture.t(), term()} | {:error, term()}
   def capture({adapter, config} = fs) do
     if supports?(fs, :capture),
-      do: normalize_adapter_call(fn -> adapter.capture(config) end),
+      do: adapter_call(adapter, :capture, fn -> adapter.capture(config) end),
       else: unsupported(adapter, :capture)
   end
 
@@ -1186,7 +1220,8 @@ defmodule Jido.VFS do
   @spec apply_edits(filesystem(), term(), list()) :: {:ok, term()} | {:error, term()}
   def apply_edits({adapter, config} = fs, token, edits) do
     if supports?(fs, :apply_edits),
-      do: normalize_adapter_call(fn -> adapter.apply_edits(config, token, edits) end),
+      do:
+        adapter_call(adapter, :apply_edits, fn -> adapter.apply_edits(config, token, edits) end),
       else: unsupported(adapter, :apply_edits)
   end
 
@@ -1194,7 +1229,7 @@ defmodule Jido.VFS do
   @spec replace(filesystem(), term(), Jido.VFS.Capture.t()) :: {:ok, term()} | {:error, term()}
   def replace({adapter, config} = fs, token, capture) do
     if supports?(fs, :replace),
-      do: normalize_adapter_call(fn -> adapter.replace(config, token, capture) end),
+      do: adapter_call(adapter, :replace, fn -> adapter.replace(config, token, capture) end),
       else: unsupported(adapter, :replace)
   end
 end

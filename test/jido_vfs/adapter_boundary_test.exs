@@ -117,4 +117,40 @@ defmodule Jido.VFS.AdapterBoundaryTest do
     assert {:error, %Errors.PathTraversal{}} =
              VFS.read_revision({Adapter, []}, "../escape", "revision")
   end
+
+  defmodule PartialAdapter do
+    # Implements read/2 only, and reports it as unsupported.
+    def read(_config, _path), do: {:error, :unsupported}
+  end
+
+  test "unsupported operations name the real operation and adapter" do
+    filesystem = {PartialAdapter, %{}}
+
+    assert {:error, %Errors.UnsupportedOperation{operation: :write, adapter: PartialAdapter}} =
+             VFS.write(filesystem, "a.txt", "x")
+
+    assert {:error,
+            %Errors.UnsupportedOperation{operation: :list_contents, adapter: PartialAdapter}} =
+             VFS.list_contents(filesystem, ".")
+
+    assert {:error, %Errors.UnsupportedOperation{operation: :read, adapter: PartialAdapter}} =
+             VFS.read(filesystem, "a.txt")
+  end
+
+  @tag :tmp_dir
+  test "a native copy between different adapters names the source adapter", %{tmp_dir: dir} do
+    source = VFS.Adapter.Local.configure(prefix: dir)
+    destination = VFS.Adapter.InMemory.configure(name: :"native_copy_#{System.unique_integer()}")
+    start_supervised!({VFS.Adapter.InMemory, destination})
+    :ok = VFS.write(source, "a.txt", "x")
+
+    assert {:error,
+            %Errors.UnsupportedOperation{
+              operation: :copy_between,
+              adapter: VFS.Adapter.Local
+            }} =
+             VFS.copy_between_filesystem({source, "a.txt"}, {destination, "b.txt"},
+               copy_between_strategy: :native
+             )
+  end
 end
