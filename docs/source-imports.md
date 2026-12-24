@@ -18,8 +18,13 @@ repositories, which are now in maintenance mode. See
 
 | Source | Revision | `lib` and `test` files | Digest of sorted paths and file digests |
 | --- | --- | --- | --- |
-| [agentjido/jido_vfs](https://github.com/agentjido/jido_vfs) | `ae7372a9d957036a3fa893977d740d773b4c65f1` | 66 | `6ed00d5cb6e299672d6a0287290198f8ae0cc3688650403838233674377c1063` |
-| [agentjido/jido_shell](https://github.com/agentjido/jido_shell) | `9569f21d819b7cfaccba9f73bc68a813bb3f0fc1` | 116 | `c3b942b37f26f0749943dd0b9e697bb7937eeb141287a4dcf524f6efd9b3f728` |
+| [agentjido/jido_vfs](https://github.com/agentjido/jido_vfs) | `1dd5e49b714afc60f94849186159ee0b277b767b` | 66 | `6ed00d5cb6e299672d6a0287290198f8ae0cc3688650403838233674377c1063` |
+| [agentjido/jido_shell](https://github.com/agentjido/jido_shell) | `94b86abd716e8ca11af9e3515a872df8c1a1251e` | 116 | `c3b942b37f26f0749943dd0b9e697bb7937eeb141287a4dcf524f6efd9b3f728` |
+
+The sources were copied at jido_vfs `ae7372a9` and jido_shell `9569f21d`. The
+later commits listed above only removed a hand-written entry from each
+`CHANGELOG.md`; the archived copies include that change, and the `lib` and
+`test` digests are the same at both revisions.
 
 Each digest is the SHA-256 of `<path> <sha256 of file>` lines for every
 tracked file under `lib` and `test` at that revision, sorted by path. Library
