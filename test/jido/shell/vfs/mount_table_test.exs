@@ -31,7 +31,8 @@ defmodule Jido.Shell.VFS.MountTableTest do
   describe "mount/4" do
     test "mounts a filesystem at a path", %{workspace_id: workspace_id, fs_name: fs_name} do
       start_supervised!(
-        {Jido.VFS.Adapter.InMemory, {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs_name}}}
+        {Jido.VFS.Adapter.InMemory,
+         {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs_name}}}
       )
 
       assert :ok = MountTable.mount(workspace_id, "/", Jido.VFS.Adapter.InMemory, name: fs_name)
@@ -45,12 +46,14 @@ defmodule Jido.Shell.VFS.MountTableTest do
       fs2 = "fs2_#{System.unique_integer([:positive])}"
 
       start_supervised!(
-        {Jido.VFS.Adapter.InMemory, {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs1}}},
+        {Jido.VFS.Adapter.InMemory,
+         {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs1}}},
         id: :fs1
       )
 
       start_supervised!(
-        {Jido.VFS.Adapter.InMemory, {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs2}}},
+        {Jido.VFS.Adapter.InMemory,
+         {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs2}}},
         id: :fs2
       )
 
@@ -80,7 +83,8 @@ defmodule Jido.Shell.VFS.MountTableTest do
   describe "unmount/2" do
     test "unmounts an existing mount", %{workspace_id: workspace_id, fs_name: fs_name} do
       start_supervised!(
-        {Jido.VFS.Adapter.InMemory, {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs_name}}}
+        {Jido.VFS.Adapter.InMemory,
+         {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs_name}}}
       )
 
       :ok = MountTable.mount(workspace_id, "/", Jido.VFS.Adapter.InMemory, name: fs_name)
@@ -96,7 +100,9 @@ defmodule Jido.Shell.VFS.MountTableTest do
     test "terminates owned adapter processes on unmount", %{workspace_id: workspace_id} do
       fs_name = "owned_fs_#{System.unique_integer([:positive])}"
 
-      assert :ok = MountTable.mount(workspace_id, "/owned", Jido.VFS.Adapter.InMemory, name: fs_name)
+      assert :ok =
+               MountTable.mount(workspace_id, "/owned", Jido.VFS.Adapter.InMemory, name: fs_name)
+
       pid = GenServer.whereis(Jido.VFS.Registry.via(Jido.VFS.Adapter.InMemory, fs_name))
       assert is_pid(pid)
       ref = Process.monitor(pid)
@@ -117,7 +123,8 @@ defmodule Jido.Shell.VFS.MountTableTest do
                  managed: true
                )
 
-      assert :ok = MountTable.mount(workspace_id, "/keep", Jido.VFS.Adapter.InMemory, name: keep_fs)
+      assert :ok =
+               MountTable.mount(workspace_id, "/keep", Jido.VFS.Adapter.InMemory, name: keep_fs)
 
       assert :ok = MountTable.unmount_workspace(workspace_id, managed_only: true)
 
@@ -136,17 +143,20 @@ defmodule Jido.Shell.VFS.MountTableTest do
       fs3 = "fs3_#{System.unique_integer([:positive])}"
 
       start_supervised!(
-        {Jido.VFS.Adapter.InMemory, {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs1}}},
+        {Jido.VFS.Adapter.InMemory,
+         {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs1}}},
         id: :fs1
       )
 
       start_supervised!(
-        {Jido.VFS.Adapter.InMemory, {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs2}}},
+        {Jido.VFS.Adapter.InMemory,
+         {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs2}}},
         id: :fs2
       )
 
       start_supervised!(
-        {Jido.VFS.Adapter.InMemory, {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs3}}},
+        {Jido.VFS.Adapter.InMemory,
+         {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs3}}},
         id: :fs3
       )
 
@@ -163,7 +173,8 @@ defmodule Jido.Shell.VFS.MountTableTest do
   describe "resolve/2" do
     test "resolves path to root mount", %{workspace_id: workspace_id, fs_name: fs_name} do
       start_supervised!(
-        {Jido.VFS.Adapter.InMemory, {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs_name}}}
+        {Jido.VFS.Adapter.InMemory,
+         {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs_name}}}
       )
 
       :ok = MountTable.mount(workspace_id, "/", Jido.VFS.Adapter.InMemory, name: fs_name)
@@ -182,12 +193,14 @@ defmodule Jido.Shell.VFS.MountTableTest do
       fs2 = "fs2_#{System.unique_integer([:positive])}"
 
       start_supervised!(
-        {Jido.VFS.Adapter.InMemory, {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs1}}},
+        {Jido.VFS.Adapter.InMemory,
+         {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs1}}},
         id: :fs1
       )
 
       start_supervised!(
-        {Jido.VFS.Adapter.InMemory, {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs2}}},
+        {Jido.VFS.Adapter.InMemory,
+         {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs2}}},
         id: :fs2
       )
 
@@ -207,7 +220,8 @@ defmodule Jido.Shell.VFS.MountTableTest do
       fs_name = "fs_#{System.unique_integer([:positive])}"
 
       start_supervised!(
-        {Jido.VFS.Adapter.InMemory, {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs_name}}}
+        {Jido.VFS.Adapter.InMemory,
+         {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs_name}}}
       )
 
       :ok = MountTable.mount(workspace_id, "/data", Jido.VFS.Adapter.InMemory, name: fs_name)

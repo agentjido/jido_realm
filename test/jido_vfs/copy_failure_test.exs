@@ -74,11 +74,15 @@ defmodule Jido.VFS.CopyFailureTest do
   end
 
   @tag :tmp_dir
-  test "source failures do not open the destination and always remove temporary files", %{tmp_dir: directory} do
+  test "source failures do not open the destination and always remove temporary files", %{
+    tmp_dir: directory
+  } do
     for strategy <- [:stream, :tempfile],
         source <- [{Source, {:error, :unavailable}}, {StreamingSource, {:error, :unavailable}}] do
       assert {:error, %Errors.Unknown.Unknown{}} =
-               VFS.copy_between_filesystem({source, "from"}, {{Destination, %{owner: self()}}, "to"},
+               VFS.copy_between_filesystem(
+                 {source, "from"},
+                 {{Destination, %{owner: self()}}, "to"},
                  copy_between_strategy: strategy,
                  copy_between_temp_dir: directory
                )
@@ -89,7 +93,9 @@ defmodule Jido.VFS.CopyFailureTest do
   end
 
   @tag :tmp_dir
-  test "destination failures and collector exceptions identify the failed side", %{tmp_dir: directory} do
+  test "destination failures and collector exceptions identify the failed side", %{
+    tmp_dir: directory
+  } do
     for strategy <- [:stream, :tempfile],
         destination <- [
           {Destination, %{owner: self(), write: {:error, :full}}},
@@ -125,7 +131,9 @@ defmodule Jido.VFS.CopyFailureTest do
             %Errors.AdapterError{
               reason: %{reason: {:temp_dir_unavailable, ^file, filesystem_reason}}
             }} =
-             VFS.copy_between_filesystem({{Source, {:ok, "data"}}, "from"}, {{Destination, %{owner: self()}}, "to"},
+             VFS.copy_between_filesystem(
+               {{Source, {:ok, "data"}}, "from"},
+               {{Destination, %{owner: self()}}, "to"},
                copy_between_temp_dir: file
              )
 
@@ -135,7 +143,9 @@ defmodule Jido.VFS.CopyFailureTest do
   end
 
   @tag :tmp_dir
-  test "lazy source exceptions close the temporary file and retain error evidence", %{tmp_dir: directory} do
+  test "lazy source exceptions close the temporary file and retain error evidence", %{
+    tmp_dir: directory
+  } do
     for failure <- [:raise, :throw] do
       chunks =
         Stream.map(["data"], fn _ ->

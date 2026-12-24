@@ -19,7 +19,9 @@ defmodule Jido.Shell.CancellationTest do
       {:ok, :accepted} = ShellSessionServer.run_command(session_id, "sleep 10")
 
       assert_receive {:jido_shell_session, _, {:command_started, "sleep 10"}}, @event_timeout
-      assert_receive {:jido_shell_session, _, {:output, "Sleeping for 10 seconds...\n"}}, @event_timeout
+
+      assert_receive {:jido_shell_session, _, {:output, "Sleeping for 10 seconds...\n"}},
+                     @event_timeout
 
       {:ok, pid} = ShellSession.lookup(session_id)
       {:ok, :cancelled} = ShellSessionServer.cancel(pid)
@@ -87,7 +89,8 @@ defmodule Jido.Shell.CancellationTest do
       assert {:error, %Jido.Shell.Error{code: {:shell, :busy}}} =
                ShellSessionServer.run_command(session_id, "echo hello")
 
-      assert_receive {:jido_shell_session, _, {:error, %Jido.Shell.Error{code: {:shell, :busy}}}}, @event_timeout
+      assert_receive {:jido_shell_session, _, {:error, %Jido.Shell.Error{code: {:shell, :busy}}}},
+                     @event_timeout
 
       {:ok, :cancelled} = ShellSessionServer.cancel(session_id)
     end

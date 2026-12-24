@@ -194,7 +194,9 @@ defmodule Jido.VFS.ErrorsTest do
 
     test "message/1 with complex reason" do
       error = %Jido.VFS.Errors.AdapterError{adapter: "Local", reason: {:posix, :enoent}}
-      assert Jido.VFS.Errors.AdapterError.message(error) == "Adapter Local error: {:posix, :enoent}"
+
+      assert Jido.VFS.Errors.AdapterError.message(error) ==
+               "Adapter Local error: {:posix, :enoent}"
     end
 
     test "creates error with adapter and reason fields" do

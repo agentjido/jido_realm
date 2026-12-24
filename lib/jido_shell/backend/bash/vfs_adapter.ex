@@ -168,6 +168,7 @@ if Code.ensure_loaded?(Bash.Filesystem) do
       case Process.get({__MODULE__, device}) do
         %{kind: :write, path: _path, buffer: buffer} = state ->
           Process.put({__MODULE__, device}, %{state | buffer: buffer <> IO.iodata_to_binary(data)})
+
           :ok
 
         _ ->
@@ -214,7 +215,14 @@ if Code.ensure_loaded?(Bash.Filesystem) do
 
     defp make_device(_config, path, append?) do
       {:ok, device} = StringIO.open("")
-      Process.put({__MODULE__, device}, %{kind: :write, path: normalize(path), append?: append?, buffer: ""})
+
+      Process.put({__MODULE__, device}, %{
+        kind: :write,
+        path: normalize(path),
+        append?: append?,
+        buffer: ""
+      })
+
       device
     end
 
@@ -229,7 +237,16 @@ if Code.ensure_loaded?(Bash.Filesystem) do
 
     defp to_file_stat(%Jido.VFS.Stat.Dir{}) do
       now = :calendar.universal_time()
-      %File.Stat{type: :directory, size: 0, access: :read_write, mode: 0o755, mtime: now, atime: now, ctime: now}
+
+      %File.Stat{
+        type: :directory,
+        size: 0,
+        access: :read_write,
+        mode: 0o755,
+        mtime: now,
+        atime: now,
+        ctime: now
+      }
     end
 
     defp to_file_stat(%Jido.VFS.Stat.File{size: size}) do

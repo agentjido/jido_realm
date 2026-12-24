@@ -195,11 +195,13 @@ defmodule Jido.VFS.Adapter.ETSIntegrationTest do
     end
 
     test "move missing file", %{filesystem: fs} do
-      assert {:error, %Jido.VFS.Errors.FileNotFound{}} = Jido.VFS.move(fs, "missing.txt", "dest.txt")
+      assert {:error, %Jido.VFS.Errors.FileNotFound{}} =
+               Jido.VFS.move(fs, "missing.txt", "dest.txt")
     end
 
     test "copy missing file", %{filesystem: fs} do
-      assert {:error, %Jido.VFS.Errors.FileNotFound{}} = Jido.VFS.copy(fs, "missing.txt", "dest.txt")
+      assert {:error, %Jido.VFS.Errors.FileNotFound{}} =
+               Jido.VFS.copy(fs, "missing.txt", "dest.txt")
     end
 
     test "visibility of missing file", %{filesystem: fs} do

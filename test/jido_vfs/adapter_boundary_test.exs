@@ -82,7 +82,9 @@ defmodule Jido.VFS.AdapterBoundaryTest do
     end
 
     assert {:error, %Errors.UnsupportedOperation{}} = VFS.apply_edits({Adapter, %{}}, :token, [])
-    assert {:error, %Errors.UnsupportedOperation{}} = VFS.replace({Adapter, %{}}, :token, %VFS.Capture{entries: %{}})
+
+    assert {:error, %Errors.UnsupportedOperation{}} =
+             VFS.replace({Adapter, %{}}, :token, %VFS.Capture{entries: %{}})
   end
 
   test "revision metadata has a common shape and preserves valid dates" do
@@ -102,13 +104,17 @@ defmodule Jido.VFS.AdapterBoundaryTest do
       :legacy
     ]
 
-    assert {:ok, [^existing, numeric, dated, missing_date, legacy]} = VFS.revisions({Adapter, revisions})
+    assert {:ok, [^existing, numeric, dated, missing_date, legacy]} =
+             VFS.revisions({Adapter, revisions})
+
     assert numeric.sha == "123"
     assert numeric.timestamp == ~U[1970-01-01 00:00:00Z]
     assert dated.timestamp == ~U[2025-01-01 00:00:00Z]
     assert %DateTime{} = missing_date.timestamp
     assert legacy.sha == ":legacy"
     assert {:error, %Errors.PathTraversal{}} = VFS.revisions({Adapter, []}, "../escape")
-    assert {:error, %Errors.PathTraversal{}} = VFS.read_revision({Adapter, []}, "../escape", "revision")
+
+    assert {:error, %Errors.PathTraversal{}} =
+             VFS.read_revision({Adapter, []}, "../escape", "revision")
   end
 end

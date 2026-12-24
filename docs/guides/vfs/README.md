@@ -1,15 +1,7 @@
 # Jido.VFS
 
-> [!WARNING]
-> **Deprecated.** `jido_vfs` is in maintenance mode and receives no new features. `Jido.VFS` continues inside [jido_realm](https://github.com/agentjido/jido_realm); see [jido_realm#62](https://github.com/agentjido/jido_realm/issues/62) for the move. This repository accepts only critical fixes.
-
-[![Hex.pm](https://img.shields.io/hexpm/v/jido_vfs.svg)](https://hex.pm/packages/jido_vfs)
-[![Hex Docs](https://img.shields.io/badge/hex-docs-lightgreen.svg)](https://hexdocs.pm/jido_vfs/)
-[![CI](https://github.com/agentjido/jido_vfs/actions/workflows/ci.yml/badge.svg)](https://github.com/agentjido/jido_vfs/actions/workflows/ci.yml)
-[![License](https://img.shields.io/hexpm/l/jido_vfs.svg)](https://github.com/agentjido/jido_vfs/blob/main/LICENSE.md)
-[![Website](https://img.shields.io/badge/website-jido.run-0f172a.svg)](https://jido.run)
-[![Ecosystem](https://img.shields.io/badge/ecosystem-jido.run-0ea5e9.svg)](https://jido.run/ecosystem)
-[![Discord](https://img.shields.io/badge/discord-join-5865F2.svg?logo=discord&logoColor=white)](https://jido.run/discord)
+Jido.VFS ships in the `jido_realm` package. It has no dependency on agents or
+shell sessions: a caller can read and write files without starting either.
 
 <!-- MDOC !-->
 
@@ -112,7 +104,8 @@ filesystem = Jido.VFS.Adapter.Local.configure(prefix: "/path/to/storage")
 
 ## S3 Adapter
 
-The S3 adapter works with AWS S3, Minio, and S3-compatible storage:
+The S3 adapter works with AWS S3, Minio, and S3-compatible storage. It needs
+the optional `:ex_aws`, `:ex_aws_s3` and `:sweet_xml` dependencies:
 
 ```elixir
 # Configure S3 filesystem
@@ -333,90 +326,37 @@ Control file permissions with visibility settings:
 
 ## Installation
 
-### Igniter Installation
-If your project has [Igniter](https://hexdocs.pm/igniter/readme.html) available, 
-you can install Jido VFS using the command 
-
-```bash
-mix igniter.install jido_vfs
-```
-
-### Manual Installation
-
-Add `jido_vfs` to your list of dependencies in `mix.exs`:
+Add `jido_realm` to your dependencies. It provides `Jido.VFS` and starts its
+registry with the `:jido_realm` application:
 
 ```elixir
 def deps do
   [
-    {:jido_vfs, "~> 1.0"}
+    {:jido_realm, "~> 0.1"}
   ]
 end
 ```
 
+If you used the standalone `jido_vfs` package, see
+[Migrate from jido_shell and jido_vfs](../migrating-from-shell-and-vfs.md).
+
 ## Documentation
 
-Full documentation is available at [HexDocs](https://hexdocs.pm/jido_vfs).
-
-Additional guides:
-
-- [Jido Agent Integration](docs/jido-agent-integration.md)
+- [Jido Agent Integration](jido-agent-integration.md)
 
 ## Contributing
 
 Adapter authors should follow the
-[Adapter Onboarding Checklist](docs/adapter-onboarding-checklist.md)
+[Adapter Onboarding Checklist](adapter-onboarding-checklist.md)
 to ensure metadata callbacks, typed errors, and contract coverage are complete.
-
-## Local Documentation
-
-Run `mix docs` to generate HTML and Markdown documentation in `doc/`, including Markdown pages and `llms.txt`.
 
 ## License
 
-Apache-2.0 - see [LICENSE.md](LICENSE.md) for details.
+Apache-2.0 - see [LICENSE](../../../LICENSE) for details.
 
 ## Package Purpose
 
-`jido_vfs` is the filesystem abstraction layer for Jido packages, with adapters for local and remote storage backends.
+`Jido.VFS` is the filesystem abstraction layer for Jido packages, with adapters for local and remote storage backends.
 
-For Jido agents, prefer wrapping `jido_vfs` with `Jido.Action` modules in a higher-level package or application and use consolidated `jido` as the owner of Action modules. Keep the VFS runtime independent of core. See the
-[Jido Agent Integration](docs/jido-agent-integration.md) guide.
-
-## Testing Paths
-
-- Unit/adapter tests: `mix test`
-- Full quality gate: `mix quality`
-- Release preflight: `mix release.ready`
-- Optional flaky cases: `mix test --include flaky`
-
-## Atomic memory workspaces
-
-The InMemory adapter supports captures and checked edit batches. Captures contain
-file bytes, directories, and metadata. They remain readable after storage stops.
-Tokens are opaque state preconditions, not version or commit IDs.
-
-```elixir
-{:ok, capture, token} = Jido.VFS.capture(filesystem)
-{:ok, next_token} = Jido.VFS.apply_edits(filesystem, token, [
-  {:mkdir, "empty"},
-  {:write, "bin/run", "echo hello", mode: :executable}
-])
-
-# Read a capture like a filesystem, or list every entry
-{:ok, edited, ^next_token} = Jido.VFS.capture(filesystem)
-{:ok, "echo hello"} = Jido.VFS.read(edited, "bin/run")
-{:ok, entries} = Jido.VFS.entries(edited)
-
-{:ok, _} = Jido.VFS.replace(filesystem, next_token, capture)
-```
-
-A batch either applies completely or leaves storage unchanged. Supported edits
-are `{:write, path, bytes}`, `{:write, path, bytes, opts}`, `{:mkdir, path}`, and
-`{:delete, path}`. Delete requires an empty directory. Paths are canonical relative
-paths. Writes preserve file mode unless an explicit mode is supplied.
-
-Every successful memory mutation invalidates older tokens. A token cannot be
-reused after restore or storage restart. Concurrent checked batches at the same
-token have at most one winner. Other adapters return `UnsupportedOperation`.
-Captures do not include stored revision history; replacement preserves that history.
-There is no atomic operation across filesystems or mounts.
+For Jido agents, prefer wrapping `Jido.VFS` with `Jido.Action` modules in a higher-level package or application and use consolidated `jido` as the owner of Action modules. Keep the VFS runtime independent of core. See the
+[Jido Agent Integration](jido-agent-integration.md) guide.

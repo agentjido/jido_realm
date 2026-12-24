@@ -422,8 +422,11 @@ defmodule Jido.VFS.Adapter.ETS do
       ) do
     reply =
       case :ets.lookup(versions_table, version_entry_key(path, version_id)) do
-        [{{:version, ^path, ^version_id}, {binary, _meta}}] when is_binary(binary) -> {:ok, binary}
-        [] -> {:error, Errors.FileNotFound.exception(file_path: "#{path}@#{version_id}")}
+        [{{:version, ^path, ^version_id}, {binary, _meta}}] when is_binary(binary) ->
+          {:ok, binary}
+
+        [] ->
+          {:error, Errors.FileNotFound.exception(file_path: "#{path}@#{version_id}")}
       end
 
     {:reply, reply, state}

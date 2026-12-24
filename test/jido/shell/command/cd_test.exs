@@ -13,7 +13,8 @@ defmodule Jido.Shell.Command.CdTest do
     fs_name = "test_fs_#{System.unique_integer([:positive])}"
 
     start_supervised!(
-      {Jido.VFS.Adapter.InMemory, {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs_name}}}
+      {Jido.VFS.Adapter.InMemory,
+       {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs_name}}}
     )
 
     :ok = VFS.mount(workspace_id, "/", Jido.VFS.Adapter.InMemory, name: fs_name)
@@ -144,7 +145,8 @@ defmodule Jido.Shell.Command.CdTest do
 
       {:ok, :accepted} = ShellSessionServer.run_command(session_id, "cd /nonexistent")
 
-      assert_receive {:jido_shell_session, ^session_id, {:error, %Jido.Shell.Error{code: {:vfs, :not_found}}}}
+      assert_receive {:jido_shell_session, ^session_id,
+                      {:error, %Jido.Shell.Error{code: {:vfs, :not_found}}}}
     end
   end
 end

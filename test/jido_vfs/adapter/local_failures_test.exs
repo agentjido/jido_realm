@@ -16,7 +16,9 @@ defmodule Jido.VFS.Adapter.LocalFailuresTest do
   end
 
   @tag :tmp_dir
-  test "native copies and moves report missing sources and preserve the destination", %{tmp_dir: root} do
+  test "native copies and moves report missing sources and preserve the destination", %{
+    tmp_dir: root
+  } do
     fs = Local.configure(prefix: root)
     other = Local.configure(prefix: Path.join(root, "other"))
     assert :ok = VFS.write(fs, "destination", "original")
@@ -24,7 +26,9 @@ defmodule Jido.VFS.Adapter.LocalFailuresTest do
     assert {:error, %Errors.FileNotFound{}} = VFS.move(fs, "missing", "destination")
 
     assert {:error, %Errors.FileNotFound{}} =
-             VFS.copy_between_filesystem({fs, "missing"}, {other, "destination"}, copy_between_strategy: :native)
+             VFS.copy_between_filesystem({fs, "missing"}, {other, "destination"},
+               copy_between_strategy: :native
+             )
 
     assert {:ok, "original"} = VFS.read(fs, "destination")
     assert {:ok, :missing} = VFS.file_exists(other, "destination")

@@ -8,7 +8,10 @@ defmodule Jido.Shell.AttachedFilesystemTest do
     %{fs: fs, storage: storage}
   end
 
-  test "two sessions share caller storage but own separate command state", %{fs: fs, storage: storage} do
+  test "two sessions share caller storage but own separate command state", %{
+    fs: fs,
+    storage: storage
+  } do
     {:ok, a} = Agent.new(fs)
     {:ok, b} = Agent.new(fs)
 
@@ -47,7 +50,10 @@ defmodule Jido.Shell.AttachedFilesystemTest do
     assert Process.alive?(storage)
   end
 
-  test "owner exit does not restart the session or stop unrelated sessions", %{fs: fs, storage: storage} do
+  test "owner exit does not restart the session or stop unrelated sessions", %{
+    fs: fs,
+    storage: storage
+  } do
     parent = self()
     {:ok, other} = Agent.new(fs)
     {:ok, other_pid} = ShellSession.lookup(other)
@@ -80,7 +86,10 @@ defmodule Jido.Shell.AttachedFilesystemTest do
     assert :ets.tab2list(:jido_shell_vfs_mounts) |> Enum.sort() == before
   end
 
-  test "start_with_filesystem_pid returns the attached session's process", %{fs: fs, storage: storage} do
+  test "start_with_filesystem_pid returns the attached session's process", %{
+    fs: fs,
+    storage: storage
+  } do
     {:ok, pid} = ShellSession.start_with_filesystem_pid(fs)
     {:ok, state} = ShellSessionServer.get_state(pid)
 
@@ -143,7 +152,11 @@ defmodule Jido.Shell.AttachedFilesystemTest do
       end)
 
     assert_receive {:registered, ^pid}
-    partitions = for {_, partition, _, _} <- Supervisor.which_children(Jido.Shell.SessionRegistry), do: partition
+
+    partitions =
+      for {_, partition, _, _} <- Supervisor.which_children(Jido.Shell.SessionRegistry),
+          do: partition
+
     for partition <- partitions, do: :sys.suspend(partition)
 
     try do

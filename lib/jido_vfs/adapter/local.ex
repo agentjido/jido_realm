@@ -386,8 +386,11 @@ defmodule Jido.VFS.Adapter.Local do
 
     mode =
       case {mode, File.stat(path)} do
-        {:error, {:ok, %File.Stat{type: :regular, mode: existing}}} -> {:ok, Bitwise.band(existing, 0o7777)}
-        _ -> mode
+        {:error, {:ok, %File.Stat{type: :regular, mode: existing}}} ->
+          {:ok, Bitwise.band(existing, 0o7777)}
+
+        _ ->
+          mode
       end
 
     with :ok <- check_writable(path),

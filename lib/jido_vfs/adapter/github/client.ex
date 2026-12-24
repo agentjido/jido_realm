@@ -73,7 +73,8 @@ defmodule Jido.VFS.Adapter.GitHub.Client do
     [{"authorization", "Bearer #{token}"}]
   end
 
-  defp auth_headers(%{user: user, password: password}) when is_binary(user) and is_binary(password) do
+  defp auth_headers(%{user: user, password: password})
+       when is_binary(user) and is_binary(password) do
     [{"authorization", "Basic #{Base.encode64("#{user}:#{password}")}"}]
   end
 

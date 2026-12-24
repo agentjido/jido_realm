@@ -30,7 +30,8 @@ defmodule Jido.Shell.CommandRunner do
   @doc """
   Executes a command and returns the result.
   """
-  @spec execute(State.t(), String.t(), Jido.Shell.Command.emit()) :: Jido.Shell.Command.run_result()
+  @spec execute(State.t(), String.t(), Jido.Shell.Command.emit()) ::
+          Jido.Shell.Command.run_result()
   def execute(state, line, emit) do
     with {:ok, program} <- parse_program(line) do
       execute_program(state, program, emit)
@@ -57,13 +58,17 @@ defmodule Jido.Shell.CommandRunner do
 
   defp execute_program(initial_state, program, emit) do
     final =
-      Enum.reduce(program, %{state: initial_state, last_result: {:ok, nil}, state_updates: %{}}, fn entry, acc ->
-        if entry.operator == :and_if and not ok_result?(acc.last_result) do
-          acc
-        else
-          run_program_entry(acc, entry, emit)
+      Enum.reduce(
+        program,
+        %{state: initial_state, last_result: {:ok, nil}, state_updates: %{}},
+        fn entry, acc ->
+          if entry.operator == :and_if and not ok_result?(acc.last_result) do
+            acc
+          else
+            run_program_entry(acc, entry, emit)
+          end
         end
-      end)
+      )
 
     finalize_program_result(final)
   end
@@ -187,7 +192,8 @@ defmodule Jido.Shell.CommandRunner do
         result
 
       nil ->
-        {:error, Error.command(:runtime_limit_exceeded, %{line: line, max_runtime_ms: max_runtime_ms})}
+        {:error,
+         Error.command(:runtime_limit_exceeded, %{line: line, max_runtime_ms: max_runtime_ms})}
     end
   end
 
@@ -244,9 +250,14 @@ defmodule Jido.Shell.CommandRunner do
     limits = get_opt(execution_context, :limits, %{})
 
     %{
-      max_runtime_ms: parse_limit(get_opt(limits, :max_runtime_ms, get_opt(execution_context, :max_runtime_ms, nil))),
+      max_runtime_ms:
+        parse_limit(
+          get_opt(limits, :max_runtime_ms, get_opt(execution_context, :max_runtime_ms, nil))
+        ),
       max_output_bytes:
-        parse_limit(get_opt(limits, :max_output_bytes, get_opt(execution_context, :max_output_bytes, nil)))
+        parse_limit(
+          get_opt(limits, :max_output_bytes, get_opt(execution_context, :max_output_bytes, nil))
+        )
     }
   end
 

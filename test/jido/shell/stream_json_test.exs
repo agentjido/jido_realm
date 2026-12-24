@@ -83,7 +83,9 @@ defmodule Jido.Shell.StreamJsonTest do
     assert_receive {:event, %{"b" => 2}}
     assert_receive {:raw, "raw line"}
 
-    assert_receive {:run_command, ^session_id, wrapped, [execution_context: %{max_runtime_ms: 1_000}]}
+    assert_receive {:run_command, ^session_id, wrapped,
+                    [execution_context: %{max_runtime_ms: 1_000}]}
+
     assert wrapped == "cd '/work/o'\\''hare' && echo stream"
     assert Process.get(:stream_unsubscribed) == true
   end
@@ -235,7 +237,9 @@ defmodule Jido.Shell.StreamJsonTest do
     assert_receive {:mode, "shell_agent_fallback"}
     assert_receive {:event, %{"x" => 1}}
     assert_receive {:raw, "raw"}
-    assert_receive {:shell_run, "sess-fallback-1", "cd '/tmp/fallback' && echo fallback", [timeout: 1_500]}
+
+    assert_receive {:shell_run, "sess-fallback-1", "cd '/tmp/fallback' && echo fallback",
+                    [timeout: 1_500]}
   end
 
   test "does not fall back when custom fallback eligibility rejects the reason" do

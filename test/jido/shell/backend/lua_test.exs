@@ -13,7 +13,8 @@ defmodule Jido.Shell.Backend.LuaTest do
     fs_name = "lua_backend_fs_#{System.unique_integer([:positive])}"
 
     start_supervised!(
-      {Jido.VFS.Adapter.InMemory, {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs_name}}}
+      {Jido.VFS.Adapter.InMemory,
+       {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs_name}}}
     )
 
     :ok = VFS.mount(workspace_id, "/", Jido.VFS.Adapter.InMemory, name: fs_name)
@@ -57,7 +58,9 @@ defmodule Jido.Shell.Backend.LuaTest do
 
     {:ok, :accepted} = ShellSessionServer.run_command(session_id, ~S/print("hello")/)
 
-    assert_receive {:jido_shell_session, ^session_id, {:command_started, ~S/print("hello")/}}, @event_timeout
+    assert_receive {:jido_shell_session, ^session_id, {:command_started, ~S/print("hello")/}},
+                   @event_timeout
+
     assert {:ok, "hello\n", ""} = receive_output(session_id)
   end
 
@@ -68,7 +71,10 @@ defmodule Jido.Shell.Backend.LuaTest do
     assert_receive {:jido_shell_session, ^session_id, :command_done}, @event_timeout
 
     {:ok, :accepted} = ShellSessionServer.run_command(session_id, "print(x)")
-    assert_receive {:jido_shell_session, ^session_id, {:command_started, "print(x)"}}, @event_timeout
+
+    assert_receive {:jido_shell_session, ^session_id, {:command_started, "print(x)"}},
+                   @event_timeout
+
     assert {:ok, "5\n", ""} = receive_output(session_id)
   end
 
@@ -107,7 +113,10 @@ defmodule Jido.Shell.Backend.LuaTest do
     session_id = start_session(wid)
 
     {:ok, :accepted} =
-      ShellSessionServer.run_command(session_id, ~S|jido.echo("foo;bar", "one&&two", "quote\"here", "path\\name")|)
+      ShellSessionServer.run_command(
+        session_id,
+        ~S|jido.echo("foo;bar", "one&&two", "quote\"here", "path\\name")|
+      )
 
     assert_receive {:jido_shell_session, ^session_id, {:command_started, _}}, @event_timeout
     assert {:ok, ~s(foo;bar one&&two quote"here path\\name\n), ""} = receive_output(session_id)
@@ -124,7 +133,8 @@ defmodule Jido.Shell.Backend.LuaTest do
 
     assert_receive {:jido_shell_session, ^session_id, {:command_started, _}}, @event_timeout
 
-    assert_receive {:jido_shell_session, ^session_id, {:error, %Jido.Shell.Error{code: {:command, :runtime_error}}}},
+    assert_receive {:jido_shell_session, ^session_id,
+                    {:error, %Jido.Shell.Error{code: {:command, :runtime_error}}}},
                    @event_timeout
 
     refute File.exists?(host_path)
@@ -206,7 +216,9 @@ defmodule Jido.Shell.Backend.LuaTest do
     refute Process.alive?(lua_pid)
   end
 
-  test "persistent: false — globals do not carry over between run_command calls", %{workspace_id: wid} do
+  test "persistent: false — globals do not carry over between run_command calls", %{
+    workspace_id: wid
+  } do
     session_id = start_session(wid, backend: {Jido.Shell.Backend.Lua, %{persistent: false}})
 
     {:ok, :accepted} = ShellSessionServer.run_command(session_id, "x = 99")

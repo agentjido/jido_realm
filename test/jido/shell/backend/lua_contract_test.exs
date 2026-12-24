@@ -15,7 +15,8 @@ defmodule Jido.Shell.Backend.LuaContractTest do
   end
 
   test "stateless evaluations report syntax, runtime, and output errors", %{workspace: workspace} do
-    {:ok, state} = Backend.init(%{session_pid: self(), workspace_id: workspace, persistent: false})
+    {:ok, state} =
+      Backend.init(%{session_pid: self(), workspace_id: workspace, persistent: false})
 
     for {script, code, opts} <- [
           {"local =", :syntax_error, []},
@@ -33,9 +34,17 @@ defmodule Jido.Shell.Backend.LuaContractTest do
 
   test "stateless commands return directory and environment changes", %{workspace: workspace} do
     :ok = VFS.mkdir(workspace, "/work")
-    {:ok, state} = Backend.init(%{session_pid: self(), workspace_id: workspace, persistent: false})
-    assert {:ok, handle, ^state} = Backend.execute(state, "jido.cd('/work');", ["jido.env('MODE=test')"], [])
-    assert_receive {:command_finished, {:ok, {:state_update, %{cwd: "/work", env: %{"MODE" => "test"}}}}}, 1000
+
+    {:ok, state} =
+      Backend.init(%{session_pid: self(), workspace_id: workspace, persistent: false})
+
+    assert {:ok, handle, ^state} =
+             Backend.execute(state, "jido.cd('/work');", ["jido.env('MODE=test')"], [])
+
+    assert_receive {:command_finished,
+                    {:ok, {:state_update, %{cwd: "/work", env: %{"MODE" => "test"}}}}},
+                   1000
+
     await_worker(handle.watcher_pid)
     assert {:ok, "/", ^state} = Backend.cwd(state)
     assert {:ok, %{cwd: "/changed"}} = Backend.cd(state, "/changed")
@@ -70,7 +79,10 @@ defmodule Jido.Shell.Backend.LuaContractTest do
       end)
 
     :ok = GenServer.call(holder, {:commit, lua})
-    assert {:error, %Error{code: {:command, :crashed}}} = Session.eval(holder, "stop_holder()", %{})
+
+    assert {:error, %Error{code: {:command, :crashed}}} =
+             Session.eval(holder, "stop_holder()", %{})
+
     refute Process.alive?(holder)
   end
 
@@ -100,15 +112,25 @@ defmodule Jido.Shell.Backend.LuaContractTest do
     on_exit(fn -> Backend.terminate(state) end)
 
     # 6 bytes fit under the 10 byte limit; the next 5 bytes would make 11.
-    {:ok, handle, _} = Backend.execute(state, ~S|print("12345"); print("1234")|, [], output_limit: 10)
+    {:ok, handle, _} =
+      Backend.execute(state, ~S|print("12345"); print("1234")|, [], output_limit: 10)
+
     assert_receive {:command_event, {:output, "12345\n"}}, 1000
-    assert_receive {:command_finished, {:error, %Error{code: {:command, :output_limit_exceeded}}}}, 1000
+
+    assert_receive {:command_finished,
+                    {:error, %Error{code: {:command, :output_limit_exceeded}}}},
+                   1000
+
     refute_received {:command_event, {:output, "1234\n"}}
     await_worker(handle.watcher_pid)
 
     # A failing jido command writes to stderr, which counts toward the same limit.
     {:ok, handle, _} = Backend.execute(state, ~S|jido.cat("/missing")|, [], output_limit: 5)
-    assert_receive {:command_finished, {:error, %Error{code: {:command, :output_limit_exceeded}}}}, 1000
+
+    assert_receive {:command_finished,
+                    {:error, %Error{code: {:command, :output_limit_exceeded}}}},
+                   1000
+
     refute_received {:command_event, {:output_stderr, _}}
     await_worker(handle.watcher_pid)
 
@@ -119,12 +141,21 @@ defmodule Jido.Shell.Backend.LuaContractTest do
   end
 
   @tag capture_log: true
-  test "an evaluation that exceeds max_heap_size crashes without losing the holder", %{workspace: workspace} do
-    {:ok, state} = Backend.init(%{session_pid: self(), workspace_id: workspace, max_heap_size: 50_000})
+  test "an evaluation that exceeds max_heap_size crashes without losing the holder", %{
+    workspace: workspace
+  } do
+    {:ok, state} =
+      Backend.init(%{session_pid: self(), workspace_id: workspace, max_heap_size: 50_000})
+
     on_exit(fn -> Backend.terminate(state) end)
 
-    {:ok, handle, _} = Backend.execute(state, "t = {}; for i = 1, 1000000 do t[i] = i end", [], [])
-    assert_receive {:command_finished, {:error, %Error{code: {:command, :crashed}, context: %{reason: :killed}}}}, 5000
+    {:ok, handle, _} =
+      Backend.execute(state, "t = {}; for i = 1, 1000000 do t[i] = i end", [], [])
+
+    assert_receive {:command_finished,
+                    {:error, %Error{code: {:command, :crashed}, context: %{reason: :killed}}}},
+                   5000
+
     await_worker(handle.watcher_pid)
 
     assert Process.alive?(state.lua_session)
@@ -137,7 +168,12 @@ defmodule Jido.Shell.Backend.LuaContractTest do
   test "custom APIs load in persistent and stateless modes", %{workspace: workspace} do
     for persistent <- [true, false] do
       {:ok, state} =
-        Backend.init(%{session_pid: self(), workspace_id: workspace, persistent: persistent, apis: [GreetApi]})
+        Backend.init(%{
+          session_pid: self(),
+          workspace_id: workspace,
+          persistent: persistent,
+          apis: [GreetApi]
+        })
 
       {:ok, handle, _} = Backend.execute(state, ~S|print(greet.hello("lua"))|, [], [])
       assert_receive {:command_event, {:output, "hello lua\n"}}, 1000

@@ -204,7 +204,8 @@ defmodule Jido.VFS.Adapter.Sprite do
 
     case config.encoding do
       :base64 ->
-        with {:ok, encoded} <- run_output_command(config, :read, target, "base64", ["-w0", target]),
+        with {:ok, encoded} <-
+               run_output_command(config, :read, target, "base64", ["-w0", target]),
              {:ok, decoded} <- decode_base64(encoded, target) do
           {:ok, decoded}
         end
@@ -294,7 +295,8 @@ defmodule Jido.VFS.Adapter.Sprite do
 
       {:ok, {output, 1}} ->
         if contains?(output, "permission denied") do
-          {:error, Errors.PermissionDenied.exception(target_path: target, operation: "file_exists")}
+          {:error,
+           Errors.PermissionDenied.exception(target_path: target, operation: "file_exists")}
         else
           {:ok, :missing}
         end
@@ -370,7 +372,8 @@ defmodule Jido.VFS.Adapter.Sprite do
   def visibility(%Config{} = config, path) do
     target = full_path(config, path)
 
-    with {:ok, mode_string} <- run_output_command(config, :visibility, target, "stat", ["-c", "%a", "--", target]),
+    with {:ok, mode_string} <-
+           run_output_command(config, :visibility, target, "stat", ["-c", "%a", "--", target]),
          {:ok, mode} <- parse_mode(mode_string, target) do
       {:ok, visibility_for_mode(mode)}
     end
@@ -408,7 +411,8 @@ defmodule Jido.VFS.Adapter.Sprite do
     with :ok <- write(config, path, contents, opts),
          {:ok, version_id} <-
            create_checkpoint(config,
-             comment: "write_version path=#{path} ts=#{DateTime.utc_now() |> DateTime.to_iso8601()}"
+             comment:
+               "write_version path=#{path} ts=#{DateTime.utc_now() |> DateTime.to_iso8601()}"
            ) do
       {:ok, version_id}
     end
@@ -416,7 +420,8 @@ defmodule Jido.VFS.Adapter.Sprite do
 
   @impl Jido.VFS.Adapter
   def read_version(%Config{} = config, path, version_id) do
-    temp_comment = "__jido_vfs_read_version_tmp__ #{System.unique_integer([:positive, :monotonic])}"
+    temp_comment =
+      "__jido_vfs_read_version_tmp__ #{System.unique_integer([:positive, :monotonic])}"
 
     with {:ok, temporary_version} <- create_checkpoint(config, comment: temp_comment),
          :ok <- restore_checkpoint(config, version_id) do
@@ -500,7 +505,10 @@ defmodule Jido.VFS.Adapter.Sprite do
           {:error,
            Errors.AdapterError.exception(
              adapter: __MODULE__,
-             reason: %{operation: :create_checkpoint, reason: :checkpoint_not_visible_after_create}
+             reason: %{
+               operation: :create_checkpoint,
+               reason: :checkpoint_not_visible_after_create
+             }
            )}
 
         version_id ->
@@ -666,7 +674,8 @@ defmodule Jido.VFS.Adapter.Sprite do
         end
 
       true ->
-        {:error, Errors.UnsupportedOperation.exception(operation: :list_versions, adapter: __MODULE__)}
+        {:error,
+         Errors.UnsupportedOperation.exception(operation: :list_versions, adapter: __MODULE__)}
     end
   end
 
@@ -692,7 +701,8 @@ defmodule Jido.VFS.Adapter.Sprite do
         end
 
       true ->
-        {:error, Errors.UnsupportedOperation.exception(operation: :write_version, adapter: __MODULE__)}
+        {:error,
+         Errors.UnsupportedOperation.exception(operation: :write_version, adapter: __MODULE__)}
     end
   end
 
@@ -714,7 +724,8 @@ defmodule Jido.VFS.Adapter.Sprite do
         end
 
       true ->
-        {:error, Errors.UnsupportedOperation.exception(operation: :restore_version, adapter: __MODULE__)}
+        {:error,
+         Errors.UnsupportedOperation.exception(operation: :restore_version, adapter: __MODULE__)}
     end
   end
 
@@ -737,7 +748,8 @@ defmodule Jido.VFS.Adapter.Sprite do
         end
 
       true ->
-        {:error, Errors.UnsupportedOperation.exception(operation: :delete_version, adapter: __MODULE__)}
+        {:error,
+         Errors.UnsupportedOperation.exception(operation: :delete_version, adapter: __MODULE__)}
     end
   end
 

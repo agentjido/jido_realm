@@ -11,7 +11,8 @@ defmodule Jido.Shell.Backend.Bash.JidoInteropTest do
     fs_name = "bash_interop_fs_#{System.unique_integer([:positive])}"
 
     start_supervised!(
-      {Jido.VFS.Adapter.InMemory, {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs_name}}}
+      {Jido.VFS.Adapter.InMemory,
+       {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs_name}}}
     )
 
     :ok = VFS.mount(workspace_id, "/", Jido.VFS.Adapter.InMemory, name: fs_name)
@@ -38,13 +39,19 @@ defmodule Jido.Shell.Backend.Bash.JidoInteropTest do
   defp run!(session, script) do
     {_status, result, ^session} = Bash.run(script, session)
 
-    {Bash.ExecutionResult.exit_code(result), Bash.ExecutionResult.stdout(result), Bash.ExecutionResult.stderr(result)}
+    {Bash.ExecutionResult.exit_code(result), Bash.ExecutionResult.stdout(result),
+     Bash.ExecutionResult.stderr(result)}
   end
 
   describe "echo" do
-    test "direct dispatch refuses a missing workspace and converts numeric arguments", %{workspace_id: wid} do
-      assert {:error, "jido.echo: workspace not configured\n"} = JidoInterop.dispatch("echo", [], %{})
-      assert {:ok, "123\n"} = JidoInterop.dispatch("echo", [123], %{variables: %{"JIDO_WORKSPACE_ID" => wid}})
+    test "direct dispatch refuses a missing workspace and converts numeric arguments", %{
+      workspace_id: wid
+    } do
+      assert {:error, "jido.echo: workspace not configured\n"} =
+               JidoInterop.dispatch("echo", [], %{})
+
+      assert {:ok, "123\n"} =
+               JidoInterop.dispatch("echo", [123], %{variables: %{"JIDO_WORKSPACE_ID" => wid}})
     end
 
     test "environment changes remain visible to later Bash and Jido commands", %{session: session} do

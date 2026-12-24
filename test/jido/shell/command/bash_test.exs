@@ -13,7 +13,8 @@ defmodule Jido.Shell.Command.BashTest do
     fs_name = "bash_fs_#{System.unique_integer([:positive])}"
 
     start_supervised!(
-      {Jido.VFS.Adapter.InMemory, {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs_name}}}
+      {Jido.VFS.Adapter.InMemory,
+       {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs_name}}}
     )
 
     :ok = VFS.mount(workspace_id, "/", Jido.VFS.Adapter.InMemory, name: fs_name)
@@ -85,7 +86,10 @@ defmodule Jido.Shell.Command.BashTest do
       assert {:output, "a.txt\n"} in events
     end
 
-    test "resolves a relative script path against the session cwd", %{state: state, workspace_id: workspace_id} do
+    test "resolves a relative script path against the session cwd", %{
+      state: state,
+      workspace_id: workspace_id
+    } do
       :ok = VFS.mkdir(workspace_id, "/scripts")
       :ok = VFS.write_file(workspace_id, "/scripts/hi.sh", "echo from relative")
 
@@ -103,7 +107,10 @@ defmodule Jido.Shell.Command.BashTest do
         assert {:error,
                 %Jido.Shell.Error{
                   code: {:validation, :invalid_args},
-                  context: %{command: "bash", zoi_errors: [%{message: "usage: bash -c \"<script>\" | bash <file>"}]}
+                  context: %{
+                    command: "bash",
+                    zoi_errors: [%{message: "usage: bash -c \"<script>\" | bash <file>"}]
+                  }
                 }} = Bash.run(state, %{args: args}, fn _event -> flunk("no output expected") end),
                "expected a usage error for #{inspect(args)}"
       end
@@ -131,7 +138,9 @@ defmodule Jido.Shell.Command.BashTest do
           Bash.run(state, %{args: ["-c", "curl https://example.com"]}, emit)
         end)
 
-      assert {:error, %Jido.Shell.Error{code: {:shell, :network_blocked}, message: message}} = result
+      assert {:error, %Jido.Shell.Error{code: {:shell, :network_blocked}, message: message}} =
+               result
+
       assert message =~ "denied by default"
     end
 
@@ -164,7 +173,9 @@ defmodule Jido.Shell.Command.BashTest do
           Bash.run(state, %{args: ["-c", "curl https://example.com"]}, emit)
         end)
 
-      assert {:error, %Jido.Shell.Error{code: {:shell, :network_blocked}, message: message}} = result
+      assert {:error, %Jido.Shell.Error{code: {:shell, :network_blocked}, message: message}} =
+               result
+
       assert message =~ "blocklisted"
     end
   end
@@ -174,7 +185,8 @@ defmodule Jido.Shell.Command.BashTest do
       {:ok, session_id} = ShellSession.start(workspace_id)
       {:ok, :subscribed} = ShellSessionServer.subscribe(session_id, self())
 
-      {:ok, :accepted} = ShellSessionServer.run_command(session_id, "bash -c \"mkdir home; cd home\"")
+      {:ok, :accepted} =
+        ShellSessionServer.run_command(session_id, "bash -c \"mkdir home; cd home\"")
 
       assert_receive {:jido_shell_session, ^session_id, {:command_started, _}}
       assert_receive {:jido_shell_session, ^session_id, {:cwd_changed, "/home"}}
@@ -188,9 +200,11 @@ defmodule Jido.Shell.Command.BashTest do
       {:ok, session_id} = ShellSession.start(workspace_id)
       {:ok, :subscribed} = ShellSessionServer.subscribe(session_id, self())
 
-      {:ok, :accepted} = ShellSessionServer.run_command(session_id, "bash -c \"curl https://example.com\"")
+      {:ok, :accepted} =
+        ShellSessionServer.run_command(session_id, "bash -c \"curl https://example.com\"")
 
-      assert_receive {:jido_shell_session, ^session_id, {:error, %Jido.Shell.Error{code: {:shell, :network_blocked}}}}
+      assert_receive {:jido_shell_session, ^session_id,
+                      {:error, %Jido.Shell.Error{code: {:shell, :network_blocked}}}}
 
       {:ok, :accepted} =
         ShellSessionServer.run_command(
@@ -199,7 +213,8 @@ defmodule Jido.Shell.Command.BashTest do
           execution_context: %{network: %{allow_domains: ["example.com"]}}
         )
 
-      assert_receive {:jido_shell_session, ^session_id, {:error, %Jido.Shell.Error{code: {:shell, :unknown_command}}}}
+      assert_receive {:jido_shell_session, ^session_id,
+                      {:error, %Jido.Shell.Error{code: {:shell, :unknown_command}}}}
     end
   end
 

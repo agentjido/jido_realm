@@ -4,8 +4,6 @@ defmodule Jido.Realm.MixProject do
   @version "0.1.0"
   @source_url "https://github.com/agentjido/jido_realm"
   @description "Working files, execution environments, and previews for Jido agents"
-  @shell_ref "d2666d11cd082345b7c2b11328cfc5f6c89c88d5"
-  @vfs_ref "d8e473ca68c6e230f9aac2e63b9da47cc5382c0d"
 
   def project do
     [
@@ -80,19 +78,24 @@ defmodule Jido.Realm.MixProject do
   defp deps do
     [
       # Runtime
-      shell_dep(),
-      vfs_dep(),
       {:zoi, "~> 0.19.0"},
       {:splode, "~> 0.3.0"},
       {:jason, "~> 1.4"},
       {:telemetry, "~> 1.0"},
-      # Enable the optional Bash backend in Shell.
+      {:uniq, "~> 0.6"},
+      {:eternal, "~> 1.2.2"},
+      {:req, "~> 0.6"},
+      # Optional: the Jido.VFS S3 adapter.
+      {:ex_aws, "~> 2.8", optional: true},
+      {:ex_aws_s3, "~> 2.6", optional: true},
+      {:sweet_xml, "~> 0.6", optional: true},
+      # Jido.Shell Bash backend.
       {:bash, "~> 0.6.0"},
       # Build the locked exec-port against the host libc. The default download
       # uses the latest release and can require a newer glibc than the runner.
       {:erlexec, "~> 2.7.0", system_env: [{"REBUILD_ERLEXEC", "1"}]},
       {:lua, "~> 1.0.2"},
-      {:jido, github: "agentjido/jido", ref: "aa61e26d50f8035dcffd9149515e60fcda9dcc6a"},
+      {:jido, "~> 3.0.0-beta.3"},
       {:sprites, "~> 0.2.4"},
       # Sprites 0.2.4 caps Cowlib at 2.19. Keep the override for security fixes.
       {:cowlib, "~> 2.23.0", override: true},
@@ -108,22 +111,11 @@ defmodule Jido.Realm.MixProject do
       {:git_ops, "~> 2.9", only: :dev, runtime: false},
       {:mimic, "~> 2.0", only: :test},
       {:stream_data, "~> 1.0", only: [:dev, :test]},
-      {:minio_server, "~> 0.4.0", only: [:dev, :test]}
+      {:minio_server, "~> 0.4.0", only: [:dev, :test]},
+
+      # Installer
+      {:igniter, "~> 0.7", optional: true}
     ]
-  end
-
-  defp shell_dep do
-    case System.get_env("JIDO_SHELL_PATH") do
-      nil -> {:jido_shell, github: "agentjido/jido_shell", ref: @shell_ref}
-      path -> {:jido_shell, path: Path.expand(path)}
-    end
-  end
-
-  defp vfs_dep do
-    case System.get_env("JIDO_VFS_PATH") do
-      nil -> {:jido_vfs, github: "agentjido/jido_vfs", ref: @vfs_ref, override: true}
-      path -> {:jido_vfs, path: Path.expand(path)}
-    end
   end
 
   defp aliases do
@@ -136,6 +128,7 @@ defmodule Jido.Realm.MixProject do
       q: ["quality"],
       quality: [
         "format --check-formatted",
+        "jido_shell.guardrails",
         "compile --warnings-as-errors",
         "credo --strict",
         "dialyzer",
@@ -164,7 +157,8 @@ defmodule Jido.Realm.MixProject do
         "docs/source-imports.md",
         "docs/workspace-asset-lifecycle.md",
         "mix.exs",
-        "usage-rules.md"
+        "usage-rules.md",
+        "usage-rules"
       ],
       maintainers: ["Agent Jido Team"],
       licenses: ["Apache-2.0"],
@@ -190,6 +184,17 @@ defmodule Jido.Realm.MixProject do
         {"docs/guides/services.md", title: "Realm services"},
         {"docs/guides/artifacts.md", title: "Realm artifacts"},
         {"docs/guides/providers.md", title: "Realm providers"}
+      ],
+      "Shell and VFS": [
+        {"docs/guides/vfs/README.md", title: "Jido.VFS", filename: "vfs"},
+        {"docs/guides/vfs/jido-agent-integration.md", title: "VFS in Jido agents"},
+        {"docs/guides/vfs/adapter-onboarding-checklist.md", title: "VFS adapter checklist"},
+        {"docs/guides/shell/README.md", title: "Jido.Shell", filename: "shell"},
+        {"docs/guides/shell/MIGRATION.md",
+         title: "Shell API migration", filename: "shell-migration"},
+        {"docs/guides/shell/GUARDRAILS.md", title: "Shell guardrails"},
+        {"docs/guides/migrating-from-shell-and-vfs.md",
+         title: "Migrate from jido_shell and jido_vfs"}
       ],
       "Execution and delivery": [
         {"SANDBOX.md", title: "Run in a sandbox"},
@@ -231,7 +236,12 @@ defmodule Jido.Realm.MixProject do
         ],
         "Realm runners": ~r/^Jido\.Realm\.Runner(\.|$)/,
         "Coding actions": ~r/^Jido\.Realm\.Coding(\.|$)/,
-        "Mix tasks": [Mix.Tasks.JidoRealm.Doctor],
+        "Mix tasks": [
+          Mix.Tasks.JidoRealm.Doctor,
+          Mix.Tasks.JidoRealm.Install,
+          Mix.Tasks.JidoShell,
+          Mix.Tasks.JidoShell.Guardrails
+        ],
         Host: [
           Jido.Realm.Host,
           Jido.Realm.Host.Handle,
@@ -253,11 +263,15 @@ defmodule Jido.Realm.MixProject do
           Jido.Realm.Host.Schemas
         ],
         Sandboxes: ~r/^Jido\.Realm\.Host\.Sandbox(\.|$)/,
-        Deployment: ~r/^Jido\.Realm\.Host\.Deploy(\.|$)/
+        Deployment: ~r/^Jido\.Realm\.Host\.Deploy(\.|$)/,
+        VFS: ~r/^Jido\.VFS(\.|$)/,
+        Shell: ~r/^Jido\.Shell(\.|$)/
       ],
       nest_modules_by_prefix: [
         Jido.Realm.Host.Sandbox,
-        Jido.Realm.Host.Deploy
+        Jido.Realm.Host.Deploy,
+        Jido.VFS,
+        Jido.Shell
       ],
       extras: Enum.flat_map(guide_groups, &elem(&1, 1)),
       groups_for_extras:

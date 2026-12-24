@@ -34,7 +34,12 @@ defmodule Jido.VFS.Adapter.S3 do
 
       S3FileSystem.write("test.txt", "Hello World")
       {:ok, "Hello World"} = S3FileSystem.read("test.txt")
+
+  ExAws is optional. Add `:ex_aws`, `:ex_aws_s3` and `:sweet_xml` to your
+  dependencies to use this adapter.
   """
+
+  @compile {:no_warn_undefined, [ExAws, ExAws.S3, ExAws.S3.Download]}
 
   alias Jido.VFS.Errors
 
@@ -67,6 +72,8 @@ defmodule Jido.VFS.Adapter.S3 do
     defstruct config: nil, path: nil, opts: []
 
     defimpl Collectable do
+      @compile {:no_warn_undefined, [ExAws, ExAws.S3]}
+
       # Minimum part size for S3 multipart upload is 5MB
       @min_part_size 5 * 1024 * 1024
 
@@ -146,7 +153,8 @@ defmodule Jido.VFS.Adapter.S3 do
 
               %{acc: acc, index: index, etags: etags}, :done when byte_size(acc) > 0 ->
                 with {:ok, etag} <- upload_part(config, path, upload_id, index, acc, opts),
-                     {:ok, _} <- complete_upload(config, path, upload_id, [{index + 1, etag} | etags]) do
+                     {:ok, _} <-
+                       complete_upload(config, path, upload_id, [{index + 1, etag} | etags]) do
                   stream
                 else
                   {:error, error} ->
@@ -277,6 +285,11 @@ defmodule Jido.VFS.Adapter.S3 do
 
   @impl Jido.VFS.Adapter
   def configure(opts) do
+    unless Code.ensure_loaded?(ExAws.S3) do
+      raise ArgumentError,
+            "Jido.VFS.Adapter.S3 needs the optional :ex_aws, :ex_aws_s3 and :sweet_xml dependencies"
+    end
+
     config = %Config{
       config: Keyword.fetch!(opts, :config),
       bucket: Keyword.fetch!(opts, :bucket),
@@ -401,7 +414,12 @@ defmodule Jido.VFS.Adapter.S3 do
 
     case {source_config.config, dest_config.config} do
       {config, config} ->
-        do_copy(config, {source_config.bucket, source_path}, {dest_config.bucket, destination_path}, opts)
+        do_copy(
+          config,
+          {source_config.bucket, source_path},
+          {dest_config.bucket, destination_path},
+          opts
+        )
 
       _ ->
         with {:ok, content} <- read(source_config, source),
@@ -650,7 +668,10 @@ defmodule Jido.VFS.Adapter.S3 do
   defp stream_chunk_or_raise({:ok, {:ok, {_start_byte, chunk}}}), do: chunk
 
   defp stream_chunk_or_raise({:ok, {:error, reason}}) do
-    raise Errors.AdapterError.exception(adapter: __MODULE__, reason: {:read_stream_chunk_failed, reason})
+    raise Errors.AdapterError.exception(
+            adapter: __MODULE__,
+            reason: {:read_stream_chunk_failed, reason}
+          )
   end
 
   defp stream_chunk_or_raise({:exit, reason}) do
@@ -713,7 +734,14 @@ defmodule Jido.VFS.Adapter.S3 do
     do_list_objects_paginated(config, prefix, delimiter, nil, [], MapSet.new())
   end
 
-  defp do_list_objects_paginated(config, prefix, delimiter, continuation_token, contents_acc, prefixes_acc) do
+  defp do_list_objects_paginated(
+         config,
+         prefix,
+         delimiter,
+         continuation_token,
+         contents_acc,
+         prefixes_acc
+       ) do
     opts = [prefix: prefix]
     opts = if delimiter, do: Keyword.put(opts, :delimiter, delimiter), else: opts
 
@@ -745,7 +773,14 @@ defmodule Jido.VFS.Adapter.S3 do
         next_token = Map.get(body, :next_continuation_token)
 
         if truncated? && is_binary(next_token) && next_token != "" do
-          do_list_objects_paginated(config, prefix, delimiter, next_token, next_contents, next_prefixes)
+          do_list_objects_paginated(
+            config,
+            prefix,
+            delimiter,
+            next_token,
+            next_contents,
+            next_prefixes
+          )
         else
           {:ok,
            %{

@@ -5,15 +5,15 @@ defmodule Jido.VFS.Adapter.S3Test do
   @moduletag :s3
 
   setup_all do
-    {:ok, raw_config: JidoVfsTest.Minio.config()}
+    {:ok, raw_config: Jido.Realm.TestSupport.Minio.config()}
   end
 
   setup %{raw_config: config} do
-    JidoVfsTest.Minio.clean_bucket("default")
-    JidoVfsTest.Minio.recreate_bucket("default")
+    Jido.Realm.TestSupport.Minio.clean_bucket("default")
+    Jido.Realm.TestSupport.Minio.recreate_bucket("default")
 
     on_exit(fn ->
-      JidoVfsTest.Minio.clean_bucket("default")
+      Jido.Realm.TestSupport.Minio.clean_bucket("default")
     end)
 
     {:ok, config: config, bucket: "default"}
@@ -26,7 +26,9 @@ defmodule Jido.VFS.Adapter.S3Test do
 
   describe "prefix handling" do
     test "read_stream honors configured prefix", %{config: config} do
-      filesystem = Jido.VFS.Adapter.S3.configure(config: config, bucket: "default", prefix: "stream_prefix")
+      filesystem =
+        Jido.VFS.Adapter.S3.configure(config: config, bucket: "default", prefix: "stream_prefix")
+
       content = :crypto.strong_rand_bytes(16_384)
 
       :ok = Jido.VFS.write(filesystem, "file.bin", content)
@@ -36,8 +38,11 @@ defmodule Jido.VFS.Adapter.S3Test do
     end
 
     test "non-recursive delete_directory honors configured prefix", %{config: config} do
-      filesystem_a = Jido.VFS.Adapter.S3.configure(config: config, bucket: "default", prefix: "delete_a")
-      filesystem_b = Jido.VFS.Adapter.S3.configure(config: config, bucket: "default", prefix: "delete_b")
+      filesystem_a =
+        Jido.VFS.Adapter.S3.configure(config: config, bucket: "default", prefix: "delete_a")
+
+      filesystem_b =
+        Jido.VFS.Adapter.S3.configure(config: config, bucket: "default", prefix: "delete_b")
 
       :ok = Jido.VFS.create_directory(filesystem_a, "empty/")
       :ok = Jido.VFS.create_directory(filesystem_b, "empty/")
@@ -52,8 +57,11 @@ defmodule Jido.VFS.Adapter.S3Test do
     end
 
     test "root list_contents only returns entries under configured prefix", %{config: config} do
-      filesystem_a = Jido.VFS.Adapter.S3.configure(config: config, bucket: "default", prefix: "list_a")
-      filesystem_b = Jido.VFS.Adapter.S3.configure(config: config, bucket: "default", prefix: "list_b")
+      filesystem_a =
+        Jido.VFS.Adapter.S3.configure(config: config, bucket: "default", prefix: "list_a")
+
+      filesystem_b =
+        Jido.VFS.Adapter.S3.configure(config: config, bucket: "default", prefix: "list_b")
 
       :ok = Jido.VFS.write(filesystem_a, "a.txt", "A")
       :ok = Jido.VFS.write(filesystem_b, "b.txt", "B")
@@ -65,9 +73,14 @@ defmodule Jido.VFS.Adapter.S3Test do
       assert Enum.map(contents_b, & &1.name) == ["b.txt"]
     end
 
-    test "native copy_between_filesystem honors source and destination prefixes", %{config: config} do
-      filesystem_a = Jido.VFS.Adapter.S3.configure(config: config, bucket: "default", prefix: "copy_a")
-      filesystem_b = Jido.VFS.Adapter.S3.configure(config: config, bucket: "default", prefix: "copy_b")
+    test "native copy_between_filesystem honors source and destination prefixes", %{
+      config: config
+    } do
+      filesystem_a =
+        Jido.VFS.Adapter.S3.configure(config: config, bucket: "default", prefix: "copy_a")
+
+      filesystem_b =
+        Jido.VFS.Adapter.S3.configure(config: config, bucket: "default", prefix: "copy_b")
 
       :ok = Jido.VFS.write(filesystem_a, "source.txt", "prefixed copy")
 
@@ -85,12 +98,12 @@ defmodule Jido.VFS.Adapter.S3Test do
 
   describe "cross bucket" do
     setup %{config: config} do
-      config_b = JidoVfsTest.Minio.config()
-      JidoVfsTest.Minio.clean_bucket("secondary")
-      JidoVfsTest.Minio.recreate_bucket("secondary")
+      config_b = Jido.Realm.TestSupport.Minio.config()
+      Jido.Realm.TestSupport.Minio.clean_bucket("secondary")
+      Jido.Realm.TestSupport.Minio.recreate_bucket("secondary")
 
       on_exit(fn ->
-        JidoVfsTest.Minio.clean_bucket("secondary")
+        Jido.Realm.TestSupport.Minio.clean_bucket("secondary")
       end)
 
       {:ok, config_a: config, config_b: config_b}

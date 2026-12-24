@@ -10,7 +10,8 @@ defmodule Jido.Shell.Backend.Lua.JidoApiTest do
     fs_name = "lua_api_fs_#{System.unique_integer([:positive])}"
 
     start_supervised!(
-      {Jido.VFS.Adapter.InMemory, {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs_name}}}
+      {Jido.VFS.Adapter.InMemory,
+       {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs_name}}}
     )
 
     :ok = VFS.mount(workspace_id, "/", Jido.VFS.Adapter.InMemory, name: fs_name)
@@ -84,7 +85,9 @@ defmodule Jido.Shell.Backend.Lua.JidoApiTest do
     assert stderr =~ "not_found"
   end
 
-  test "file commands and environment updates use the same virtual workspace", %{workspace_id: wid} do
+  test "file commands and environment updates use the same virtual workspace", %{
+    workspace_id: wid
+  } do
     {lua, ref} = lua_with_context(wid)
 
     {_result, lua} =
@@ -101,10 +104,15 @@ defmodule Jido.Shell.Backend.Lua.JidoApiTest do
     assert Enum.any?(events, fn {_, output} -> String.contains?(output, "copy") end)
   end
 
-  test "print converts Lua values and a missing evaluation context is refused", %{workspace_id: wid} do
+  test "print converts Lua values and a missing evaluation context is refused", %{
+    workspace_id: wid
+  } do
     {lua, ref} = lua_with_context(wid)
     Lua.eval!(lua, ~S|print(nil, 12, 1.5, true, false)|)
     assert [{:output, "\t12\t1.5\ttrue\tfalse\n"}] = collect_events(ref)
-    assert_raise Lua.RuntimeException, ~r/missing Jido eval context/, fn -> JidoApi.print([], Lua.new()) end
+
+    assert_raise Lua.RuntimeException, ~r/missing Jido eval context/, fn ->
+      JidoApi.print([], Lua.new())
+    end
   end
 end

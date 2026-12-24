@@ -156,7 +156,8 @@ defmodule Jido.Shell.Backend.SpriteTest do
 
     {:ok, _worker_pid, _state} = Sprite.execute(state, "limit sprite", [], output_limit: 3)
 
-    assert_receive {:command_finished, {:error, %Jido.Shell.Error{code: {:command, :output_limit_exceeded}}}}
+    assert_receive {:command_finished,
+                    {:error, %Jido.Shell.Error{code: {:command, :output_limit_exceeded}}}}
   end
 
   test "cancel closes remote command and stops worker" do

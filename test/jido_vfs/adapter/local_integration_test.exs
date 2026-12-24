@@ -151,11 +151,13 @@ defmodule Jido.VFS.Adapter.LocalIntegrationTest do
     end
 
     test "path traversal in move source", %{filesystem: fs} do
-      assert {:error, %Jido.VFS.Errors.PathTraversal{}} = Jido.VFS.move(fs, "../evil.txt", "dest.txt")
+      assert {:error, %Jido.VFS.Errors.PathTraversal{}} =
+               Jido.VFS.move(fs, "../evil.txt", "dest.txt")
     end
 
     test "path traversal in copy source", %{filesystem: fs} do
-      assert {:error, %Jido.VFS.Errors.PathTraversal{}} = Jido.VFS.copy(fs, "../evil.txt", "dest.txt")
+      assert {:error, %Jido.VFS.Errors.PathTraversal{}} =
+               Jido.VFS.copy(fs, "../evil.txt", "dest.txt")
     end
 
     test "absolute paths are rejected", %{filesystem: fs} do
@@ -216,11 +218,13 @@ defmodule Jido.VFS.Adapter.LocalIntegrationTest do
     end
 
     test "move missing file", %{filesystem: fs} do
-      assert {:error, %Jido.VFS.Errors.FileNotFound{}} = Jido.VFS.move(fs, "missing.txt", "dest.txt")
+      assert {:error, %Jido.VFS.Errors.FileNotFound{}} =
+               Jido.VFS.move(fs, "missing.txt", "dest.txt")
     end
 
     test "copy missing file", %{filesystem: fs} do
-      assert {:error, %Jido.VFS.Errors.FileNotFound{}} = Jido.VFS.copy(fs, "missing.txt", "dest.txt")
+      assert {:error, %Jido.VFS.Errors.FileNotFound{}} =
+               Jido.VFS.copy(fs, "missing.txt", "dest.txt")
     end
 
     test "stat missing file", %{filesystem: fs} do
@@ -459,7 +463,9 @@ defmodule Jido.VFS.Adapter.LocalIntegrationTest do
 
     test "append with directory creation", %{config: config} do
       assert :ok =
-               Jido.VFS.Adapter.Local.append(config, "nested/append.txt", "content", directory_visibility: :private)
+               Jido.VFS.Adapter.Local.append(config, "nested/append.txt", "content",
+                 directory_visibility: :private
+               )
 
       assert {:ok, "content"} = Jido.VFS.Adapter.Local.read(config, "nested/append.txt")
     end
@@ -636,7 +642,8 @@ defmodule Jido.VFS.Adapter.LocalIntegrationTest do
     end
 
     test "visibility of missing file returns error", %{filesystem: fs} do
-      assert {:error, %Jido.VFS.Errors.FileNotFound{}} = Jido.VFS.visibility(fs, "nonexistent.txt")
+      assert {:error, %Jido.VFS.Errors.FileNotFound{}} =
+               Jido.VFS.visibility(fs, "nonexistent.txt")
     end
 
     test "set visibility on missing file returns error", %{filesystem: fs} do
@@ -766,7 +773,9 @@ defmodule Jido.VFS.Adapter.LocalIntegrationTest do
     end
 
     test "copy between different local filesystems", %{prefix: prefix} do
-      prefix2 = Path.join(System.tmp_dir!(), "jido_vfs_test_#{:erlang.unique_integer([:positive])}")
+      prefix2 =
+        Path.join(System.tmp_dir!(), "jido_vfs_test_#{:erlang.unique_integer([:positive])}")
+
       File.mkdir_p!(prefix2)
 
       on_exit(fn -> File.rm_rf!(prefix2) end)

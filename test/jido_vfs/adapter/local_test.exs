@@ -71,7 +71,9 @@ defmodule Jido.VFS.Adapter.LocalTest do
       {_, config} = Jido.VFS.Adapter.Local.configure(prefix: prefix)
 
       :ok = Jido.VFS.Adapter.Local.write(config, "public.txt", "Hello World", visibility: :public)
-      :ok = Jido.VFS.Adapter.Local.write(config, "private.txt", "Hello World", visibility: :private)
+
+      :ok =
+        Jido.VFS.Adapter.Local.write(config, "private.txt", "Hello World", visibility: :private)
 
       assert %{mode: mode} = Path.join(prefix, "public.txt") |> File.stat!()
       assert match_mode(mode, 0o644)
@@ -84,10 +86,14 @@ defmodule Jido.VFS.Adapter.LocalTest do
       {_, config} = Jido.VFS.Adapter.Local.configure(prefix: prefix)
 
       :ok =
-        Jido.VFS.Adapter.Local.write(config, "public/file.txt", "Hello World", visibility: :public)
+        Jido.VFS.Adapter.Local.write(config, "public/file.txt", "Hello World",
+          visibility: :public
+        )
 
       :ok =
-        Jido.VFS.Adapter.Local.write(config, "private/file.txt", "Hello World", directory_visibility: :private)
+        Jido.VFS.Adapter.Local.write(config, "private/file.txt", "Hello World",
+          directory_visibility: :private
+        )
 
       assert %{mode: mode} = prefix |> File.stat!()
       assert match_mode(mode, 0o755)

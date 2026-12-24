@@ -25,7 +25,8 @@ defmodule Jido.Shell.Backend.Local do
   end
 
   @impl true
-  def execute(state, command, args, exec_opts) when is_binary(command) and is_list(args) and is_list(exec_opts) do
+  def execute(state, command, args, exec_opts)
+      when is_binary(command) and is_list(args) and is_list(exec_opts) do
     with %State{} = session_state <- Keyword.get(exec_opts, :session_state),
          {:ok, task_pid} <-
            Task.Supervisor.start_child(state.task_supervisor, fn ->

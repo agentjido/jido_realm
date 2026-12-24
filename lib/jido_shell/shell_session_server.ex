@@ -96,7 +96,9 @@ defmodule Jido.Shell.ShellSessionServer do
     # for backends that spawn external resources (SSH connections, Bash
     # sessions, Sprite handles, …).
     Process.flag(:trap_exit, true)
-    if owner = Keyword.get(opts, :owner), do: Process.put(:session_owner_ref, Process.monitor(owner))
+
+    if owner = Keyword.get(opts, :owner),
+      do: Process.put(:session_owner_ref, Process.monitor(owner))
 
     session_id = Keyword.fetch!(opts, :session_id)
     workspace_id = Keyword.fetch!(opts, :workspace_id)
@@ -107,7 +109,8 @@ defmodule Jido.Shell.ShellSessionServer do
     with {:ok, {backend, backend_config}} <-
            normalize_backend_spec(Keyword.get(opts, :backend, {@default_backend, %{}})),
          :ok <- ensure_backend_module(backend),
-         {:ok, backend_state} <- init_backend(backend, backend_config, session_id, workspace_id, cwd, env, meta),
+         {:ok, backend_state} <-
+           init_backend(backend, backend_config, session_id, workspace_id, cwd, env, meta),
          {:ok, state} <-
            State.new(%{
              id: session_id,
@@ -324,7 +327,13 @@ defmodule Jido.Shell.ShellSessionServer do
       broadcast(state, {:error, error})
       {{:error, error}, state}
     else
-      case safe_backend_execute(state.backend, state.backend_state, line, [], backend_exec_opts(state, opts)) do
+      case safe_backend_execute(
+             state.backend,
+             state.backend_state,
+             line,
+             [],
+             backend_exec_opts(state, opts)
+           ) do
         {:ok, command_ref, backend_state} ->
           {task_pid, ref} = monitor_for_command(command_ref)
 
@@ -423,7 +432,8 @@ defmodule Jido.Shell.ShellSessionServer do
   defp ensure_backend_module(backend) do
     cond do
       not Code.ensure_loaded?(backend) ->
-        {:error, Error.session(:invalid_state_transition, %{reason: {:backend_not_loaded, backend}})}
+        {:error,
+         Error.session(:invalid_state_transition, %{reason: {:backend_not_loaded, backend}})}
 
       not function_exported?(backend, :init, 1) ->
         {:error, Error.session(:invalid_state_transition, %{reason: {:invalid_backend, backend}})}
@@ -475,9 +485,14 @@ defmodule Jido.Shell.ShellSessionServer do
     limits = get_opt(execution_context, :limits, %{})
 
     %{
-      max_runtime_ms: parse_limit(get_opt(limits, :max_runtime_ms, get_opt(execution_context, :max_runtime_ms, nil))),
+      max_runtime_ms:
+        parse_limit(
+          get_opt(limits, :max_runtime_ms, get_opt(execution_context, :max_runtime_ms, nil))
+        ),
       max_output_bytes:
-        parse_limit(get_opt(limits, :max_output_bytes, get_opt(execution_context, :max_output_bytes, nil)))
+        parse_limit(
+          get_opt(limits, :max_output_bytes, get_opt(execution_context, :max_output_bytes, nil))
+        )
     }
   end
 
@@ -544,7 +559,8 @@ defmodule Jido.Shell.ShellSessionServer do
     _, _ -> :ok
   end
 
-  defp with_session(session_id, fun) when is_pid(session_id) or (is_binary(session_id) and byte_size(session_id) > 0) do
+  defp with_session(session_id, fun)
+       when is_pid(session_id) or (is_binary(session_id) and byte_size(session_id) > 0) do
     case ShellSession.lookup(session_id) do
       {:ok, pid} ->
         try do

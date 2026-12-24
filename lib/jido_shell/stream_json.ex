@@ -50,7 +50,9 @@ defmodule Jido.Shell.StreamJson do
       when is_atom(shell_agent_mod) and is_atom(session_server_mod) and is_binary(session_id) and
              is_binary(cwd) and is_binary(command) do
     timeout = Keyword.get(opts, :timeout, @default_timeout)
-    heartbeat_interval_ms = Keyword.get(opts, :heartbeat_interval_ms, @default_heartbeat_interval_ms)
+
+    heartbeat_interval_ms =
+      Keyword.get(opts, :heartbeat_interval_ms, @default_heartbeat_interval_ms)
 
     on_mode = Keyword.get(opts, :on_mode)
     on_event = Keyword.get(opts, :on_event)
@@ -110,7 +112,9 @@ defmodule Jido.Shell.StreamJson do
 
         deadline_ms = monotonic_ms() + timeout
 
-        case session_server_mod.run_command(session_id, wrapped, execution_context: %{max_runtime_ms: timeout}) do
+        case session_server_mod.run_command(session_id, wrapped,
+               execution_context: %{max_runtime_ms: timeout}
+             ) do
           {:ok, :accepted} ->
             collect_stream_output(
               session_id,

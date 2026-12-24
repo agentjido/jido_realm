@@ -31,7 +31,8 @@ defmodule Jido.Shell.TestShellTest do
     end
 
     test "ls/2 and ls!/2 propagate errors" do
-      assert {:error, %Jido.Shell.Error{code: {:session, :not_found}}} = TestShell.ls(missing_shell())
+      assert {:error, %Jido.Shell.Error{code: {:session, :not_found}}} =
+               TestShell.ls(missing_shell())
 
       assert_raise RuntimeError, ~r/Failed to list/, fn ->
         TestShell.ls!(missing_shell())
@@ -39,10 +40,17 @@ defmodule Jido.Shell.TestShellTest do
     end
 
     test "subscribe/unsubscribe/run_async/cancel return explicit errors on missing sessions" do
-      assert {:error, %Jido.Shell.Error{code: {:session, :not_found}}} = TestShell.subscribe(missing_shell())
-      assert {:error, %Jido.Shell.Error{code: {:session, :not_found}}} = TestShell.unsubscribe(missing_shell())
-      assert {:error, %Jido.Shell.Error{code: {:session, :not_found}}} = TestShell.run_async(missing_shell(), "echo hi")
-      assert {:error, %Jido.Shell.Error{code: {:session, :not_found}}} = TestShell.cancel(missing_shell())
+      assert {:error, %Jido.Shell.Error{code: {:session, :not_found}}} =
+               TestShell.subscribe(missing_shell())
+
+      assert {:error, %Jido.Shell.Error{code: {:session, :not_found}}} =
+               TestShell.unsubscribe(missing_shell())
+
+      assert {:error, %Jido.Shell.Error{code: {:session, :not_found}}} =
+               TestShell.run_async(missing_shell(), "echo hi")
+
+      assert {:error, %Jido.Shell.Error{code: {:session, :not_found}}} =
+               TestShell.cancel(missing_shell())
     end
   end
 

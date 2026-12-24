@@ -71,7 +71,8 @@ defmodule Jido.Shell.Transport.IExTest do
 
       output =
         capture_io(fn ->
-          assert :ok = IEx.start(workspace_id, session_id: session_id, line_reader: fn _ -> :eof end)
+          assert :ok =
+                   IEx.start(workspace_id, session_id: session_id, line_reader: fn _ -> :eof end)
         end)
 
       assert output =~ "Goodbye!"

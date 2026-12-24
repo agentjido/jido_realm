@@ -45,7 +45,8 @@ defmodule Jido.Shell.Backend.Lua do
   end
 
   @impl true
-  def execute(state, command, args, exec_opts) when is_binary(command) and is_list(args) and is_list(exec_opts) do
+  def execute(state, command, args, exec_opts)
+      when is_binary(command) and is_list(args) and is_list(exec_opts) do
     line = command_line(command, args)
     timeout = positive_limit(Keyword.get(exec_opts, :timeout))
     output_limit = positive_limit(Keyword.get(exec_opts, :output_limit))
@@ -71,7 +72,14 @@ defmodule Jido.Shell.Backend.Lua do
               Map.get(state, :apis, [])
             )
           else
-            spawn_eval_worker(watcher_pid, ref, state.lua_session, line, context, Map.get(state, :max_heap_size))
+            spawn_eval_worker(
+              watcher_pid,
+              ref,
+              state.lua_session,
+              line,
+              context,
+              Map.get(state, :max_heap_size)
+            )
           end
 
         send(watcher_pid, {ref, :eval_pid, eval_pid})
@@ -129,7 +137,9 @@ defmodule Jido.Shell.Backend.Lua do
   end
 
   defp maybe_start_lua_session(false, _workspace_id, _apis), do: {:ok, nil}
-  defp maybe_start_lua_session(_persistent, workspace_id, apis), do: start_lua_session(workspace_id, apis)
+
+  defp maybe_start_lua_session(_persistent, workspace_id, apis),
+    do: start_lua_session(workspace_id, apis)
 
   defp start_lua_session(workspace_id, apis) do
     lua =
@@ -169,7 +179,15 @@ defmodule Jido.Shell.Backend.Lua do
     )
   end
 
-  defp spawn_eval_worker_stateless(watcher_pid, ref, workspace_id, line, context, max_heap_size, apis) do
+  defp spawn_eval_worker_stateless(
+         watcher_pid,
+         ref,
+         workspace_id,
+         line,
+         context,
+         max_heap_size,
+         apis
+       ) do
     :erlang.spawn_opt(
       fn ->
         result = eval_stateless(workspace_id, line, context, apis)
@@ -242,7 +260,10 @@ defmodule Jido.Shell.Backend.Lua do
         await_eval_result(ref, limit_ref, monitor_ref, eval_pid, session_pid, line, timeout)
     after
       @eval_start_timeout ->
-        finish(session_pid, {:error, Error.command(:start_failed, %{reason: :eval_worker_not_started, line: line})})
+        finish(
+          session_pid,
+          {:error, Error.command(:start_failed, %{reason: :eval_worker_not_started, line: line})}
+        )
     end
   end
 
@@ -268,7 +289,11 @@ defmodule Jido.Shell.Backend.Lua do
     after
       receive_timeout(timeout) ->
         kill_process(eval_pid, :kill)
-        finish(session_pid, {:error, Error.command(:runtime_limit_exceeded, %{line: line, max_runtime_ms: timeout})})
+
+        finish(
+          session_pid,
+          {:error, Error.command(:runtime_limit_exceeded, %{line: line, max_runtime_ms: timeout})}
+        )
     end
   end
 

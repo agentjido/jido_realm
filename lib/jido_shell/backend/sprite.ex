@@ -50,7 +50,8 @@ defmodule Jido.Shell.Backend.Sprite do
   end
 
   @impl true
-  def execute(state, command, args, exec_opts) when is_binary(command) and is_list(args) and is_list(exec_opts) do
+  def execute(state, command, args, exec_opts)
+      when is_binary(command) and is_list(args) and is_list(exec_opts) do
     line = command_line(command, args)
     cwd = Keyword.get(exec_opts, :dir, state.cwd)
     env = Keyword.get(exec_opts, :env, state.env) |> normalize_env()
@@ -144,7 +145,8 @@ defmodule Jido.Shell.Backend.Sprite do
   end
 
   defp build_client(sprites_module, token, base_url) do
-    opts = if is_binary(base_url) and String.trim(base_url) != "", do: [base_url: base_url], else: []
+    opts =
+      if is_binary(base_url) and String.trim(base_url) != "", do: [base_url: base_url], else: []
 
     invoke_any(sprites_module, [
       {:client, [token, opts]},
@@ -260,7 +262,10 @@ defmodule Jido.Shell.Backend.Sprite do
         run_sync_command(state, line, cwd, env, timeout, output_limit)
 
       {:error, reason} ->
-        send_finished(state.session_pid, {:error, Error.command(:start_failed, %{reason: reason, line: line})})
+        send_finished(
+          state.session_pid,
+          {:error, Error.command(:start_failed, %{reason: reason, line: line})}
+        )
     end
 
     :ets.delete(state.commands_table, self())
@@ -307,14 +312,24 @@ defmodule Jido.Shell.Backend.Sprite do
 
           {:ok, output, code} ->
             _ = maybe_emit_output(state.session_pid, output, output_limit)
-            send_finished(state.session_pid, {:error, Error.command(:exit_code, %{code: code, line: line})})
+
+            send_finished(
+              state.session_pid,
+              {:error, Error.command(:exit_code, %{code: code, line: line})}
+            )
 
           {:error, reason} ->
-            send_finished(state.session_pid, {:error, Error.command(:start_failed, %{reason: reason, line: line})})
+            send_finished(
+              state.session_pid,
+              {:error, Error.command(:start_failed, %{reason: reason, line: line})}
+            )
         end
 
       {:error, reason} ->
-        send_finished(state.session_pid, {:error, Error.command(:start_failed, %{reason: reason, line: line})})
+        send_finished(
+          state.session_pid,
+          {:error, Error.command(:start_failed, %{reason: reason, line: line})}
+        )
     end
   end
 
@@ -342,7 +357,10 @@ defmodule Jido.Shell.Backend.Sprite do
         send_finished(state.session_pid, {:ok, nil})
 
       {:exit, _command, code} ->
-        send_finished(state.session_pid, {:error, Error.command(:exit_code, %{code: code, line: line})})
+        send_finished(
+          state.session_pid,
+          {:error, Error.command(:exit_code, %{code: code, line: line})}
+        )
 
       {:error, _command, reason} when reason in [:closed, :normal] ->
         send_finished(state.session_pid, {:ok, nil})
@@ -395,7 +413,9 @@ defmodule Jido.Shell.Backend.Sprite do
     {:ok, output, code}
   end
 
-  defp parse_cmd_result(%{stdout: stdout, status: code}) when is_integer(code), do: {:ok, stdout, code}
+  defp parse_cmd_result(%{stdout: stdout, status: code}) when is_integer(code),
+    do: {:ok, stdout, code}
+
   defp parse_cmd_result(other), do: {:error, {:unexpected_cmd_result, other}}
 
   defp close_remote_command(state, worker_pid) do

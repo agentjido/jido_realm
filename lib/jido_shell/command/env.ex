@@ -61,7 +61,8 @@ defmodule Jido.Shell.Command.Env do
         end
 
       _ ->
-        {:error, Jido.Shell.Error.validation("env", [%{message: "usage: env [VAR] or env VAR=value"}])}
+        {:error,
+         Jido.Shell.Error.validation("env", [%{message: "usage: env [VAR] or env VAR=value"}])}
     end
   end
 end

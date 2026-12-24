@@ -33,7 +33,11 @@ defmodule JidoVfsTest.FakeS3 do
   def request(method, url, body \\ "", headers \\ [], _http_opts \\ []) do
     uri = URI.parse(url)
     query = URI.decode_query(uri.query || "")
-    headers = Map.new(headers, fn {name, value} -> {String.downcase(to_string(name)), to_string(value)} end)
+
+    headers =
+      Map.new(headers, fn {name, value} ->
+        {String.downcase(to_string(name)), to_string(value)}
+      end)
 
     route =
       case String.split(uri.path || "/", "/", parts: 3) do
@@ -78,7 +82,10 @@ defmodule JidoVfsTest.FakeS3 do
         "<Upload><Key>#{escape(key)}</Key><UploadId>#{id}</UploadId></Upload>"
       end
 
-    xml(200, "<ListMultipartUploadsResult><Bucket>#{escape(bucket)}</Bucket>#{uploads}</ListMultipartUploadsResult>")
+    xml(
+      200,
+      "<ListMultipartUploadsResult><Bucket>#{escape(bucket)}</Bucket>#{uploads}</ListMultipartUploadsResult>"
+    )
   end
 
   defp handle(method, {:object, bucket, key}, query, headers, body) do
@@ -103,7 +110,8 @@ defmodule JidoVfsTest.FakeS3 do
   end
 
   defp object(:put, bucket, key, _query, %{"x-amz-copy-source" => source}, _body) do
-    [source_bucket, source_key] = source |> URI.decode() |> String.trim_leading("/") |> String.split("/", parts: 2)
+    [source_bucket, source_key] =
+      source |> URI.decode() |> String.trim_leading("/") |> String.split("/", parts: 2)
 
     case :ets.lookup(@table, {:object, source_bucket, source_key}) do
       [_] when {source_bucket, source_key} == {bucket, key} ->
@@ -111,7 +119,11 @@ defmodule JidoVfsTest.FakeS3 do
 
       [{_, %{body: body}}] ->
         put(bucket, key, body)
-        xml(200, "<CopyObjectResult><ETag>#{etag(body)}</ETag><LastModified>#{now()}</LastModified></CopyObjectResult>")
+
+        xml(
+          200,
+          "<CopyObjectResult><ETag>#{etag(body)}</ETag><LastModified>#{now()}</LastModified></CopyObjectResult>"
+        )
 
       [] ->
         error(404, "NoSuchKey", source_key)
@@ -168,7 +180,11 @@ defmodule JidoVfsTest.FakeS3 do
 
         response(
           status,
-          [{"content-length", Integer.to_string(byte_size(body))}, {"etag", etag(body)}, {"last-modified", mtime}],
+          [
+            {"content-length", Integer.to_string(byte_size(body))},
+            {"etag", etag(body)},
+            {"last-modified", mtime}
+          ],
           if(method == :head, do: "", else: body)
         )
 
@@ -212,7 +228,10 @@ defmodule JidoVfsTest.FakeS3 do
         "<Contents><Key>#{escape(key)}</Key><LastModified>#{mtime}</LastModified><ETag>#{etag(body)}</ETag><Size>#{byte_size(body)}</Size><StorageClass>STANDARD</StorageClass></Contents>"
       end
 
-    prefixes = for {:prefix, common} <- page, do: "<CommonPrefixes><Prefix>#{escape(common)}</Prefix></CommonPrefixes>"
+    prefixes =
+      for {:prefix, common} <- page,
+          do: "<CommonPrefixes><Prefix>#{escape(common)}</Prefix></CommonPrefixes>"
+
     token = Base.url_encode64(last_key, padding: false)
     token = if truncated?, do: "<NextContinuationToken>#{token}</NextContinuationToken>", else: ""
 
@@ -246,7 +265,9 @@ defmodule JidoVfsTest.FakeS3 do
     |> Enum.sort()
   end
 
-  defp put(bucket, key, body), do: :ets.insert(@table, {{:object, bucket, key}, %{body: body, mtime: now()}})
+  defp put(bucket, key, body),
+    do: :ets.insert(@table, {{:object, bucket, key}, %{body: body, mtime: now()}})
+
   defp bucket?(bucket), do: :ets.member(@table, {:bucket, bucket})
   defp etag(body), do: ~s("#{Base.encode16(:crypto.hash(:md5, body), case: :lower)}")
   defp now, do: DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
@@ -259,11 +280,20 @@ defmodule JidoVfsTest.FakeS3 do
   end
 
   defp error(status, code, resource \\ "") do
-    xml(status, "<Error><Code>#{code}</Code><Message>#{code}</Message><Resource>#{escape(resource)}</Resource></Error>")
+    xml(
+      status,
+      "<Error><Code>#{code}</Code><Message>#{code}</Message><Resource>#{escape(resource)}</Resource></Error>"
+    )
   end
 
   defp xml(status, body),
-    do: response(status, [{"content-type", "application/xml"}], ~s(<?xml version="1.0" encoding="UTF-8"?>) <> body)
+    do:
+      response(
+        status,
+        [{"content-type", "application/xml"}],
+        ~s(<?xml version="1.0" encoding="UTF-8"?>) <> body
+      )
 
-  defp response(status, headers \\ [], body \\ ""), do: %{status_code: status, headers: headers, body: body}
+  defp response(status, headers \\ [], body \\ ""),
+    do: %{status_code: status, headers: headers, body: body}
 end

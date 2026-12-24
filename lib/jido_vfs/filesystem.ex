@@ -6,7 +6,8 @@ defmodule Jido.VFS.Filesystem do
   @doc """
   Writes contents to the given relative path.
   """
-  @callback write(path :: Path.t(), contents :: iodata(), opts :: keyword()) :: :ok | {:error, term}
+  @callback write(path :: Path.t(), contents :: iodata(), opts :: keyword()) ::
+              :ok | {:error, term}
 
   @doc """
   Opens a writable stream for the given relative path.

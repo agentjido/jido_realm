@@ -95,7 +95,8 @@ defmodule JidoVfsTest.SpriteFakeClient do
   def restore_checkpoint(%Sprite{} = sprite, checkpoint_id) do
     case Enum.find(checkpoint_entries(sprite), &(&1.id == checkpoint_id)) do
       nil ->
-        {:error, {:api_error, 404, %{error: "checkpoint not found", checkpoint_id: checkpoint_id}}}
+        {:error,
+         {:api_error, 404, %{error: "checkpoint not found", checkpoint_id: checkpoint_id}}}
 
       _entry ->
         restore_from_checkpoint(sprite, checkpoint_id)
@@ -223,7 +224,12 @@ defmodule JidoVfsTest.SpriteFakeClient do
     if File.exists?(local_path(sprite, path)), do: {"", 0}, else: {"", 1}
   end
 
-  def cmd(%Sprite{} = sprite, "find", [path, "-mindepth", "1", "-maxdepth", "1", "-printf", _format], _opts) do
+  def cmd(
+        %Sprite{} = sprite,
+        "find",
+        [path, "-mindepth", "1", "-maxdepth", "1", "-printf", _format],
+        _opts
+      ) do
     local_path = local_path(sprite, path)
 
     cond do

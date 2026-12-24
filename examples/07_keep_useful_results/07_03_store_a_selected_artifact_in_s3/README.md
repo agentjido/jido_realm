@@ -32,7 +32,7 @@ credentials as `host_s3_config`. Keep them in the host application. Give
 the host session `s3:PutObject` and `s3:GetObject` on
 `arn:aws:s3:::BUCKET/workspace-results/sha256/*`. The adapter prefix
 selects the key namespace. The object store policy enforces access.
-[S3 adapter setup](https://github.com/agentjido/jido_vfs#s3-adapter)
+[S3 adapter setup](../../../docs/guides/vfs/README.md#s3-adapter)
 
 ```elixir
 Code.require_file("examples/07_keep_useful_results/07_03_store_a_selected_artifact_in_s3/example.ex")

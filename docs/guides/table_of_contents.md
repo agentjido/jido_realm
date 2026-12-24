@@ -44,16 +44,18 @@ examples. Reviewed on 2026-11-19.
 
 ## Use Shell and VFS directly
 
-- [Shell sessions](https://github.com/agentjido/jido_shell) covers Shell commands, mounts, and backends.
-- [Virtual filesystems](https://github.com/agentjido/jido_vfs) covers storage adapters, streaming,
+- [Shell sessions](shell/README.md) covers Shell commands, mounts, and backends.
+- [Virtual filesystems](vfs/README.md) covers storage adapters, streaming,
   versioning, and atomic memory captures.
-- [VFS in Jido agents](https://github.com/agentjido/jido_vfs/blob/main/docs/jido-agent-integration.md) describes how a host
+- [VFS in Jido agents](vfs/jido-agent-integration.md) describes how a host
   application can expose selected operations as Actions.
+- [Migrate from jido_shell and jido_vfs](migrating-from-shell-and-vfs.md)
+  replaces the standalone packages and their configuration.
 
 ## Maintain the package
 
-- [VFS adapter checklist](https://github.com/agentjido/jido_vfs/blob/main/docs/adapter-onboarding-checklist.md)
-- [Shell guardrails](https://github.com/agentjido/jido_shell/blob/main/GUARDRAILS.md) and [migration](https://github.com/agentjido/jido_shell/blob/main/MIGRATION.md)
+- [VFS adapter checklist](vfs/adapter-onboarding-checklist.md)
+- [Shell guardrails](shell/GUARDRAILS.md) and [Shell API migration](shell/MIGRATION.md)
 - [Contributing](../../CONTRIBUTING.md), [change log](../../CHANGELOG.md), and
   [source imports](../source-imports.md)
 - [License](../../LICENSE)

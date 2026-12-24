@@ -70,31 +70,31 @@ defmodule Jido.VFS.Adapter.GitHubTest do
       assert config.commit_info == commit_info
     end
 
-    test "uses :jido_vfs config namespace and ignores :hako" do
-      previous_jido = Application.get_env(:jido_vfs, :github)
-      previous_hako = Application.get_env(:hako, :github)
+    test "uses the :jido_realm config namespace and ignores the legacy :jido_vfs one" do
+      previous_realm = Application.get_env(:jido_realm, :github)
+      previous_legacy = Application.get_env(:jido_vfs, :github)
 
       on_exit(fn ->
-        if previous_jido do
-          Application.put_env(:jido_vfs, :github, previous_jido)
+        if previous_realm do
+          Application.put_env(:jido_realm, :github, previous_realm)
+        else
+          Application.delete_env(:jido_realm, :github)
+        end
+
+        if previous_legacy do
+          Application.put_env(:jido_vfs, :github, previous_legacy)
         else
           Application.delete_env(:jido_vfs, :github)
         end
-
-        if previous_hako do
-          Application.put_env(:hako, :github, previous_hako)
-        else
-          Application.delete_env(:hako, :github)
-        end
       end)
 
-      Application.put_env(:jido_vfs, :github,
+      Application.put_env(:jido_realm, :github,
         access_token: "jido_token",
         name: "Jido Name",
         email: "jido@example.com"
       )
 
-      Application.put_env(:hako, :github,
+      Application.put_env(:jido_vfs, :github,
         access_token: "legacy_token",
         name: "Legacy Name",
         email: "legacy@example.com"
@@ -143,7 +143,11 @@ defmodule Jido.VFS.Adapter.GitHubTest do
     end
 
     test "handles malformed base64 content", %{config: config} do
-      expect(Client, :get_content, fn _client, "octocat", "Hello-World", "malformed.txt", "main" ->
+      expect(Client, :get_content, fn _client,
+                                      "octocat",
+                                      "Hello-World",
+                                      "malformed.txt",
+                                      "main" ->
         {200, %{"content" => "invalid-base64!", "encoding" => "base64"}, %{}}
       end)
 
@@ -241,19 +245,28 @@ defmodule Jido.VFS.Adapter.GitHubTest do
         {422, %{"message" => "Validation Failed"}, %{}}
       end)
 
-      assert {:error, %Jido.VFS.Errors.AdapterError{}} = GitHub.write(config, "fail.txt", content, [])
+      assert {:error, %Jido.VFS.Errors.AdapterError{}} =
+               GitHub.write(config, "fail.txt", content, [])
     end
 
     test "handles file lookup errors gracefully by treating as new file", %{config: config} do
       content = "Content for file with lookup issues"
 
       # File lookup fails (treated as file doesn't exist)
-      expect(Client, :get_content, fn _client, "octocat", "Hello-World", "lookup_error.txt", "main" ->
+      expect(Client, :get_content, fn _client,
+                                      "octocat",
+                                      "Hello-World",
+                                      "lookup_error.txt",
+                                      "main" ->
         {500, %{"message" => "Server Error"}, %{}}
       end)
 
       # Create file (since lookup failed, sha is nil)
-      expect(Client, :put_content, fn _client, "octocat", "Hello-World", "lookup_error.txt", params ->
+      expect(Client, :put_content, fn _client,
+                                      "octocat",
+                                      "Hello-World",
+                                      "lookup_error.txt",
+                                      params ->
         # No sha means new file
         refute Map.has_key?(params, :sha)
         {201, %{"commit" => %{"sha" => "abc123"}}, %{}}
@@ -273,12 +286,20 @@ defmodule Jido.VFS.Adapter.GitHubTest do
       file_sha = "file_sha_123"
 
       # File exists
-      expect(Client, :get_content, fn _client, "octocat", "Hello-World", "delete_me.txt", "main" ->
+      expect(Client, :get_content, fn _client,
+                                      "octocat",
+                                      "Hello-World",
+                                      "delete_me.txt",
+                                      "main" ->
         {200, %{"sha" => file_sha}, %{}}
       end)
 
       # Delete file
-      expect(Client, :delete_content, fn _client, "octocat", "Hello-World", "delete_me.txt", params ->
+      expect(Client, :delete_content, fn _client,
+                                         "octocat",
+                                         "Hello-World",
+                                         "delete_me.txt",
+                                         params ->
         assert params.sha == file_sha
         assert params.message == "Delete delete_me.txt via Jido.VFS"
 
@@ -301,12 +322,20 @@ defmodule Jido.VFS.Adapter.GitHubTest do
       file_sha = "file_sha_123"
 
       # File exists
-      expect(Client, :get_content, fn _client, "octocat", "Hello-World", "error_delete.txt", "main" ->
+      expect(Client, :get_content, fn _client,
+                                      "octocat",
+                                      "Hello-World",
+                                      "error_delete.txt",
+                                      "main" ->
         {200, %{"sha" => file_sha}, %{}}
       end)
 
       # Delete fails
-      expect(Client, :delete_content, fn _client, "octocat", "Hello-World", "error_delete.txt", _params ->
+      expect(Client, :delete_content, fn _client,
+                                         "octocat",
+                                         "Hello-World",
+                                         "error_delete.txt",
+                                         _params ->
         {422, %{"message" => "Validation Failed"}, %{}}
       end)
 
@@ -314,7 +343,11 @@ defmodule Jido.VFS.Adapter.GitHubTest do
     end
 
     test "returns error when file lookup for delete fails", %{config: config} do
-      expect(Client, :get_content, fn _client, "octocat", "Hello-World", "lookup_error.txt", "main" ->
+      expect(Client, :get_content, fn _client,
+                                      "octocat",
+                                      "Hello-World",
+                                      "lookup_error.txt",
+                                      "main" ->
         {500, %{"message" => "Server Error"}, %{}}
       end)
 
@@ -485,7 +518,11 @@ defmodule Jido.VFS.Adapter.GitHubTest do
       end)
 
       # Delete source
-      expect(Client, :delete_content, fn _client, "octocat", "Hello-World", "source.txt", _params ->
+      expect(Client, :delete_content, fn _client,
+                                         "octocat",
+                                         "Hello-World",
+                                         "source.txt",
+                                         _params ->
         {200, %{}, %{}}
       end)
 
@@ -500,7 +537,9 @@ defmodule Jido.VFS.Adapter.GitHubTest do
     end
 
     test "falls back to read/write when streaming is unsupported", %{config: config} do
-      destination_fs = InMemory.configure(name: :"github_copy_#{System.unique_integer([:positive])}")
+      destination_fs =
+        InMemory.configure(name: :"github_copy_#{System.unique_integer([:positive])}")
+
       start_supervised!(destination_fs)
 
       content = "fallback copy content"

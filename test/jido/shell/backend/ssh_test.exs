@@ -212,7 +212,8 @@ defmodule Jido.Shell.Backend.SSHTest do
 
     {:ok, _worker_pid, _state} = SSH.execute(state, "fail limit ssh", [], output_limit: 3)
 
-    assert_receive {:command_finished, {:error, %Jido.Shell.Error{code: {:command, :output_limit_exceeded}}}}
+    assert_receive {:command_finished,
+                    {:error, %Jido.Shell.Error{code: {:command, :output_limit_exceeded}}}}
   end
 
   test "preserves non-zero exit when trailing data remains under the output limit" do
@@ -221,7 +222,10 @@ defmodule Jido.Shell.Backend.SSHTest do
     {:ok, _worker_pid, _state} = SSH.execute(state, "fail trailing ssh", [], output_limit: 100)
 
     assert_receive {:command_event, {:output, "small\n"}}
-    assert_receive {:command_finished, {:error, %Jido.Shell.Error{code: {:command, :exit_code}} = error}}
+
+    assert_receive {:command_finished,
+                    {:error, %Jido.Shell.Error{code: {:command, :exit_code}} = error}}
+
     assert error.context.code == 7
   end
 
@@ -230,7 +234,8 @@ defmodule Jido.Shell.Backend.SSHTest do
 
     {:ok, _worker_pid, _state} = SSH.execute(state, "limit ssh", [], output_limit: 3)
 
-    assert_receive {:command_finished, {:error, %Jido.Shell.Error{code: {:command, :output_limit_exceeded}}}}
+    assert_receive {:command_finished,
+                    {:error, %Jido.Shell.Error{code: {:command, :output_limit_exceeded}}}}
   end
 
   test "cancel closes channel and stops worker" do
@@ -295,10 +300,16 @@ defmodule Jido.Shell.Backend.SSHTest do
   end
 
   test "init validates required session and host/user config" do
-    assert {:error, %Jido.Shell.Error{code: {:session, :invalid_state_transition}}} = SSH.init(%{})
+    assert {:error, %Jido.Shell.Error{code: {:session, :invalid_state_transition}}} =
+             SSH.init(%{})
 
     assert {:error, %Jido.Shell.Error{code: {:command, :start_failed}}} =
-             SSH.init(%{session_pid: self(), user: "root", ssh_module: FakeSSH, ssh_connection_module: FakeSSH})
+             SSH.init(%{
+               session_pid: self(),
+               user: "root",
+               ssh_module: FakeSSH,
+               ssh_connection_module: FakeSSH
+             })
 
     assert {:error, %Jido.Shell.Error{code: {:command, :start_failed}}} =
              SSH.init(%{
@@ -320,18 +331,28 @@ defmodule Jido.Shell.Backend.SSHTest do
 
   test "init builds key and password auth options" do
     pem = rsa_private_key_pem()
-    path = Path.join(System.tmp_dir!(), "jido_shell_test_key_#{System.unique_integer([:positive])}.pem")
+
+    path =
+      Path.join(
+        System.tmp_dir!(),
+        "jido_shell_test_key_#{System.unique_integer([:positive])}.pem"
+      )
+
     File.write!(path, pem)
 
     on_exit(fn -> File.rm(path) end)
 
     {:ok, _state} = init_fake(%{key: pem})
     assert_receive {:fake_ssh, {:connect, _, _, opts_with_key, _}}
-    assert [{:key_cb, {Jido.Shell.Backend.SSH.KeyCallback, [key: ^pem]}}] = Keyword.take(opts_with_key, [:key_cb])
+
+    assert [{:key_cb, {Jido.Shell.Backend.SSH.KeyCallback, [key: ^pem]}}] =
+             Keyword.take(opts_with_key, [:key_cb])
 
     {:ok, _state} = init_fake(%{key_path: path})
     assert_receive {:fake_ssh, {:connect, _, _, opts_with_key_path, _}}
-    assert [{:key_cb, {Jido.Shell.Backend.SSH.KeyCallback, [key: ^pem]}}] = Keyword.take(opts_with_key_path, [:key_cb])
+
+    assert [{:key_cb, {Jido.Shell.Backend.SSH.KeyCallback, [key: ^pem]}}] =
+             Keyword.take(opts_with_key_path, [:key_cb])
 
     {:ok, _state} = init_fake(%{password: "secret"})
     assert_receive {:fake_ssh, {:connect, _, _, opts_with_password, _}}
@@ -360,7 +381,8 @@ defmodule Jido.Shell.Backend.SSHTest do
     assert_receive {:fake_ssh, {:connect, _, _, _, old_conn}}
     Process.exit(old_conn, :kill)
 
-    {:ok, _worker_pid, _updated_state} = SSH.execute(%{state | conn: old_conn}, "echo ssh", [], [])
+    {:ok, _worker_pid, _updated_state} =
+      SSH.execute(%{state | conn: old_conn}, "echo ssh", [], [])
 
     assert_receive {:fake_ssh, {:connect, _, _, _, new_conn}}
     assert old_conn != new_conn
@@ -369,7 +391,10 @@ defmodule Jido.Shell.Backend.SSHTest do
 
   test "execute reconnects when conn value is not a pid" do
     {:ok, state} = init_fake()
-    {:ok, _worker_pid, _updated_state} = SSH.execute(%{state | conn: :invalid_conn}, "echo ssh", [], [])
+
+    {:ok, _worker_pid, _updated_state} =
+      SSH.execute(%{state | conn: :invalid_conn}, "echo ssh", [], [])
+
     assert_receive {:fake_ssh, {:connect, _, _, _, _}}
     assert_receive {:command_finished, {:ok, nil}}
   end
@@ -386,19 +411,28 @@ defmodule Jido.Shell.Backend.SSHTest do
 
     set_fake_mode(:session_channel_error)
     {:ok, _worker_pid, _state} = SSH.execute(state, "echo ssh", [], [])
-    assert_receive {:command_finished, {:error, %Jido.Shell.Error{code: {:command, :start_failed}} = error}}
+
+    assert_receive {:command_finished,
+                    {:error, %Jido.Shell.Error{code: {:command, :start_failed}} = error}}
+
     assert error.context.reason == {:channel_open_failed, :session_channel_failed}
 
     set_fake_mode(:exec_failure)
     {:ok, _worker_pid, _state} = SSH.execute(state, "echo ssh", [], [])
     assert_receive {:fake_ssh, {:close_channel, _, _}}
-    assert_receive {:command_finished, {:error, %Jido.Shell.Error{code: {:command, :start_failed}} = error}}
+
+    assert_receive {:command_finished,
+                    {:error, %Jido.Shell.Error{code: {:command, :start_failed}} = error}}
+
     assert error.context.reason == :exec_failed
 
     set_fake_mode(:exec_error)
     {:ok, _worker_pid, _state} = SSH.execute(state, "echo ssh", [], [])
     assert_receive {:fake_ssh, {:close_channel, _, _}}
-    assert_receive {:command_finished, {:error, %Jido.Shell.Error{code: {:command, :start_failed}} = error}}
+
+    assert_receive {:command_finished,
+                    {:error, %Jido.Shell.Error{code: {:command, :start_failed}} = error}}
+
     assert error.context.reason == :exec_rejected
   end
 
@@ -514,7 +548,11 @@ defmodule Jido.Shell.Backend.SSHTest do
 
       # Test non-zero exit code
       {:ok, _worker, state} = SSH.execute(state, "exit 42", [], [])
-      assert_receive {:command_finished, {:error, %Jido.Shell.Error{code: {:command, :exit_code}} = err}}, 10_000
+
+      assert_receive {:command_finished,
+                      {:error, %Jido.Shell.Error{code: {:command, :exit_code}} = err}},
+                     10_000
+
       assert err.context.code == 42
 
       # Test cd / cwd tracking
@@ -540,9 +578,13 @@ defmodule Jido.Shell.Backend.SSHTest do
 
       # Generate output larger than the limit
       {:ok, _worker, _state} =
-        SSH.execute(state, "dd if=/dev/zero bs=1024 count=10 2>/dev/null | base64", [], output_limit: 100)
+        SSH.execute(state, "dd if=/dev/zero bs=1024 count=10 2>/dev/null | base64", [],
+          output_limit: 100
+        )
 
-      assert_receive {:command_finished, {:error, %Jido.Shell.Error{code: {:command, :output_limit_exceeded}}}}, 10_000
+      assert_receive {:command_finished,
+                      {:error, %Jido.Shell.Error{code: {:command, :output_limit_exceeded}}}},
+                     10_000
 
       assert :ok = SSH.terminate(state)
     end

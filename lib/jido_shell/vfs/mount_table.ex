@@ -121,7 +121,15 @@ defmodule Jido.Shell.VFS.MountTable do
     if path_mounted?(workspace_id, path) do
       {:reply, {:error, :path_already_mounted}, state}
     else
-      mount = %Mount{path: path, adapter: adapter, filesystem: filesystem, opts: [], child_pid: nil, ownership: :none}
+      mount = %Mount{
+        path: path,
+        adapter: adapter,
+        filesystem: filesystem,
+        opts: [],
+        child_pid: nil,
+        ownership: :none
+      }
+
       :ets.insert(@table, {workspace_id, mount})
       {:reply, :ok, state}
     end

@@ -17,7 +17,9 @@ defmodule Jido.VFS.VersioningPolymorphismTest do
       assert length(revisions) >= 1
 
       revision = List.first(revisions)
-      assert {:ok, "initial content"} = Jido.VFS.read_revision(filesystem, "test.txt", revision.sha)
+
+      assert {:ok, "initial content"} =
+               Jido.VFS.read_revision(filesystem, "test.txt", revision.sha)
     end
 
     test "ETS adapter works with main Jido.VFS API" do
@@ -91,7 +93,9 @@ defmodule Jido.VFS.VersioningPolymorphismTest do
       assert length(revisions) >= 1
 
       revision = List.first(revisions)
-      assert {:ok, "initial content"} = Jido.VFS.read_revision(filesystem, "test.txt", revision.sha)
+
+      assert {:ok, "initial content"} =
+               Jido.VFS.read_revision(filesystem, "test.txt", revision.sha)
 
       :ok = Jido.VFS.write(filesystem, "test.txt", "new content")
       assert :ok = Jido.VFS.rollback(filesystem, revision.sha, path: "test.txt")

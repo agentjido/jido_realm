@@ -117,7 +117,9 @@ defmodule Jido.Shell.CommandRunnerTest do
         CommandRunner.run(session_pid, state, "bad_cmd", [])
       end)
 
-      assert_receive {:command_finished, {:error, %Jido.Shell.Error{code: {:shell, :unknown_command}}}}, 1_000
+      assert_receive {:command_finished,
+                      {:error, %Jido.Shell.Error{code: {:shell, :unknown_command}}}},
+                     1_000
     end
 
     test "applies execution context options", %{state: state} do
@@ -132,7 +134,9 @@ defmodule Jido.Shell.CommandRunnerTest do
         )
       end)
 
-      assert_receive {:command_finished, {:error, %Jido.Shell.Error{code: {:shell, :unknown_command}}}}, 1_000
+      assert_receive {:command_finished,
+                      {:error, %Jido.Shell.Error{code: {:shell, :unknown_command}}}},
+                     1_000
     end
 
     test "enforces runtime limits from execution context", %{state: state} do
@@ -147,7 +151,9 @@ defmodule Jido.Shell.CommandRunnerTest do
         )
       end)
 
-      assert_receive {:command_finished, {:error, %Jido.Shell.Error{code: {:command, :runtime_limit_exceeded}}}}, 1_000
+      assert_receive {:command_finished,
+                      {:error, %Jido.Shell.Error{code: {:command, :runtime_limit_exceeded}}}},
+                     1_000
     end
 
     test "accepts runtime and output limits as positive strings", %{state: state} do
@@ -158,7 +164,9 @@ defmodule Jido.Shell.CommandRunnerTest do
           session_pid,
           state,
           "echo ok",
-          execution_context: %{limits: %{"max_runtime_ms" => "1000", "max_output_bytes" => "1000"}}
+          execution_context: %{
+            limits: %{"max_runtime_ms" => "1000", "max_output_bytes" => "1000"}
+          }
         )
       end)
 
@@ -194,7 +202,9 @@ defmodule Jido.Shell.CommandRunnerTest do
         )
       end)
 
-      assert_receive {:command_finished, {:error, %Jido.Shell.Error{code: {:command, :output_limit_exceeded}}}}, 1_000
+      assert_receive {:command_finished,
+                      {:error, %Jido.Shell.Error{code: {:command, :output_limit_exceeded}}}},
+                     1_000
     end
   end
 end

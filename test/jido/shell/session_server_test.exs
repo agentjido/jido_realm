@@ -143,7 +143,9 @@ defmodule Jido.Shell.ShellSessionServerTest do
       session_id = ShellSession.generate_id()
       {:ok, _} = ShellSessionServer.start_link(session_id: session_id, workspace_id: "test_ws")
 
-      assert {:ok, %Jido.Shell.ShellSession.State{} = state} = ShellSessionServer.get_state(session_id)
+      assert {:ok, %Jido.Shell.ShellSession.State{} = state} =
+               ShellSessionServer.get_state(session_id)
+
       assert state.__struct__ == Jido.Shell.ShellSession.State
     end
   end
@@ -202,7 +204,9 @@ defmodule Jido.Shell.ShellSessionServerTest do
 
       {:ok, :accepted} = ShellSessionServer.run_command(session_id, "echo hello")
 
-      assert_receive {:jido_shell_session, ^session_id, {:command_started, "echo hello"}}, @event_timeout
+      assert_receive {:jido_shell_session, ^session_id, {:command_started, "echo hello"}},
+                     @event_timeout
+
       assert_receive {:jido_shell_session, ^session_id, {:output, "hello\n"}}, @event_timeout
       assert_receive {:jido_shell_session, ^session_id, :command_done}, @event_timeout
 
@@ -217,24 +221,32 @@ defmodule Jido.Shell.ShellSessionServerTest do
 
       {:ok, :accepted} = ShellSessionServer.run_command(session_id, "unknown_cmd")
 
-      assert_receive {:jido_shell_session, ^session_id, {:command_started, "unknown_cmd"}}, @event_timeout
+      assert_receive {:jido_shell_session, ^session_id, {:command_started, "unknown_cmd"}},
+                     @event_timeout
 
-      assert_receive {:jido_shell_session, ^session_id, {:error, %Jido.Shell.Error{code: {:shell, :unknown_command}}}},
+      assert_receive {:jido_shell_session, ^session_id,
+                      {:error, %Jido.Shell.Error{code: {:shell, :unknown_command}}}},
                      @event_timeout
     end
 
     test "broadcasts busy error when command already running" do
       session_id = ShellSession.generate_id()
-      {:ok, _server_pid} = ShellSessionServer.start_link(session_id: session_id, workspace_id: "test")
+
+      {:ok, _server_pid} =
+        ShellSessionServer.start_link(session_id: session_id, workspace_id: "test")
+
       {:ok, :subscribed} = ShellSessionServer.subscribe(session_id, self())
 
       {:ok, :accepted} = ShellSessionServer.run_command(session_id, "sleep 5")
-      assert_receive {:jido_shell_session, ^session_id, {:command_started, "sleep 5"}}, @event_timeout
+
+      assert_receive {:jido_shell_session, ^session_id, {:command_started, "sleep 5"}},
+                     @event_timeout
 
       assert {:error, %Jido.Shell.Error{code: {:shell, :busy}}} =
                ShellSessionServer.run_command(session_id, "echo second")
 
-      assert_receive {:jido_shell_session, ^session_id, {:error, %Jido.Shell.Error{code: {:shell, :busy}}}},
+      assert_receive {:jido_shell_session, ^session_id,
+                      {:error, %Jido.Shell.Error{code: {:shell, :busy}}}},
                      @event_timeout
 
       {:ok, :cancelled} = ShellSessionServer.cancel(session_id)
@@ -242,7 +254,14 @@ defmodule Jido.Shell.ShellSessionServerTest do
 
     test "executes pwd command with session cwd" do
       session_id = ShellSession.generate_id()
-      {:ok, _} = ShellSessionServer.start_link(session_id: session_id, workspace_id: "test", cwd: "/home/user")
+
+      {:ok, _} =
+        ShellSessionServer.start_link(
+          session_id: session_id,
+          workspace_id: "test",
+          cwd: "/home/user"
+        )
+
       {:ok, :subscribed} = ShellSessionServer.subscribe(session_id, self())
 
       {:ok, :accepted} = ShellSessionServer.run_command(session_id, "pwd")
@@ -272,7 +291,10 @@ defmodule Jido.Shell.ShellSessionServerTest do
       {:ok, server_pid} = ShellSession.lookup(session_id)
 
       GenServer.cast(server_pid, {:run_command, "echo cast", []})
-      assert_receive {:jido_shell_session, ^session_id, {:command_started, "echo cast"}}, @event_timeout
+
+      assert_receive {:jido_shell_session, ^session_id, {:command_started, "echo cast"}},
+                     @event_timeout
+
       assert_receive {:jido_shell_session, ^session_id, {:output, "cast\n"}}, @event_timeout
       assert_receive {:jido_shell_session, ^session_id, :command_done}, @event_timeout
 
@@ -289,7 +311,10 @@ defmodule Jido.Shell.ShellSessionServerTest do
       {:ok, server_pid} = ShellSession.lookup(session_id)
 
       {:ok, :accepted} = ShellSessionServer.run_command(session_id, "sleep 1")
-      assert_receive {:jido_shell_session, ^session_id, {:command_started, "sleep 1"}}, @event_timeout
+
+      assert_receive {:jido_shell_session, ^session_id, {:command_started, "sleep 1"}},
+                     @event_timeout
+
       {:ok, state} = ShellSessionServer.get_state(session_id)
       assert %{ref: ref, task: task_pid} = state.current_command
 
@@ -327,13 +352,21 @@ defmodule Jido.Shell.ShellSessionServerTest do
       assert {:ok, :accepted} = ShellSessionServer.run_command(session_id, "wait_for_exit")
       assert {:ok, %{current_command: %{task: worker}}} = ShellSessionServer.get_state(session_id)
 
-      assert {:error, %Jido.Shell.Error{code: {:command, :cancel_failed}, context: %{reason: :cancel_rejected}}} =
+      assert {:error,
+              %Jido.Shell.Error{
+                code: {:command, :cancel_failed},
+                context: %{reason: :cancel_rejected}
+              }} =
                ShellSessionServer.cancel(session_id)
 
-      assert {:ok, %{current_command: %{task: ^worker}}} = ShellSessionServer.get_state(session_id)
+      assert {:ok, %{current_command: %{task: ^worker}}} =
+               ShellSessionServer.get_state(session_id)
 
       send(worker, :exit)
-      assert_receive {:jido_shell_session, ^session_id, {:command_crashed, :worker_failed}}, @event_timeout
+
+      assert_receive {:jido_shell_session, ^session_id, {:command_crashed, :worker_failed}},
+                     @event_timeout
+
       assert {:ok, %{current_command: nil}} = ShellSessionServer.get_state(session_id)
 
       assert {:ok, :accepted} = ShellSessionServer.run_command(session_id, "echo retry")
@@ -350,7 +383,11 @@ defmodule Jido.Shell.ShellSessionServerTest do
       {:ok, pid} =
         GenServer.start(
           ShellSessionServer,
-          [session_id: session_id, workspace_id: "test", backend: {FaultyBackend, %{test_pid: self()}}],
+          [
+            session_id: session_id,
+            workspace_id: "test",
+            backend: {FaultyBackend, %{test_pid: self()}}
+          ],
           name: ShellSession.via_registry(session_id)
         )
 
@@ -359,7 +396,10 @@ defmodule Jido.Shell.ShellSessionServerTest do
       %{session_id: session_id, pid: pid}
     end
 
-    test "turns execute exceptions and throws into start_failed errors", %{session_id: session_id, pid: pid} do
+    test "turns execute exceptions and throws into start_failed errors", %{
+      session_id: session_id,
+      pid: pid
+    } do
       assert {:error,
               %Jido.Shell.Error{
                 code: {:command, :start_failed},
@@ -373,7 +413,9 @@ defmodule Jido.Shell.ShellSessionServerTest do
               }} = ShellSessionServer.run_command(session_id, "throw")
 
       assert Process.alive?(pid)
-      assert {:ok, %{history: [], current_command: nil}} = ShellSessionServer.get_state(session_id)
+
+      assert {:ok, %{history: [], current_command: nil}} =
+               ShellSessionServer.get_state(session_id)
     end
 
     test "reports a raising cancel and keeps the command", %{session_id: session_id} do
@@ -385,7 +427,8 @@ defmodule Jido.Shell.ShellSessionServerTest do
                 context: %{line: "hang", reason: {:backend_exception, "cancel exploded"}}
               }} = ShellSessionServer.cancel(session_id)
 
-      assert_receive {:jido_shell_session, ^session_id, {:error, %Jido.Shell.Error{code: {:command, :cancel_failed}}}},
+      assert_receive {:jido_shell_session, ^session_id,
+                      {:error, %Jido.Shell.Error{code: {:command, :cancel_failed}}}},
                      @event_timeout
 
       assert {:ok, %{current_command: %{line: "hang"}}} = ShellSessionServer.get_state(session_id)
@@ -395,16 +438,23 @@ defmodule Jido.Shell.ShellSessionServerTest do
       assert {:ok, :accepted} = ShellSessionServer.run_command(session_id, "move /next")
       assert_receive {:jido_shell_session, ^session_id, {:cwd_changed, "/next"}}, @event_timeout
       assert_receive {:jido_shell_session, ^session_id, :command_done}, @event_timeout
-      assert {:ok, %{cwd: "/next", current_command: nil}} = ShellSessionServer.get_state(session_id)
+
+      assert {:ok, %{cwd: "/next", current_command: nil}} =
+               ShellSessionServer.get_state(session_id)
     end
 
-    test "stops cleanly when cancel and terminate fail during shutdown", %{session_id: session_id, pid: pid} do
+    test "stops cleanly when cancel and terminate fail during shutdown", %{
+      session_id: session_id,
+      pid: pid
+    } do
       assert {:ok, :accepted} = ShellSessionServer.run_command(session_id, "hang")
       assert :ok = GenServer.stop(pid)
       assert_received :terminate_called
     end
 
-    test "passes execution limits from strings, nested maps and keyword lists", %{session_id: session_id} do
+    test "passes execution limits from strings, nested maps and keyword lists", %{
+      session_id: session_id
+    } do
       run = fn opts ->
         {:ok, :accepted} = ShellSessionServer.run_command(session_id, "report_opts", opts)
         assert_receive {:exec_opts, exec_opts}, @event_timeout
@@ -413,9 +463,14 @@ defmodule Jido.Shell.ShellSessionServerTest do
       end
 
       assert {250, 1024} =
-               run.(execution_context: %{"limits" => %{"max_runtime_ms" => "250", "max_output_bytes" => 1024}})
+               run.(
+                 execution_context: %{
+                   "limits" => %{"max_runtime_ms" => "250", "max_output_bytes" => 1024}
+                 }
+               )
 
-      assert {75, 64} = run.(execution_context: [limits: [max_runtime_ms: 75], max_output_bytes: "64"])
+      assert {75, 64} =
+               run.(execution_context: [limits: [max_runtime_ms: 75], max_output_bytes: "64"])
 
       # Zero, negative, partly numeric and non-map limits are ignored.
       assert {nil, nil} =
@@ -430,7 +485,8 @@ defmodule Jido.Shell.ShellSessionServerTest do
     test "rejects a backend spec that is not a module" do
       Process.flag(:trap_exit, true)
 
-      assert {:error, %Jido.Shell.Error{code: {:session, :invalid_state_transition}, context: context}} =
+      assert {:error,
+              %Jido.Shell.Error{code: {:session, :invalid_state_transition}, context: context}} =
                ShellSessionServer.start_link(
                  session_id: ShellSession.generate_id(),
                  workspace_id: "test",

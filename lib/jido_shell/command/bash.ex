@@ -36,15 +36,27 @@ defmodule Jido.Shell.Command.Bash do
   end
 
   defp load_script(_state, []),
-    do: {:error, Jido.Shell.Error.validation("bash", [%{message: "usage: bash -c \"<script>\" | bash <file>"}])}
+    do:
+      {:error,
+       Jido.Shell.Error.validation("bash", [
+         %{message: "usage: bash -c \"<script>\" | bash <file>"}
+       ])}
 
   defp load_script(_state, ["-c"]),
-    do: {:error, Jido.Shell.Error.validation("bash", [%{message: "usage: bash -c \"<script>\" | bash <file>"}])}
+    do:
+      {:error,
+       Jido.Shell.Error.validation("bash", [
+         %{message: "usage: bash -c \"<script>\" | bash <file>"}
+       ])}
 
   defp load_script(_state, ["-c", script]), do: {:ok, script}
 
   defp load_script(_state, ["-c" | _]),
-    do: {:error, Jido.Shell.Error.validation("bash", [%{message: "usage: bash -c \"<script>\" | bash <file>"}])}
+    do:
+      {:error,
+       Jido.Shell.Error.validation("bash", [
+         %{message: "usage: bash -c \"<script>\" | bash <file>"}
+       ])}
 
   defp load_script(state, [path]) do
     path = resolve_path(state.cwd, path)
@@ -52,7 +64,11 @@ defmodule Jido.Shell.Command.Bash do
   end
 
   defp load_script(_state, _),
-    do: {:error, Jido.Shell.Error.validation("bash", [%{message: "usage: bash -c \"<script>\" | bash <file>"}])}
+    do:
+      {:error,
+       Jido.Shell.Error.validation("bash", [
+         %{message: "usage: bash -c \"<script>\" | bash <file>"}
+       ])}
 
   defp to_state_update(state, final_state) do
     state_update =

@@ -18,7 +18,13 @@ defmodule Jido.VFS.Adapter.GitHub.ClientTest do
       assert options[:method] == :get
       assert options[:url] == "/repos/an%20owner/a%2Frepo/contents/a%20file/%23name"
       assert options[:params] == [ref: "feature/a"]
-      {:ok, %Req.Response{status: 200, body: %{"content" => "data"}, headers: %{"etag" => ["revision"]}}}
+
+      {:ok,
+       %Req.Response{
+         status: 200,
+         body: %{"content" => "data"},
+         headers: %{"etag" => ["revision"]}
+       }}
     end)
 
     assert {200, %{"content" => "data"}, %{headers: %{"etag" => ["revision"]}}} =
@@ -43,7 +49,13 @@ defmodule Jido.VFS.Adapter.GitHub.ClientTest do
     end)
 
     assert {409, %{"message" => "conflict"}, _} =
-             Client.put_content(Client.new(%{access_token: "secret"}), "owner", "repo", "file", params)
+             Client.put_content(
+               Client.new(%{access_token: "secret"}),
+               "owner",
+               "repo",
+               "file",
+               params
+             )
   end
 
   test "deletes use basic authentication and retain the expected revision" do
@@ -57,7 +69,13 @@ defmodule Jido.VFS.Adapter.GitHub.ClientTest do
     end)
 
     assert {200, %{}, _} =
-             Client.delete_content(Client.new(%{user: "user", password: "password"}), "owner", "repo", "file", params)
+             Client.delete_content(
+               Client.new(%{user: "user", password: "password"}),
+               "owner",
+               "repo",
+               "file",
+               params
+             )
   end
 
   test "root requests omit the trailing slash and unknown auth adds no credentials" do

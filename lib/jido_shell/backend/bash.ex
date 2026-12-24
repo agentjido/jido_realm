@@ -101,7 +101,8 @@ defmodule Jido.Shell.Backend.Bash do
   end
 
   @impl true
-  def execute(state, command, args, exec_opts) when is_binary(command) and is_list(args) and is_list(exec_opts) do
+  def execute(state, command, args, exec_opts)
+      when is_binary(command) and is_list(args) and is_list(exec_opts) do
     line = command_line(command, args)
     session_pid = state.session_pid
     bash_session = state.bash_session
@@ -237,9 +238,14 @@ defmodule Jido.Shell.Backend.Bash do
     case safe_parse(prelude) do
       {:ok, ast} ->
         case Bash.Session.execute(bash_session, ast, []) do
-          {:ok, _} -> :ok
-          {:error, reason} -> {:error, Error.command(:start_failed, %{reason: {:prelude_failed, reason}})}
-          _ -> :ok
+          {:ok, _} ->
+            :ok
+
+          {:error, reason} ->
+            {:error, Error.command(:start_failed, %{reason: {:prelude_failed, reason}})}
+
+          _ ->
+            :ok
         end
 
       {:error, parse_error} ->
@@ -317,7 +323,8 @@ defmodule Jido.Shell.Backend.Bash do
     end
   end
 
-  defp bash_result(other, line), do: {:error, Error.command(:exit_code, %{exit_code: 1, line: line, result: other})}
+  defp bash_result(other, line),
+    do: {:error, Error.command(:exit_code, %{exit_code: 1, line: line, result: other})}
 
   defp limited_emit(session_pid, bash_session, output_limit) do
     owner = self()

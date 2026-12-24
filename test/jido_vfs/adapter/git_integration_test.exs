@@ -954,7 +954,8 @@ defmodule Jido.VFS.Adapter.GitIntegrationTest do
     end
 
     test "visibility of missing file returns error", %{filesystem: fs} do
-      assert {:error, %Jido.VFS.Errors.FileNotFound{}} = Jido.VFS.visibility(fs, "nonexistent.txt")
+      assert {:error, %Jido.VFS.Errors.FileNotFound{}} =
+               Jido.VFS.visibility(fs, "nonexistent.txt")
     end
   end
 

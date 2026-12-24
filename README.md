@@ -4,9 +4,11 @@ Jido Realm gives an agent a place to work. The host binds a file backend when
 it starts the agent. The agent uses the same file Signals for each binding.
 
 Use the [host API](HOST.md) to provision a Realm, recover commands, and deploy
-a saved result. Realm uses [Jido Shell](https://github.com/agentjido/jido_shell)
-for shell sessions and [Jido VFS](https://github.com/agentjido/jido_vfs) for
-filesystems. They start as separate OTP applications.
+a saved result. The package also contains [Jido.Shell](docs/guides/shell/README.md)
+for shell sessions and [Jido.VFS](docs/guides/vfs/README.md) for filesystems,
+which you can call directly without an agent. One OTP application, `:jido_realm`,
+starts all three. Users of the former standalone packages should read
+[the migration guide](docs/guides/migrating-from-shell-and-vfs.md).
 See [local installation](HOST.md#use-from-another-project) and the
 [example commands](examples/README.md#run-the-example-suites).
 

@@ -97,11 +97,11 @@ Jido Signals. Its Actions and Signal adapter remain test-only. No model is used.
 | `Jido.VFS` | Storage adapters and atomic file captures |
 | `Jido.Shell` | Shell sessions and command execution |
 
-The `:jido_realm` OTP application starts the Realm registries and
-supervisors. Shell and VFS start through their own OTP applications. The
+The `:jido_realm` OTP application starts the VFS registry, the Shell mount
+table and session supervisors, and the Realm registries and supervisors. The
 target-side deployment module is in `src/`.
-See the [VFS guide](https://github.com/agentjido/jido_vfs) and
-[Shell guide](https://github.com/agentjido/jido_shell).
+See the [VFS guide](docs/guides/vfs/README.md) and
+[Shell guide](docs/guides/shell/README.md).
 
 A named profile binds one tree to a runner. When you use the lower-level
 Sandbox API directly, it manages its own tree. Deploy uses a Sandbox target.
@@ -270,19 +270,21 @@ For local development, point your application at the Realm checkout:
 {:jido_realm, path: "/path/to/checkout"}
 ```
 
-Realm pins its Shell and VFS dependencies to Git revisions. To develop
-against local checkouts, set both absolute source paths before running Mix
-in the consumer or Realm checkout:
+Realm builds the `erlexec` port program from source, so the build host
+needs a C++ compiler and `make` (for example `build-essential` on Debian or
+the Xcode command line tools on macOS). No other production dependency
+compiles native code.
 
-```sh
-export JIDO_SHELL_PATH=/path/to/jido_shell
-export JIDO_VFS_PATH=/path/to/jido_vfs
-mix deps.get
-```
+The `Jido.VFS` S3 adapter needs the optional `:ex_aws`, `:ex_aws_s3` and
+`:sweet_xml` dependencies. Add them only if you use S3. Realm starts and the
+other adapters work without them.
 
-Configure GitHub adapter credentials under `:jido_vfs` and Shell guardrails
-under `:jido_shell`. Configure Realm profiles and snapshot stores under
-`:jido_realm`.
+Realm contains `Jido.Shell` and `Jido.VFS`. Do not add `jido_shell`,
+`jido_vfs` or `jido_workspace` next to it; see
+[the migration guide](docs/guides/migrating-from-shell-and-vfs.md).
+
+Configure GitHub adapter credentials, Shell guardrails, Realm profiles and
+snapshot stores under `:jido_realm`.
 
 Before a runtime cutover, close existing placements and confirm the provider
 released them. Run the Realm deployment target before connecting it to a

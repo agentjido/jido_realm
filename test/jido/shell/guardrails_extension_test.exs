@@ -14,13 +14,13 @@ defmodule Jido.Shell.GuardrailsExtensionTest do
   end
 
   setup do
-    previous_rules = Application.get_env(:jido_shell, :guardrail_rules)
+    previous_rules = Application.get_env(:jido_realm, :guardrail_rules)
 
     on_exit(fn ->
       if is_nil(previous_rules) do
-        Application.delete_env(:jido_shell, :guardrail_rules)
+        Application.delete_env(:jido_realm, :guardrail_rules)
       else
-        Application.put_env(:jido_shell, :guardrail_rules, previous_rules)
+        Application.put_env(:jido_realm, :guardrail_rules, previous_rules)
       end
     end)
 
@@ -28,7 +28,7 @@ defmodule Jido.Shell.GuardrailsExtensionTest do
   end
 
   test "configured extension rules are appended to default rules" do
-    Application.put_env(:jido_shell, :guardrail_rules, [CustomConventionRule])
+    Application.put_env(:jido_realm, :guardrail_rules, [CustomConventionRule])
 
     assert {:error, violations} = Guardrails.check(File.cwd!())
 
@@ -36,13 +36,13 @@ defmodule Jido.Shell.GuardrailsExtensionTest do
   end
 
   test "explicit rules option bypasses configured extension rules for targeted checks" do
-    Application.put_env(:jido_shell, :guardrail_rules, [CustomConventionRule])
+    Application.put_env(:jido_realm, :guardrail_rules, [CustomConventionRule])
 
     assert :ok = Guardrails.check(File.cwd!(), rules: [LegacyLayout])
   end
 
   test "invalid configured extension rules raise a clear error" do
-    Application.put_env(:jido_shell, :guardrail_rules, ["not-a-module"])
+    Application.put_env(:jido_realm, :guardrail_rules, ["not-a-module"])
 
     assert_raise ArgumentError, ~r/must be a module atom/, fn ->
       Guardrails.check(File.cwd!())

@@ -4,13 +4,14 @@ defmodule Jido.Shell.Guardrails do
 
   Extension rules can be configured with:
 
-      config :jido_shell, :guardrail_rules, [
+      config :jido_realm, :guardrail_rules, [
         MyApp.CustomGuardrailRule
       ]
   """
 
   @type violation ::
-          {:collapsed_namespace_module, %{path: String.t(), line: pos_integer(), module: String.t()}}
+          {:collapsed_namespace_module,
+           %{path: String.t(), line: pos_integer(), module: String.t()}}
           | {:legacy_layout_path, %{path: String.t()}}
 
   @default_rules [
@@ -29,7 +30,8 @@ defmodule Jido.Shell.Guardrails do
   Raises `ArgumentError` when a rule is not a module that defines `check/1`.
   """
   @spec check(String.t(), options()) :: :ok | {:error, [violation()]}
-  def check(project_root \\ File.cwd!(), opts \\ []) when is_binary(project_root) and is_list(opts) do
+  def check(project_root \\ File.cwd!(), opts \\ [])
+      when is_binary(project_root) and is_list(opts) do
     violations =
       opts
       |> rules()
@@ -44,7 +46,7 @@ defmodule Jido.Shell.Guardrails do
 
   @doc """
   Returns the built-in rules followed by the `:guardrail_rules` from the
-  `:jido_shell` application environment, without duplicates.
+  `:jido_realm` application environment, without duplicates.
   """
   @spec configured_rules() :: [module()]
   def configured_rules do
@@ -74,7 +76,7 @@ defmodule Jido.Shell.Guardrails do
   end
 
   defp configured_extension_rules do
-    :jido_shell
+    :jido_realm
     |> Application.get_env(:guardrail_rules, [])
     |> List.wrap()
     |> normalize_rules!()

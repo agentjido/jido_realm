@@ -1,23 +1,13 @@
 # Jido.Shell
 
-> [!WARNING]
-> **Deprecated.** `jido_shell` is in maintenance mode and gets no new features. `Jido.Shell` continues in [jido_realm](https://github.com/agentjido/jido_realm); the move is tracked in [jido_realm#62](https://github.com/agentjido/jido_realm/issues/62). This repository accepts only critical fixes. The package was never published to Hex.
-
-[![Hex.pm](https://img.shields.io/hexpm/v/jido_shell.svg)](https://hex.pm/packages/jido_shell)
-[![Hex Docs](https://img.shields.io/badge/hex-docs-lightgreen.svg)](https://hexdocs.pm/jido_shell/)
-[![CI](https://github.com/agentjido/jido_shell/actions/workflows/ci.yml/badge.svg)](https://github.com/agentjido/jido_shell/actions/workflows/ci.yml)
-[![License](https://img.shields.io/hexpm/l/jido_shell.svg)](https://github.com/agentjido/jido_shell/blob/main/LICENSE)
-[![Website](https://img.shields.io/badge/website-jido.run-0f172a.svg)](https://jido.run)
-[![Ecosystem](https://img.shields.io/badge/ecosystem-jido.run-0ea5e9.svg)](https://jido.run/ecosystem)
-[![Discord](https://img.shields.io/badge/discord-join-5865F2.svg?logo=discord&logoColor=white)](https://jido.run/discord)
-
 Virtual workspace shell for LLM-human collaboration in the AgentJido ecosystem.
+Jido.Shell ships in the `jido_realm` package.
 
 Jido.Shell provides an Elixir-native virtual shell with in-memory filesystems, streaming output, structured errors, and synchronous agent-friendly APIs.
 
 ## Features
 
-- Virtual filesystem with [Jido.VFS](https://github.com/agentjido/jido_vfs) adapter support
+- Virtual filesystem with `Jido.VFS` adapter support
 - Unix-like built-in commands (`ls`, `cd`, `cat`, `write`, `rm`, `cp`, `env`, `bash`)
 - Session-scoped state (`cwd`, env vars, history)
 - Streaming session events (`{:jido_shell_session, session_id, event}`)
@@ -26,21 +16,20 @@ Jido.Shell provides an Elixir-native virtual shell with in-memory filesystems, s
 
 ## Installation
 
-### Igniter
-
-```bash
-mix igniter.install jido_shell
-```
-
-### Manual
+Add `jido_realm` to your dependencies. It provides `Jido.Shell` and starts the
+mount table, session registry and supervisors with the `:jido_realm`
+application:
 
 ```elixir
 def deps do
   [
-    {:jido_shell, "~> 3.0"}
+    {:jido_realm, "~> 0.1"}
   ]
 end
 ```
+
+If you used the standalone `jido_shell` package, see
+[Migrate from jido_shell and jido_vfs](../migrating-from-shell-and-vfs.md).
 
 ## Quick Start
 
@@ -312,47 +301,16 @@ Event payloads:
 
 ## Migration
 
-Breaking changes to the hardened session and namespace surface are documented in [MIGRATION.md](MIGRATION.md).
+Breaking changes to the hardened session and namespace surface are documented in the [Shell API migration guide](MIGRATION.md).
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+See [CONTRIBUTING.md](../../../CONTRIBUTING.md).
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE).
+Apache-2.0. See [LICENSE](../../../LICENSE).
 
 ## Package Purpose
 
-`jido_shell` is the shell/session execution layer for Jido, including backend abstraction (local, bash, lua, ssh and sprite), command execution helpers, and shell-side runtime tooling.
-
-## Testing Paths
-
-- Unit/integration-lite tests: `mix test`
-- Full quality gate: `mix quality`
-- Optional flaky cases: `mix test --include flaky`
-
-## Caller-owned filesystems
-
-Attach a session to an existing VFS filesystem without transferring ownership:
-
-```elixir
-filesystem = Jido.VFS.Adapter.InMemory.configure(name: :shared_fs)
-{:ok, _storage} = Jido.VFS.Adapter.InMemory.start_link(filesystem)
-
-{:ok, session} = Jido.Shell.Agent.new(filesystem)
-{:ok, output} = Jido.Shell.Agent.run(session, "cat /file.txt")
-:ok = Jido.Shell.Agent.stop(session)
-# The caller's filesystem remains available.
-```
-
-`ShellSession.start_with_filesystem/2` provides the same attachment operation.
-Each session gets a private routing namespace, current directory, and environment.
-Stopping the session removes routing entries but does not stop storage. Startup
-failure also releases routing entries. An optional `owner: pid` stops the session
-when that process exits. Existing workspace-ID APIs remain available.
-
-The local backend waits for command task termination on cancellation and session
-shutdown. A command sequence is not a filesystem transaction: earlier commands
-can have completed before cancellation. Use VFS checked edits when a source edit
-must be atomic. External backend cleanup follows each backend's contract.
+`Jido.Shell` is the shell/session execution layer for Jido, including backend abstraction (local, bash, lua, ssh and sprite), command execution helpers, and shell-side runtime tooling.

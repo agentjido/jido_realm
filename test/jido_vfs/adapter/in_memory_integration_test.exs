@@ -140,11 +140,13 @@ defmodule Jido.VFS.Adapter.InMemoryIntegrationTest do
     end
 
     test "path traversal in move source", %{filesystem: fs} do
-      assert {:error, %Jido.VFS.Errors.PathTraversal{}} = Jido.VFS.move(fs, "../evil.txt", "dest.txt")
+      assert {:error, %Jido.VFS.Errors.PathTraversal{}} =
+               Jido.VFS.move(fs, "../evil.txt", "dest.txt")
     end
 
     test "path traversal in copy source", %{filesystem: fs} do
-      assert {:error, %Jido.VFS.Errors.PathTraversal{}} = Jido.VFS.copy(fs, "../evil.txt", "dest.txt")
+      assert {:error, %Jido.VFS.Errors.PathTraversal{}} =
+               Jido.VFS.copy(fs, "../evil.txt", "dest.txt")
     end
 
     test "absolute paths are rejected", %{filesystem: fs} do
@@ -183,11 +185,13 @@ defmodule Jido.VFS.Adapter.InMemoryIntegrationTest do
     end
 
     test "move missing file", %{filesystem: fs} do
-      assert {:error, %Jido.VFS.Errors.FileNotFound{}} = Jido.VFS.move(fs, "missing.txt", "dest.txt")
+      assert {:error, %Jido.VFS.Errors.FileNotFound{}} =
+               Jido.VFS.move(fs, "missing.txt", "dest.txt")
     end
 
     test "copy missing file", %{filesystem: fs} do
-      assert {:error, %Jido.VFS.Errors.FileNotFound{}} = Jido.VFS.copy(fs, "missing.txt", "dest.txt")
+      assert {:error, %Jido.VFS.Errors.FileNotFound{}} =
+               Jido.VFS.copy(fs, "missing.txt", "dest.txt")
     end
 
     test "stat missing file", %{filesystem: fs} do
@@ -441,7 +445,8 @@ defmodule Jido.VFS.Adapter.InMemoryIntegrationTest do
     end
 
     test "visibility of missing file returns error", %{filesystem: fs} do
-      assert {:error, %Jido.VFS.Errors.FileNotFound{}} = Jido.VFS.visibility(fs, "nonexistent.txt")
+      assert {:error, %Jido.VFS.Errors.FileNotFound{}} =
+               Jido.VFS.visibility(fs, "nonexistent.txt")
     end
 
     test "set visibility on missing file returns error", %{filesystem: fs} do
@@ -540,7 +545,9 @@ defmodule Jido.VFS.Adapter.InMemoryIntegrationTest do
 
     test "append with directory creation", %{config: config} do
       assert :ok =
-               Jido.VFS.Adapter.InMemory.append(config, "nested/append.txt", "content", directory_visibility: :private)
+               Jido.VFS.Adapter.InMemory.append(config, "nested/append.txt", "content",
+                 directory_visibility: :private
+               )
 
       assert {:ok, "content"} = Jido.VFS.Adapter.InMemory.read(config, "nested/append.txt")
     end
@@ -771,7 +778,9 @@ defmodule Jido.VFS.Adapter.InMemoryIntegrationTest do
 
     test "restore_version preserves visibility", %{config: config} do
       {:ok, version_id} =
-        Jido.VFS.Adapter.InMemory.write_version(config, "test.txt", "Content", visibility: :public)
+        Jido.VFS.Adapter.InMemory.write_version(config, "test.txt", "Content",
+          visibility: :public
+        )
 
       Jido.VFS.Adapter.InMemory.write_version(config, "test.txt", "Updated", visibility: :private)
 

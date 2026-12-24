@@ -121,7 +121,9 @@ defmodule Jido.Shell.TestShell do
   @doc """
   Runs multiple commands in sequence, returning all results.
   """
-  @spec run_all(t(), [String.t()], keyword()) :: [{String.t(), {:ok, String.t()} | {:error, term()}}]
+  @spec run_all(t(), [String.t()], keyword()) :: [
+          {String.t(), {:ok, String.t()} | {:error, term()}}
+        ]
   def run_all(%__MODULE__{} = shell, commands, opts \\ []) do
     Enum.map(commands, fn cmd ->
       {cmd, run(shell, cmd, opts)}

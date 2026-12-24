@@ -52,9 +52,14 @@ defmodule Jido.VFS.Adapter.InMemory do
       end
 
       defp reduce_list(_list, _stream, {:halt, acc}, _fun), do: {:halted, acc}
-      defp reduce_list(list, stream, {:suspend, acc}, fun), do: {:suspended, acc, &reduce_list(list, stream, &1, fun)}
+
+      defp reduce_list(list, stream, {:suspend, acc}, fun),
+        do: {:suspended, acc, &reduce_list(list, stream, &1, fun)}
+
       defp reduce_list([], _stream, {:cont, acc}, _fun), do: {:done, acc}
-      defp reduce_list([head | tail], stream, {:cont, acc}, fun), do: reduce_list(tail, stream, fun.(head, acc), fun)
+
+      defp reduce_list([head | tail], stream, {:cont, acc}, fun),
+        do: reduce_list(tail, stream, fun.(head, acc), fun)
 
       def count(_), do: {:error, __MODULE__}
       def slice(_), do: {:error, __MODULE__}
@@ -115,7 +120,9 @@ defmodule Jido.VFS.Adapter.InMemory do
   end
 
   def start_link(%Config{} = config) do
-    Agent.start_link(fn -> {{%{}, %{}, %{}}, make_ref()} end, name: Jido.VFS.Registry.via(__MODULE__, config.name))
+    Agent.start_link(fn -> {{%{}, %{}, %{}}, make_ref()} end,
+      name: Jido.VFS.Registry.via(__MODULE__, config.name)
+    )
   end
 
   @impl Jido.VFS.Adapter
@@ -554,7 +561,8 @@ defmodule Jido.VFS.Adapter.InMemory do
     visibility = Keyword.get(opts, :visibility, :private)
     directory_visibility = Keyword.get(opts, :directory_visibility, :private)
 
-    state_get_and_update(Jido.VFS.Registry.via(__MODULE__, config.name), fn {files, dirs, versions} ->
+    state_get_and_update(Jido.VFS.Registry.via(__MODULE__, config.name), fn {files, dirs,
+                                                                             versions} ->
       version_id = generate_version_id()
       timestamp = System.system_time(:second)
 
@@ -562,7 +570,8 @@ defmodule Jido.VFS.Adapter.InMemory do
       version_key = {path, version_id}
 
       version_data =
-        {IO.iodata_to_binary(contents), %{visibility: visibility, timestamp: timestamp, mtime: timestamp}}
+        {IO.iodata_to_binary(contents),
+         %{visibility: visibility, timestamp: timestamp, mtime: timestamp}}
 
       new_versions = Map.put(versions, version_key, version_data)
 
@@ -639,12 +648,17 @@ defmodule Jido.VFS.Adapter.InMemory do
 
   @impl Jido.VFS.Adapter
   def restore_version(%Config{} = config, path, version_id) do
-    state_get_and_update(Jido.VFS.Registry.via(__MODULE__, config.name), fn {files, dirs, versions} ->
+    state_get_and_update(Jido.VFS.Registry.via(__MODULE__, config.name), fn {files, dirs,
+                                                                             versions} ->
       case Map.get(versions, {path, version_id}) do
         {binary, meta} when is_binary(binary) ->
           # Restore the file to current
           file =
-            {binary, %{visibility: meta.visibility, mtime: Map.get(meta, :timestamp, System.system_time(:second))}}
+            {binary,
+             %{
+               visibility: meta.visibility,
+               mtime: Map.get(meta, :timestamp, System.system_time(:second))
+             }}
 
           directory = {%{}, %{visibility: :private}}
 
@@ -659,7 +673,8 @@ defmodule Jido.VFS.Adapter.InMemory do
           {:ok, {updated_files, dirs, versions}}
 
         _ ->
-          {{:error, Errors.FileNotFound.exception(file_path: "#{path}@#{version_id}")}, {files, dirs, versions}}
+          {{:error, Errors.FileNotFound.exception(file_path: "#{path}@#{version_id}")},
+           {files, dirs, versions}}
       end
     end)
   end
@@ -727,13 +742,18 @@ defmodule Jido.VFS.Adapter.InMemory do
         {existing_binary, meta} when is_binary(existing_binary) ->
           # File exists, append to it
           new_contents = existing_binary <> IO.iodata_to_binary(contents)
-          file = {new_contents, Map.merge(meta, %{visibility: visibility, mtime: System.system_time(:second)})}
+
+          file =
+            {new_contents,
+             Map.merge(meta, %{visibility: visibility, mtime: System.system_time(:second)})}
+
           {:ok, put_in(state, accessor(path), file)}
 
         _ ->
           # File doesn't exist, create it with the contents
           file =
-            {IO.iodata_to_binary(contents), %{visibility: visibility, mtime: System.system_time(:second)}}
+            {IO.iodata_to_binary(contents),
+             %{visibility: visibility, mtime: System.system_time(:second)}}
 
           directory = {%{}, %{visibility: directory_visibility}}
           {:ok, put_in(state, accessor(path, directory), file)}
@@ -812,7 +832,8 @@ defmodule Jido.VFS.Adapter.InMemory do
 
   @doc "Replaces working content without changing stored revision history."
   @impl Jido.VFS.Adapter
-  @spec replace(Config.t(), reference(), Jido.VFS.Capture.t()) :: {:ok, reference()} | {:error, term()}
+  @spec replace(Config.t(), reference(), Jido.VFS.Capture.t()) ::
+          {:ok, reference()} | {:error, term()}
   def replace(config, expected, capture), do: change_tree(config, expected, fn _ -> capture end)
 
   defp change_tree(config, expected, fun) do
@@ -825,7 +846,9 @@ defmodule Jido.VFS.Adapter.InMemory do
           {{:ok, next_token}, {put_elem(data, 0, %{"/" => {next_tree, meta}}), next_token}}
         rescue
           error ->
-            {{:error, Errors.AdapterError.exception(adapter: __MODULE__, reason: Exception.message(error))}, state}
+            {{:error,
+              Errors.AdapterError.exception(adapter: __MODULE__, reason: Exception.message(error))},
+             state}
         end
       else
         {{:error, Errors.StaleState.exception([])}, state}
@@ -851,7 +874,8 @@ defmodule Jido.VFS.Adapter.InMemory do
         end
       rescue
         error ->
-          {{:error, Errors.AdapterError.exception(adapter: __MODULE__, reason: Exception.message(error))},
+          {{:error,
+            Errors.AdapterError.exception(adapter: __MODULE__, reason: Exception.message(error))},
            {data, token}}
       end
     end)

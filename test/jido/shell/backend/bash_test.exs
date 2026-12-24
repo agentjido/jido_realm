@@ -14,7 +14,8 @@ defmodule Jido.Shell.Backend.BashTest do
     fs_name = "bash_backend_fs_#{System.unique_integer([:positive])}"
 
     start_supervised!(
-      {Jido.VFS.Adapter.InMemory, {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs_name}}}
+      {Jido.VFS.Adapter.InMemory,
+       {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs_name}}}
     )
 
     :ok = VFS.mount(workspace_id, "/", Jido.VFS.Adapter.InMemory, name: fs_name)
@@ -59,7 +60,9 @@ defmodule Jido.Shell.Backend.BashTest do
 
       {:ok, :accepted} = ShellSessionServer.run_command(session_id, "echo hello")
 
-      assert_receive {:jido_shell_session, ^session_id, {:command_started, "echo hello"}}, @event_timeout
+      assert_receive {:jido_shell_session, ^session_id, {:command_started, "echo hello"}},
+                     @event_timeout
+
       assert {:ok, "hello\n", ""} = receive_output(session_id)
     end
   end
@@ -292,7 +295,8 @@ defmodule Jido.Shell.Backend.BashTest do
       {:ok, :accepted} = ShellSessionServer.run_command(session_id, "false")
       assert_receive {:jido_shell_session, ^session_id, {:command_started, _}}, @event_timeout
 
-      assert_receive {:jido_shell_session, ^session_id, {:error, %Jido.Shell.Error{code: {:command, :exit_code}}}},
+      assert_receive {:jido_shell_session, ^session_id,
+                      {:error, %Jido.Shell.Error{code: {:command, :exit_code}}}},
                      @event_timeout
     end
 
@@ -317,7 +321,9 @@ defmodule Jido.Shell.Backend.BashTest do
       session_id = start_session(wid)
 
       {:ok, :accepted} =
-        ShellSessionServer.run_command(session_id, "echo abcdef", execution_context: %{limits: %{max_output_bytes: 3}})
+        ShellSessionServer.run_command(session_id, "echo abcdef",
+          execution_context: %{limits: %{max_output_bytes: 3}}
+        )
 
       assert_receive {:jido_shell_session, ^session_id, {:command_started, _}}, @event_timeout
 
@@ -333,7 +339,9 @@ defmodule Jido.Shell.Backend.BashTest do
       limits = [execution_context: %{limits: %{max_output_bytes: 10}}]
 
       # 6 + 5 bytes exceeds 10 even though each chunk fits on its own.
-      {:ok, :accepted} = ShellSessionServer.run_command(session_id, "echo 12345; echo 1234 >&2", limits)
+      {:ok, :accepted} =
+        ShellSessionServer.run_command(session_id, "echo 12345; echo 1234 >&2", limits)
+
       assert_receive {:jido_shell_session, ^session_id, {:output, "12345\n"}}, @event_timeout
 
       assert_receive {:jido_shell_session, ^session_id,
@@ -343,7 +351,9 @@ defmodule Jido.Shell.Backend.BashTest do
       refute_received {:jido_shell_session, ^session_id, {:output_stderr, _}}
 
       # The count starts again for each command.
-      {:ok, :accepted} = ShellSessionServer.run_command(session_id, "echo 12345; echo 123 >&2", limits)
+      {:ok, :accepted} =
+        ShellSessionServer.run_command(session_id, "echo 12345; echo 123 >&2", limits)
+
       assert {:ok, "12345\n", "123\n"} = receive_output(session_id)
     end
 
@@ -398,7 +408,8 @@ defmodule Jido.Shell.Backend.BashTest do
 
       assert {:ok, _pid, _state} = BashBackend.execute(state, "echo \"unterminated", [], [])
 
-      assert_receive {:command_finished, {:error, %Jido.Shell.Error{code: {:command, :syntax_error}}}},
+      assert_receive {:command_finished,
+                      {:error, %Jido.Shell.Error{code: {:command, :syntax_error}}}},
                      @event_timeout
 
       :ok = BashBackend.terminate(state)
@@ -411,7 +422,8 @@ defmodule Jido.Shell.Backend.BashTest do
 
       assert_receive {:jido_shell_session, ^session_id, {:command_started, _}}, @event_timeout
 
-      assert_receive {:jido_shell_session, ^session_id, {:error, %Jido.Shell.Error{code: {:command, :syntax_error}}}},
+      assert_receive {:jido_shell_session, ^session_id,
+                      {:error, %Jido.Shell.Error{code: {:command, :syntax_error}}}},
                      @event_timeout
 
       # Session should accept new commands
@@ -429,7 +441,8 @@ defmodule Jido.Shell.Backend.BashTest do
       assert_receive {:jido_shell_session, ^session_id, {:output_stderr, stderr}}, @event_timeout
       assert stderr =~ "invalid session state"
 
-      assert_receive {:jido_shell_session, ^session_id, {:error, %Jido.Shell.Error{code: {:command, :exit_code}}}},
+      assert_receive {:jido_shell_session, ^session_id,
+                      {:error, %Jido.Shell.Error{code: {:command, :exit_code}}}},
                      @event_timeout
     end
   end
@@ -478,7 +491,10 @@ defmodule Jido.Shell.Backend.BashTest do
 
       # Use a pure-bash loop (no external seq) so it runs under :no_external policy
       {:ok, :accepted} =
-        ShellSessionServer.run_command(session_id, "i=0; while [ $i -lt 10000 ]; do echo $i; i=$((i+1)); done")
+        ShellSessionServer.run_command(
+          session_id,
+          "i=0; while [ $i -lt 10000 ]; do echo $i; i=$((i+1)); done"
+        )
 
       assert_receive {:jido_shell_session, ^session_id, {:command_started, _}}, @event_timeout
 
@@ -502,12 +518,18 @@ defmodule Jido.Shell.Backend.BashTest do
       # Set a variable and cd
       {:ok, :accepted} = ShellSessionServer.run_command(session_id, "x=42; cd /testdir")
       assert_receive {:jido_shell_session, ^session_id, {:command_started, _}}, @event_timeout
-      assert_receive {:jido_shell_session, ^session_id, {:cwd_changed, "/testdir"}}, @event_timeout
+
+      assert_receive {:jido_shell_session, ^session_id, {:cwd_changed, "/testdir"}},
+                     @event_timeout
+
       assert_receive {:jido_shell_session, ^session_id, :command_done}, @event_timeout
 
       # Start and cancel a long command (pure-bash loop)
       {:ok, :accepted} =
-        ShellSessionServer.run_command(session_id, "i=0; while [ $i -lt 10000 ]; do echo $i; i=$((i+1)); done")
+        ShellSessionServer.run_command(
+          session_id,
+          "i=0; while [ $i -lt 10000 ]; do echo $i; i=$((i+1)); done"
+        )
 
       assert_receive {:jido_shell_session, ^session_id, {:command_started, _}}, @event_timeout
       assert_receive {:jido_shell_session, ^session_id, {:output, _}}, @event_timeout
@@ -555,7 +577,8 @@ defmodule Jido.Shell.Backend.BashTest do
       {:ok, :accepted} = ShellSessionServer.run_command(session_id, "false")
       assert_receive {:jido_shell_session, ^session_id, {:command_started, _}}, @event_timeout
 
-      assert_receive {:jido_shell_session, ^session_id, {:error, %Jido.Shell.Error{code: {:command, :exit_code}}}},
+      assert_receive {:jido_shell_session, ^session_id,
+                      {:error, %Jido.Shell.Error{code: {:command, :exit_code}}}},
                      @event_timeout
     end
   end

@@ -145,7 +145,8 @@ defmodule Jido.Shell.Sandbox.NetworkPolicy do
   end
 
   defp check_default(line, command, policy) do
-    if policy.default == :deny and MapSet.size(policy.allow_domains) == 0 and MapSet.size(policy.allow_ports) == 0 do
+    if policy.default == :deny and MapSet.size(policy.allow_domains) == 0 and
+         MapSet.size(policy.allow_ports) == 0 do
       blocked_error(
         line,
         command,

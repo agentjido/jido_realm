@@ -1,6 +1,6 @@
 # Guardrails Guide
 
-`jido_shell` guardrails protect namespace and file-layout conventions so regressions fail early in development and CI.
+`Jido.Shell` guardrails protect namespace and file-layout conventions so regressions fail early in development and CI.
 
 Run guardrails directly:
 
@@ -25,7 +25,7 @@ When conventions evolve, update guardrails and tests in the same PR.
 2. Return `:ok` or a list of `Jido.Shell.Guardrails.violation()` tuples from `check/1`.
 3. Register the rule by either:
 4. Adding it to `Jido.Shell.Guardrails.default_rules/0`.
-5. Configuring it via `config :jido_shell, :guardrail_rules, [MyRule]`.
+5. Configuring it via `config :jido_realm, :guardrail_rules, [MyRule]`.
 6. Add tests showing both pass and fail behavior for the new convention.
 
 Example:

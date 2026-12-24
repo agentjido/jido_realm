@@ -23,19 +23,19 @@ defmodule Jido.VFS.Adapter.S3IntegrationTest do
   @moduletag :s3
 
   setup_all do
-    {:ok, raw_config: JidoVfsTest.Minio.config()}
+    {:ok, raw_config: Jido.Realm.TestSupport.Minio.config()}
   end
 
   setup %{raw_config: config} do
-    JidoVfsTest.Minio.clean_bucket("default")
-    JidoVfsTest.Minio.recreate_bucket("default")
+    Jido.Realm.TestSupport.Minio.clean_bucket("default")
+    Jido.Realm.TestSupport.Minio.recreate_bucket("default")
     Jido.VFS.Adapter.S3.reset_visibility_store()
 
     filesystem = Jido.VFS.Adapter.S3.configure(config: config, bucket: "default")
     {_, s3_config} = filesystem
 
     on_exit(fn ->
-      JidoVfsTest.Minio.clean_bucket("default")
+      Jido.Realm.TestSupport.Minio.clean_bucket("default")
       Jido.VFS.Adapter.S3.reset_visibility_store()
     end)
 
@@ -271,11 +271,13 @@ defmodule Jido.VFS.Adapter.S3IntegrationTest do
     end
 
     test "move missing file", %{filesystem: fs} do
-      assert {:error, %Jido.VFS.Errors.FileNotFound{}} = Jido.VFS.move(fs, "missing.txt", "dest.txt")
+      assert {:error, %Jido.VFS.Errors.FileNotFound{}} =
+               Jido.VFS.move(fs, "missing.txt", "dest.txt")
     end
 
     test "copy missing file", %{filesystem: fs} do
-      assert {:error, %Jido.VFS.Errors.FileNotFound{}} = Jido.VFS.copy(fs, "missing.txt", "dest.txt")
+      assert {:error, %Jido.VFS.Errors.FileNotFound{}} =
+               Jido.VFS.copy(fs, "missing.txt", "dest.txt")
     end
   end
 
@@ -636,9 +638,14 @@ defmodule Jido.VFS.Adapter.S3IntegrationTest do
       assert {:ok, :public} = Jido.VFS.visibility(fs, "private_dir/inner.txt")
     end
 
-    test "clear removes only visibility entries scoped to configured prefix", %{raw_config: config} do
-      fs_a = Jido.VFS.Adapter.S3.configure(config: config, bucket: "default", prefix: "vis_clear_a/")
-      fs_b = Jido.VFS.Adapter.S3.configure(config: config, bucket: "default", prefix: "vis_clear_b/")
+    test "clear removes only visibility entries scoped to configured prefix", %{
+      raw_config: config
+    } do
+      fs_a =
+        Jido.VFS.Adapter.S3.configure(config: config, bucket: "default", prefix: "vis_clear_a/")
+
+      fs_b =
+        Jido.VFS.Adapter.S3.configure(config: config, bucket: "default", prefix: "vis_clear_b/")
 
       :ok = Jido.VFS.write(fs_a, "file.txt", "content", visibility: :private)
       :ok = Jido.VFS.write(fs_b, "file.txt", "content", visibility: :private)
@@ -694,11 +701,11 @@ defmodule Jido.VFS.Adapter.S3IntegrationTest do
 
   describe "cross-bucket operations" do
     setup %{raw_config: config} do
-      JidoVfsTest.Minio.clean_bucket("secondary")
-      JidoVfsTest.Minio.recreate_bucket("secondary")
+      Jido.Realm.TestSupport.Minio.clean_bucket("secondary")
+      Jido.Realm.TestSupport.Minio.recreate_bucket("secondary")
 
       on_exit(fn ->
-        JidoVfsTest.Minio.clean_bucket("secondary")
+        Jido.Realm.TestSupport.Minio.clean_bucket("secondary")
       end)
 
       {:ok, config_b: config}
@@ -851,7 +858,11 @@ defmodule Jido.VFS.Adapter.S3IntegrationTest do
 
     test "nested prefix paths", %{raw_config: config} do
       fs =
-        Jido.VFS.Adapter.S3.configure(config: config, bucket: "default", prefix: "deep/nested/prefix")
+        Jido.VFS.Adapter.S3.configure(
+          config: config,
+          bucket: "default",
+          prefix: "deep/nested/prefix"
+        )
 
       :ok = Jido.VFS.write(fs, "file.txt", "deep content")
       assert {:ok, "deep content"} = Jido.VFS.read(fs, "file.txt")
@@ -989,7 +1000,9 @@ defmodule Jido.VFS.Adapter.S3IntegrationTest do
 
   describe "S3-specific metadata" do
     test "content type can be set via options", %{filesystem: fs} do
-      :ok = Jido.VFS.write(fs, "typed.json", ~s({"key": "value"}), content_type: "application/json")
+      :ok =
+        Jido.VFS.write(fs, "typed.json", ~s({"key": "value"}), content_type: "application/json")
+
       assert {:ok, _} = Jido.VFS.read(fs, "typed.json")
     end
 

@@ -30,7 +30,9 @@ defmodule JidoVFSTest do
 
   defmodule RevisionMapAdapter.Versioning do
     def revisions(_config, "maps", _opts),
-      do: {:ok, [%{revision: "abc", timestamp: 86_400}, %{sha: "def", message: "m", author_name: "A"}]}
+      do:
+        {:ok,
+         [%{revision: "abc", timestamp: 86_400}, %{sha: "def", message: "m", author_name: "A"}]}
 
     def revisions(_config, "bad_timestamp", _opts), do: {:ok, [%{sha: "x", timestamp: 10 ** 20}]}
   end
@@ -48,7 +50,11 @@ defmodule JidoVFSTest do
       do: Agent.update(agent, &Map.put(&1, path, IO.iodata_to_binary(contents)))
 
     def append(%{agent: agent}, path, contents, _opts),
-      do: Agent.update(agent, &Map.update(&1, path, IO.iodata_to_binary(contents), fn old -> old <> contents end))
+      do:
+        Agent.update(
+          agent,
+          &Map.update(&1, path, IO.iodata_to_binary(contents), fn old -> old <> contents end)
+        )
 
     def read(%{agent: agent}, path), do: Agent.get(agent, &Map.fetch(&1, path))
   end
@@ -74,12 +80,18 @@ defmodule JidoVFSTest do
     def write(_config, _path, _contents, _opts), do: :ok
     def write_stream(_config, _path, _opts), do: unsupported(:write_stream)
     def read(%{content: content}, _path), do: {:ok, content}
-    def read(_config, _path), do: {:error, Jido.VFS.Errors.FileNotFound.exception(file_path: "missing")}
+
+    def read(_config, _path),
+      do: {:error, Jido.VFS.Errors.FileNotFound.exception(file_path: "missing")}
+
     def read_stream(_config, _path, _opts), do: unsupported(:read_stream)
     def delete(_config, _path), do: :ok
     def move(_config, _source, _destination, _opts), do: :ok
     def copy(_config, _source, _destination, _opts), do: :ok
-    def copy(_source_config, _source, _destination_config, _destination, _opts), do: unsupported(:copy_between)
+
+    def copy(_source_config, _source, _destination_config, _destination, _opts),
+      do: unsupported(:copy_between)
+
     def file_exists(_config, _path), do: {:ok, :missing}
     def list_contents(_config, _path), do: {:ok, []}
     def create_directory(_config, _path, _opts), do: :ok
@@ -89,7 +101,8 @@ defmodule JidoVFSTest do
     def visibility(_config, _path), do: {:ok, :public}
 
     defp unsupported(operation) do
-      {:error, Jido.VFS.Errors.UnsupportedOperation.exception(operation: operation, adapter: __MODULE__)}
+      {:error,
+       Jido.VFS.Errors.UnsupportedOperation.exception(operation: operation, adapter: __MODULE__)}
     end
   end
 
@@ -729,7 +742,9 @@ defmodule JidoVFSTest do
       assert {:ok, "Hello World"} = Jido.VFS.read(filesystem_b, "test.txt")
     end
 
-    test "direct copy - same adapter rejects traversal in source path", %{prefixes: [prefix_a, prefix_b]} do
+    test "direct copy - same adapter rejects traversal in source path", %{
+      prefixes: [prefix_a, prefix_b]
+    } do
       filesystem_a = Jido.VFS.Adapter.Local.configure(prefix: prefix_a)
       filesystem_b = Jido.VFS.Adapter.Local.configure(prefix: prefix_b)
 
@@ -906,7 +921,9 @@ defmodule JidoVFSTest do
     @describetag :tmp_dir
 
     for strategy <- [:stream, :tempfile] do
-      test "#{strategy} copy replaces existing content on an append-only destination", %{tmp_dir: prefix} do
+      test "#{strategy} copy replaces existing content on an append-only destination", %{
+        tmp_dir: prefix
+      } do
         source = Jido.VFS.Adapter.Local.configure(prefix: prefix)
         destination = {AppendOnlyAdapter, %{agent: start_supervised!({Agent, fn -> %{} end})}}
         :ok = Jido.VFS.write(source, "new.txt", "new content")
@@ -992,11 +1009,14 @@ defmodule JidoVFSTest do
       assert {:ok, "Hello Stream"} = Jido.VFS.read(filesystem_b, "copy.txt")
     end
 
-    test "copy_between_filesystem stream strategy returns file not found for missing local source", %{
-      tmp_dir: prefix
-    } do
+    test "copy_between_filesystem stream strategy returns file not found for missing local source",
+         %{
+           tmp_dir: prefix
+         } do
       filesystem_a = Jido.VFS.Adapter.Local.configure(prefix: prefix)
-      filesystem_b = Jido.VFS.Adapter.InMemory.configure(name: InMemoryTest.MissingLocalStreamSource)
+
+      filesystem_b =
+        Jido.VFS.Adapter.InMemory.configure(name: InMemoryTest.MissingLocalStreamSource)
 
       start_supervised(filesystem_b)
 

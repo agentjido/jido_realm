@@ -26,10 +26,12 @@ defmodule Jido.Shell.Command.Write do
   def run(state, args, emit) do
     case args.args do
       [] ->
-        {:error, Jido.Shell.Error.validation("write", [%{message: "usage: write <file> <content>"}])}
+        {:error,
+         Jido.Shell.Error.validation("write", [%{message: "usage: write <file> <content>"}])}
 
       [_file] ->
-        {:error, Jido.Shell.Error.validation("write", [%{message: "usage: write <file> <content>"}])}
+        {:error,
+         Jido.Shell.Error.validation("write", [%{message: "usage: write <file> <content>"}])}
 
       [file | content_parts] ->
         path = resolve_path(state.cwd, file)

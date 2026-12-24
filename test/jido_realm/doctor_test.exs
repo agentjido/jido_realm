@@ -14,7 +14,7 @@ defmodule Jido.Realm.DoctorTest do
              "lanes" => [%{"name" => "core", "status" => "ready", "checks" => checks}]
            } = JSON.decode!(json)
 
-    assert Enum.map(checks, & &1["id"]) == ~w(jido jido_vfs jido_shell lua erlexec)
+    assert Enum.map(checks, & &1["id"]) == ~w(jido lua erlexec jido_vfs jido_shell)
   end
 
   test "checks only the test credential and keeps its value out of the report" do

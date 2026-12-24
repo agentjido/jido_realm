@@ -109,7 +109,12 @@ defmodule Jido.Shell.Environment.SpriteTest do
     assert_receive {:start_with_vfs, "workspace-1", session_opts}
 
     assert {Jido.Shell.Backend.Sprite,
-            %{sprite_name: "workspace-1", token: "token-123", create: false, base_url: "https://sprites.example"}} =
+            %{
+              sprite_name: "workspace-1",
+              token: "token-123",
+              create: false,
+              base_url: "https://sprites.example"
+            }} =
              Keyword.fetch!(session_opts, :backend)
 
     assert Keyword.fetch!(session_opts, :env) == %{"MODE" => "test"}
@@ -135,7 +140,8 @@ defmodule Jido.Shell.Environment.SpriteTest do
 
     assert_receive {:start_with_vfs, "workspace-2", session_opts}
 
-    assert {Jido.Shell.Backend.Sprite, %{sprite_name: "sprite-override", token: "token-override", create: true}} =
+    assert {Jido.Shell.Backend.Sprite,
+            %{sprite_name: "sprite-override", token: "token-override", create: true}} =
              Keyword.fetch!(session_opts, :backend)
 
     assert_receive {:agent_run, "sess-override", "mkdir -p /custom/ws", [timeout: 99]}
@@ -355,7 +361,11 @@ defmodule Jido.Shell.Environment.SpriteTest do
       )
 
     assert result.teardown_verified == false
-    assert_warning_contains(result.warnings, "sprite_destroy_failed={:error, :missing_destroy_api}")
+
+    assert_warning_contains(
+      result.warnings,
+      "sprite_destroy_failed={:error, :missing_destroy_api}"
+    )
   end
 
   defp assert_warning_contains(warnings, expected_fragment) do

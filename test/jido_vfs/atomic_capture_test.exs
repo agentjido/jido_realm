@@ -9,9 +9,18 @@ defmodule Jido.VFS.AtomicCaptureTest do
     %{fs: fs, pid: pid}
   end
 
-  test "capture retains files, modes and empty directories after storage stops", %{fs: fs, pid: pid} do
+  test "capture retains files, modes and empty directories after storage stops", %{
+    fs: fs,
+    pid: pid
+  } do
     {:ok, _, token} = VFS.capture(fs)
-    assert {:ok, _} = VFS.apply_edits(fs, token, [{:mkdir, "empty"}, {:write, "bin/run", "run", mode: :executable}])
+
+    assert {:ok, _} =
+             VFS.apply_edits(fs, token, [
+               {:mkdir, "empty"},
+               {:write, "bin/run", "run", mode: :executable}
+             ])
+
     {:ok, capture, _} = VFS.capture(fs)
     :ok = VFS.write(fs, "bin/run", "new")
     {:ok, current, _} = VFS.capture(fs)
@@ -36,7 +45,10 @@ defmodule Jido.VFS.AtomicCaptureTest do
   test "invalid edits and stale tokens leave every file unchanged", %{fs: fs} do
     :ok = VFS.write(fs, "a", "0")
     {:ok, before, token} = VFS.capture(fs)
-    assert {:error, _} = VFS.apply_edits(fs, token, [{:write, "a", "1"}, {:write, "a/child", "bad"}])
+
+    assert {:error, _} =
+             VFS.apply_edits(fs, token, [{:write, "a", "1"}, {:write, "a/child", "bad"}])
+
     assert {:ok, ^before, ^token} = VFS.capture(fs)
     assert {:ok, next} = VFS.apply_edits(fs, token, [{:write, "a", "2"}])
     assert {:error, %VFS.Errors.StaleState{}} = VFS.replace(fs, token, before)

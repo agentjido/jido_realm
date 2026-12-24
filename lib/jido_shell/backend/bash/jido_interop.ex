@@ -148,7 +148,9 @@ if Code.ensure_loaded?(Bash.Interop) do
         {^ref, :stdout, chunk} -> drain(ref, [chunk | stdout], stderr)
         {^ref, :stderr, chunk} -> drain(ref, stdout, [chunk | stderr])
       after
-        0 -> {stdout |> Enum.reverse() |> IO.iodata_to_binary(), stderr |> Enum.reverse() |> IO.iodata_to_binary()}
+        0 ->
+          {stdout |> Enum.reverse() |> IO.iodata_to_binary(),
+           stderr |> Enum.reverse() |> IO.iodata_to_binary()}
       end
     end
 

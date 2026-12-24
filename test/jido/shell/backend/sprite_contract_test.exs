@@ -77,11 +77,17 @@ defmodule Jido.Shell.Backend.SpriteContractTest do
           %{sprite_name: "name"},
           %{sprite_name: "name", token: " "}
         ] do
-      assert {:error, %Error{code: {:command, :start_failed}}} = Sprite.init(Map.put(config, :session_pid, self()))
+      assert {:error, %Error{code: {:command, :start_failed}}} =
+               Sprite.init(Map.put(config, :session_pid, self()))
     end
 
     assert {:error, :offline} =
-             Sprite.init(%{session_pid: self(), sprite_name: "name", token: "token", sprites_module: FailedClient})
+             Sprite.init(%{
+               session_pid: self(),
+               sprite_name: "name",
+               token: "token",
+               sprites_module: FailedClient
+             })
 
     for create <- [true, false] do
       assert {:error, %Error{code: {:command, :start_failed}}} =
@@ -96,7 +102,11 @@ defmodule Jido.Shell.Backend.SpriteContractTest do
   end
 
   test "synchronous clients preserve output, exit status, and output limits" do
-    for {name, output} <- [{"tuple", "tuple output"}, {"map", "map output"}, {"stdout", "stdout output"}] do
+    for {name, output} <- [
+          {"tuple", "tuple output"},
+          {"map", "map output"},
+          {"stdout", "stdout output"}
+        ] do
       state = state(name, SyncClient)
       assert {:ok, worker, _} = Sprite.execute(state, "echo", ["argument"], [])
       assert_receive {:command_event, {:output, ^output}}, 2000
@@ -112,8 +122,14 @@ defmodule Jido.Shell.Backend.SpriteContractTest do
       refute_received {:command_event, _}
     end
 
-    for {name, code} <- [{"exit", :exit_code}, {"invalid", :start_failed}, {"limit", :output_limit_exceeded}] do
-      assert {:ok, worker, _} = Sprite.execute(state(name, SyncClient), "command", [], output_limit: 3)
+    for {name, code} <- [
+          {"exit", :exit_code},
+          {"invalid", :start_failed},
+          {"limit", :output_limit_exceeded}
+        ] do
+      assert {:ok, worker, _} =
+               Sprite.execute(state(name, SyncClient), "command", [], output_limit: 3)
+
       assert_receive {:command_finished, {:error, %Error{code: {:command, ^code}}}}, 2000
       await_worker(worker)
     end
@@ -173,7 +189,13 @@ defmodule Jido.Shell.Backend.SpriteContractTest do
     assert options[:env] == [{"MODE", "123"}]
     assert options[:dir] == "/work"
 
-    assert_receive {:policy, %{default: :allow, allow_domains: ["example.com"], allow_ports: [443], block_ports: [0]}},
+    assert_receive {:policy,
+                    %{
+                      default: :allow,
+                      allow_domains: ["example.com"],
+                      allow_ports: [443],
+                      block_ports: [0]
+                    }},
                    2000
 
     assert_receive {:command_finished, {:ok, nil}}, 2000
@@ -182,7 +204,12 @@ defmodule Jido.Shell.Backend.SpriteContractTest do
     assert {:ok, worker, _} =
              Sprite.execute(updated, "true", [],
                execution_context: [
-                 network: [default: :allow, allow_domains: ["example.com"], allow_ports: [443], block_ports: [0]]
+                 network: [
+                   default: :allow,
+                   allow_domains: ["example.com"],
+                   allow_ports: [443],
+                   block_ports: [0]
+                 ]
                ]
              )
 
@@ -198,7 +225,10 @@ defmodule Jido.Shell.Backend.SpriteContractTest do
           :invalid
         ] do
       assert {:ok, worker, updated} =
-               Sprite.execute(state("options"), "true", [], env: [:invalid], execution_context: %{limits: limits})
+               Sprite.execute(state("options"), "true", [],
+                 env: [:invalid],
+                 execution_context: %{limits: limits}
+               )
 
       assert updated.env == %{}
       assert_receive {:spawned, ^worker, _, _, options}, 2000
@@ -210,10 +240,15 @@ defmodule Jido.Shell.Backend.SpriteContractTest do
 
   test "network failures refuse execution and unsupported clients retain the selected policy" do
     assert {:error, %Error{code: {:command, :network_policy_failed}}} =
-             Sprite.execute(state("policy-failure"), "true", [], execution_context: %{network: %{}})
+             Sprite.execute(state("policy-failure"), "true", [],
+               execution_context: %{network: %{}}
+             )
 
     refute_received {:spawned, _, _, _, _}
-    assert {:ok, updated} = Sprite.configure_network(state("tuple", SyncClient), %{default: :allow})
+
+    assert {:ok, updated} =
+             Sprite.configure_network(state("tuple", SyncClient), %{default: :allow})
+
     assert updated.network_policy.default == :allow
   end
 

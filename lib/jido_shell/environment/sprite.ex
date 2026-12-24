@@ -47,7 +47,8 @@ defmodule Jido.Shell.Environment.Sprite do
     ]
 
     with {:ok, session_id} <- session_mod.start_with_vfs(workspace_id, session_opts),
-         {:ok, _} <- Exec.run(agent_mod, session_id, "mkdir -p #{workspace_dir}", timeout: timeout) do
+         {:ok, _} <-
+           Exec.run(agent_mod, session_id, "mkdir -p #{workspace_dir}", timeout: timeout) do
       {:ok,
        %{
          session_id: session_id,

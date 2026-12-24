@@ -15,8 +15,11 @@ defmodule Jido.Shell.IdentifierMigrationTest do
   end
 
   test "rejects atom workspace identifiers with typed errors" do
-    assert {:error, %Jido.Shell.Error{code: {:session, :invalid_workspace_id}}} = ShellSession.start(:legacy_workspace)
-    assert {:error, %Jido.Shell.Error{code: {:session, :invalid_workspace_id}}} = Agent.new(:legacy_workspace)
+    assert {:error, %Jido.Shell.Error{code: {:session, :invalid_workspace_id}}} =
+             ShellSession.start(:legacy_workspace)
+
+    assert {:error, %Jido.Shell.Error{code: {:session, :invalid_workspace_id}}} =
+             Agent.new(:legacy_workspace)
 
     assert {:error, %Jido.Shell.Error{code: {:session, :invalid_workspace_id}}} =
              VFS.mount(:legacy_workspace, "/", Jido.VFS.Adapter.InMemory, name: "legacy")

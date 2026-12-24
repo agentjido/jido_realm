@@ -50,7 +50,8 @@ defmodule Jido.Shell.Command.ParserTest do
     end
 
     test "handles escaped spaces and separators" do
-      assert {:ok, "echo", ["hello world;still_one"]} = Parser.parse("echo hello\\ world\\;still_one")
+      assert {:ok, "echo", ["hello world;still_one"]} =
+               Parser.parse("echo hello\\ world\\;still_one")
     end
 
     test "handles escaped quotes inside double quotes" do

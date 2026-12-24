@@ -10,7 +10,7 @@ defmodule Jido.Realm.Host.Examples.StoreS3ArtifactTest do
   @moduletag :tmp_dir
   @moduletag capture_log: true
 
-  if not Application.compile_env(:jido_vfs, :minio_available, false) do
+  if not Application.compile_env(:jido_realm, :minio_available, false) do
     @moduletag skip: "Start the local MinIO fixture to test S3 publication"
   end
 

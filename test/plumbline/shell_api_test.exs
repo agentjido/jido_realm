@@ -190,7 +190,8 @@ defmodule Jido.Shell.PublicAPITest do
   public_api Jido.Shell.Environment do
     @callback provision(workspace_id :: String.t(), config :: map(), opts :: keyword()) ::
                 {:error, term()} | {:ok, provision_result()}
-    @callback status(session_id :: String.t(), opts :: keyword()) :: {:error, term()} | {:ok, map()}
+    @callback status(session_id :: String.t(), opts :: keyword()) ::
+                {:error, term()} | {:ok, map()}
     @callback teardown(session_id :: String.t(), opts :: keyword()) :: teardown_result()
     @optional_callbacks status: 2
     @type provision_result() :: %{
@@ -259,7 +260,8 @@ defmodule Jido.Shell.PublicAPITest do
     @type option() :: {:rules, [module()]}
     @type options() :: [option()]
     @type violation() ::
-            {:collapsed_namespace_module, %{path: String.t(), line: pos_integer(), module: String.t()}}
+            {:collapsed_namespace_module,
+             %{path: String.t(), line: pos_integer(), module: String.t()}}
             | {:legacy_layout_path, %{path: String.t()}}
   end
 
@@ -382,7 +384,8 @@ defmodule Jido.Shell.PublicAPITest do
     @spec list_dir(workspace_id(), path()) :: {:error, Jido.Shell.Error.t()} | {:ok, [map()]}
     @spec list_mounts(workspace_id()) :: [Jido.Shell.VFS.Mount.t()]
     @spec mkdir(workspace_id(), path()) :: :ok | {:error, Jido.Shell.Error.t()}
-    @spec mount(workspace_id(), path(), module(), keyword()) :: :ok | {:error, Jido.Shell.Error.t()}
+    @spec mount(workspace_id(), path(), module(), keyword()) ::
+            :ok | {:error, Jido.Shell.Error.t()}
     @spec read_file(workspace_id(), path()) :: {:error, Jido.Shell.Error.t()} | {:ok, binary()}
     @spec stat(workspace_id(), path()) :: {:error, Jido.Shell.Error.t()} | {:ok, map()}
     @spec unmount(workspace_id(), path()) :: :ok | {:error, Jido.Shell.Error.t()}
@@ -428,8 +431,5 @@ defmodule Jido.Shell.PublicAPITest do
   end
 
   public_api Mix.Tasks.JidoShell.Guardrails do
-  end
-
-  public_api Mix.Tasks.JidoShell.Install do
   end
 end

@@ -186,7 +186,9 @@ defmodule Jido.VFS.Adapter.ETSTest do
       assert {:ok, :missing} = Jido.VFS.Adapter.ETS.file_exists(config, "parent_dir/file.txt")
     end
 
-    test "recursive delete does not remove similarly prefixed sibling directories", %{filesystem: filesystem} do
+    test "recursive delete does not remove similarly prefixed sibling directories", %{
+      filesystem: filesystem
+    } do
       {_, config} = filesystem
 
       :ok = Jido.VFS.Adapter.ETS.write(config, "foo/a.txt", "a", [])

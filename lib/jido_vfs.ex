@@ -1,5 +1,5 @@
 defmodule Jido.VFS do
-  @external_resource "README.md"
+  @external_resource "docs/guides/vfs/README.md"
   @moduledoc @external_resource
              |> File.read!()
              |> String.split("<!-- MDOC !-->")
@@ -292,7 +292,8 @@ defmodule Jido.VFS do
       {:ok, "Hello World"} = LocalFileSystem.read("test.txt")
 
   """
-  @spec read(filesystem | Jido.VFS.Capture.t(), Path.t(), keyword()) :: {:ok, binary} | {:error, term}
+  @spec read(filesystem | Jido.VFS.Capture.t(), Path.t(), keyword()) ::
+          {:ok, binary} | {:error, term}
   def read(filesystem, path, opts \\ [])
 
   def read(%Jido.VFS.Capture{entries: entries}, path, _opts) do
@@ -623,7 +624,9 @@ defmodule Jido.VFS do
   @spec set_visibility(filesystem, Path.t(), Jido.VFS.Visibility.t()) :: :ok | {:error, term}
   def set_visibility({adapter, config}, path, visibility) do
     with {:ok, normalized_path} <- Jido.VFS.RelativePath.normalize(path) do
-      normalize_adapter_call(fn -> adapter.set_visibility(config, normalized_path, visibility) end)
+      normalize_adapter_call(fn ->
+        adapter.set_visibility(config, normalized_path, visibility)
+      end)
     else
       {:error, reason} -> {:error, convert_path_error(reason, path)}
     end
@@ -915,7 +918,11 @@ defmodule Jido.VFS do
   end
 
   # Different adapters
-  def copy_between_filesystem({source_filesystem, source_path}, {destination_filesystem, destination_path}, opts) do
+  def copy_between_filesystem(
+        {source_filesystem, source_path},
+        {destination_filesystem, destination_path},
+        opts
+      ) do
     with {:ok, normalized_source, normalized_destination} <-
            normalize_copy_paths(source_path, destination_path),
          {:ok, strategy} <- copy_between_strategy_from_opts(opts) do
@@ -1002,7 +1009,8 @@ defmodule Jido.VFS do
 
     with {:ok, chunk_size} <- copy_between_chunk_size_from_opts(opts),
          stream_opts = copy_between_stream_opts(opts, chunk_size),
-         {:ok, chunks} <- source_copy_chunks(source_filesystem, source_path, stream_opts, chunk_size),
+         {:ok, chunks} <-
+           source_copy_chunks(source_filesystem, source_path, stream_opts, chunk_size),
          :ok <-
            write_copy_chunks_to_destination(
              destination_filesystem,
@@ -1039,7 +1047,12 @@ defmodule Jido.VFS do
     cond do
       supports?(destination_filesystem, :write_stream) ->
         with {:ok, write_stream} <-
-               open_destination_write_stream(destination_filesystem, destination_path, stream_opts, adapter_opts) do
+               open_destination_write_stream(
+                 destination_filesystem,
+                 destination_path,
+                 stream_opts,
+                 adapter_opts
+               ) do
           try do
             Enum.into(chunks, write_stream)
             :ok
@@ -1060,8 +1073,11 @@ defmodule Jido.VFS do
           try do
             Enum.reduce_while(chunks, :ok, fn chunk, :ok ->
               case Jido.VFS.append(destination_filesystem, destination_path, chunk, adapter_opts) do
-                :ok -> {:cont, :ok}
-                {:error, reason} -> {:halt, copy_side_error(:destination, destination_path, reason)}
+                :ok ->
+                  {:cont, :ok}
+
+                {:error, reason} ->
+                  {:halt, copy_side_error(:destination, destination_path, reason)}
               end
             end)
           rescue
@@ -1117,7 +1133,13 @@ defmodule Jido.VFS do
 
       try do
         with :ok <-
-               copy_source_into_tempfile(source_filesystem, source_path, temp_path, stream_opts, chunk_size),
+               copy_source_into_tempfile(
+                 source_filesystem,
+                 source_path,
+                 temp_path,
+                 stream_opts,
+                 chunk_size
+               ),
              :ok <-
                copy_tempfile_into_destination(
                  destination_filesystem,
@@ -1153,7 +1175,10 @@ defmodule Jido.VFS do
         {:error,
          Errors.AdapterError.exception(
            adapter: __MODULE__,
-           reason: %{operation: :copy_between_filesystem, reason: {:temp_dir_unavailable, temp_dir, reason}}
+           reason: %{
+             operation: :copy_between_filesystem,
+             reason: {:temp_dir_unavailable, temp_dir, reason}
+           }
          )}
     end
   end
@@ -1194,7 +1219,11 @@ defmodule Jido.VFS do
   defp copy_source_into_tempfile(source_filesystem, source_path, temp_path, opts, chunk_size) do
     if supports?(source_filesystem, :read_stream) do
       with {:ok, read_stream} <-
-             Jido.VFS.read_stream(source_filesystem, source_path, Keyword.put(opts, :chunk_size, chunk_size)),
+             Jido.VFS.read_stream(
+               source_filesystem,
+               source_path,
+               Keyword.put(opts, :chunk_size, chunk_size)
+             ),
            {:ok, file} <- File.open(temp_path, [:write, :binary]) do
         try do
           Enum.each(read_stream, &IO.binwrite(file, &1))
@@ -1314,9 +1343,16 @@ defmodule Jido.VFS do
     end
   end
 
-  defp open_destination_write_stream(destination_filesystem, destination_path, stream_opts, adapter_opts) do
-    with :ok <- ensure_destination_write_target(destination_filesystem, destination_path, adapter_opts),
-         {:ok, write_stream} <- Jido.VFS.write_stream(destination_filesystem, destination_path, stream_opts) do
+  defp open_destination_write_stream(
+         destination_filesystem,
+         destination_path,
+         stream_opts,
+         adapter_opts
+       ) do
+    with :ok <-
+           ensure_destination_write_target(destination_filesystem, destination_path, adapter_opts),
+         {:ok, write_stream} <-
+           Jido.VFS.write_stream(destination_filesystem, destination_path, stream_opts) do
       {:ok, write_stream}
     end
   end
@@ -1478,7 +1514,9 @@ defmodule Jido.VFS do
          true <- supports?({adapter, config}, :revisions),
          {:ok, normalized_path} <- Jido.VFS.RelativePath.normalize(path) do
       normalize_adapter_call(fn ->
-        config |> versioning_module.revisions(normalized_path, opts) |> normalize_revision_result()
+        config
+        |> versioning_module.revisions(normalized_path, opts)
+        |> normalize_revision_result()
       end)
     else
       {:error, reason} -> {:error, convert_path_error(reason, path)}

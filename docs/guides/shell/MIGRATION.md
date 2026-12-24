@@ -166,11 +166,9 @@ teardown = Jido.Shell.Environment.Sprite.teardown(session_id, sprite_name: works
 
 ## Consolidated Jido v3 compatibility
 
-`jido_shell` is deprecated. `Jido.Shell` continues in
-[jido_realm](https://github.com/agentjido/jido_realm); see
-[jido_realm#62](https://github.com/agentjido/jido_realm/issues/62). The notes
-below record the standalone package as checked on 2026-11-14 and apply to its
-last releases.
+`Jido.Shell` now ships in `jido_realm`. See
+[Migrate from jido_shell and jido_vfs](../migrating-from-shell-and-vfs.md) for
+the package change.
 
 `Jido.Shell.Agent` is a synchronous session API; it is not a `Jido.Agent`
 implementation. Hosts own Action wrappers and Signal routing. Use consolidated
@@ -178,10 +176,6 @@ implementation. Hosts own Action wrappers and Signal routing. Use consolidated
 
 The public session contract keeps string session IDs, tuple results, and
 `{:jido_shell_session, session_id, event}` notifications. A host must stop each
-session when its owner is done. Workspace uses this same Shell API and the VFS
-adapter contract. No core dependency is required in the Shell runtime.
-
-The package tests check session events and file operations. The Workspace v3
-boundary suite also checks file writes, shell reads, policy refusal, immutable
-captures, and core Action/Signal calls in one graph. See the package result
-record at `docs/plans/2026-11-14-v3-compatibility-result.md` for commands and limits.
+session when its owner is done. No core dependency is required in the Shell
+runtime. The standalone package's v3 check is archived in
+[the compatibility record](https://github.com/agentjido/jido_realm/blob/main/docs/archive/jido_shell/2026-11-14-v3-compatibility-result.md).

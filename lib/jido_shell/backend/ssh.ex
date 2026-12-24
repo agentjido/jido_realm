@@ -77,7 +77,8 @@ defmodule Jido.Shell.Backend.SSH do
   end
 
   @impl true
-  def execute(state, command, args, exec_opts) when is_binary(command) and is_list(args) and is_list(exec_opts) do
+  def execute(state, command, args, exec_opts)
+      when is_binary(command) and is_list(args) and is_list(exec_opts) do
     with {:ok, state} <- ensure_connected(state) do
       line = command_line(command, args)
       cwd = Keyword.get(exec_opts, :dir, state.cwd)
@@ -145,7 +146,8 @@ defmodule Jido.Shell.Backend.SSH do
         {:ok, conn}
 
       {:error, reason} ->
-        {:error, Error.command(:start_failed, %{reason: {:ssh_connect, reason}, host: host, port: port})}
+        {:error,
+         Error.command(:start_failed, %{reason: {:ssh_connect, reason}, host: host, port: port})}
     end
   end
 
@@ -191,7 +193,8 @@ defmodule Jido.Shell.Backend.SSH do
             {:ok, [{:key_cb, {Jido.Shell.Backend.SSH.KeyCallback, key: pem}}]}
 
           {:error, reason} ->
-            {:error, Error.command(:start_failed, %{reason: {:key_read_failed, reason}, path: path})}
+            {:error,
+             Error.command(:start_failed, %{reason: {:key_read_failed, reason}, path: path})}
         end
 
       is_binary(Map.get(config, :password)) ->
@@ -229,7 +232,10 @@ defmodule Jido.Shell.Backend.SSH do
         await_ssh_events(state, channel_id, line, timeout, output_limit, 0)
 
       {:error, reason} ->
-        send_finished(state.session_pid, {:error, Error.command(:start_failed, %{reason: reason, line: line})})
+        send_finished(
+          state.session_pid,
+          {:error, Error.command(:start_failed, %{reason: reason, line: line})}
+        )
     end
 
     :ets.delete(state.commands_table, self())
@@ -246,7 +252,13 @@ defmodule Jido.Shell.Backend.SSH do
       {:ok, channel_id} ->
         # Set environment variables (best effort — many SSH servers restrict this)
         Enum.each(env, fn {k, v} ->
-          ssh_conn_mod.setenv(conn, channel_id, String.to_charlist(k), String.to_charlist(v), 5_000)
+          ssh_conn_mod.setenv(
+            conn,
+            channel_id,
+            String.to_charlist(k),
+            String.to_charlist(v),
+            5_000
+          )
         end)
 
         wrapped = remote_command(shell, line, cwd, env)
@@ -317,10 +329,16 @@ defmodule Jido.Shell.Backend.SSH do
         await_ssh_close(state, channel_id, line, exit_code, output_limit, emitted_bytes)
 
       {:ssh_cm, _conn, {:closed, ^channel_id}} ->
-        send_finished(state.session_pid, {:error, Error.command(:exit_code, %{code: exit_code, line: line})})
+        send_finished(
+          state.session_pid,
+          {:error, Error.command(:exit_code, %{code: exit_code, line: line})}
+        )
     after
       5_000 ->
-        send_finished(state.session_pid, {:error, Error.command(:exit_code, %{code: exit_code, line: line})})
+        send_finished(
+          state.session_pid,
+          {:error, Error.command(:exit_code, %{code: exit_code, line: line})}
+        )
     end
   end
 

@@ -11,7 +11,8 @@ defmodule Jido.Shell.Command.RmTest do
     fs_name = "test_fs_#{System.unique_integer([:positive])}"
 
     start_supervised!(
-      {Jido.VFS.Adapter.InMemory, {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs_name}}}
+      {Jido.VFS.Adapter.InMemory,
+       {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs_name}}}
     )
 
     :ok = VFS.mount(workspace_id, "/", Jido.VFS.Adapter.InMemory, name: fs_name)
@@ -99,7 +100,10 @@ defmodule Jido.Shell.Command.RmTest do
       assert error.code == {:vfs, :not_found}
     end
 
-    test "returns error if any file in list doesn't exist", %{state: state, workspace_id: workspace_id} do
+    test "returns error if any file in list doesn't exist", %{
+      state: state,
+      workspace_id: workspace_id
+    } do
       VFS.write_file(workspace_id, "/exists.txt", "yes")
       emit = fn event -> send(self(), {:emit, event}) end
 

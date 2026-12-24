@@ -1,24 +1,26 @@
 # Jido Agent Integration
 
-`jido_vfs` is the storage abstraction layer in the Jido ecosystem. It is intentionally kept lower-level than consolidated `jido` so it can be used by libraries, services, shells, and agents without pulling in the full agent stack.
+`Jido.VFS` is the storage abstraction layer in the Jido ecosystem. It ships in
+`jido_realm`, which depends on consolidated `jido` for the Realm agent API, but
+no `Jido.VFS` module calls into `jido`. Libraries, services, shells, and agents
+can use it directly without starting an agent.
 
 ## Recommendation
 
-Do not make `jido` a required dependency of `jido_vfs`.
+Keep agent concerns out of the `Jido.VFS` modules.
 
 Reasons:
 
-- `jido_vfs` is useful outside agent runtimes.
-- Adding consolidated `jido` to the VFS package would widen the dependency surface significantly.
+- `Jido.VFS` is useful outside agent runtimes.
 - Filesystem adapters and tool/action wrappers evolve at different rates.
 - Agent-safe defaults are policy decisions, not storage-abstraction concerns.
 
 ## Better pattern
 
-Keep `jido_vfs` as the adapter/core package and expose agent tools in one of these forms:
+Keep `Jido.VFS` as the adapter/core layer and expose agent tools in one of these forms:
 
 - Thin action modules in the consuming app.
-- A separate `jido_vfs_actions` package.
+- `Jido.Realm`, which grants agents scoped file access.
 - A tool pack in a separately maintained ecosystem integration package.
 
 ## Suggested default action set
@@ -97,20 +99,12 @@ end
 
 ## Conclusion
 
-`jido_vfs` should support Jido agents well, but through composition rather than a hard dependency on `jido`.
+`Jido.VFS` should support Jido agents well, but through composition rather than a dependency on `jido` inside its modules.
 
 If the ecosystem wants a default tool pack, it should likely live next to this package, not inside its runtime core.
 
 ## Executable v3 contract
 
-The check in `integration/jido_v3_contract.exs` compiles the exact Action
-example above. It reads a temporary local file through `Jido.Exec.run/3` and
-checks invalid input refusal. Run it from a consumer with both consolidated
-Jido and this VFS candidate:
-
-```sh
-MIX_ENV=test mix run /path/to/jido_vfs/integration/jido_v3_contract.exs
-```
-
-Use Workspace to check the Shell and VFS integration chain. VFS does not own
-Action schemas, agent routing, or host filesystem policy.
+`test/jido_vfs/jido_v3_contract_test.exs` compiles the exact Action example
+above. It reads a temporary local file through `Jido.Exec.run/3` and checks
+invalid input refusal. It runs with `mix test`.

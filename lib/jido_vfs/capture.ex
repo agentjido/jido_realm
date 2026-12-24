@@ -19,7 +19,11 @@ defmodule Jido.VFS.Capture do
       if is_map(content) do
         flatten(content, path, Map.put(acc, path, %{type: :directory, metadata: meta}))
       else
-        Map.put(acc, path, %{type: :file, content: content, metadata: Map.put_new(meta, :mode, :regular)})
+        Map.put(acc, path, %{
+          type: :file,
+          content: content,
+          metadata: Map.put_new(meta, :mode, :regular)
+        })
       end
     end)
   end
@@ -37,7 +41,9 @@ defmodule Jido.VFS.Capture do
             {%{}, Map.put_new(meta, :visibility, :private)}
 
           %{type: :file, content: bytes, metadata: meta} when is_binary(bytes) and is_map(meta) ->
-            unless Map.get(meta, :mode, :regular) in [:regular, :executable], do: raise(ArgumentError, "invalid mode")
+            unless Map.get(meta, :mode, :regular) in [:regular, :executable],
+              do: raise(ArgumentError, "invalid mode")
+
             {bytes, meta |> Map.put_new(:visibility, :private) |> Map.put_new(:mode, :regular)}
 
           _ ->
@@ -56,7 +62,8 @@ defmodule Jido.VFS.Capture do
     result
   end
 
-  defp edit_entry({:write, path, bytes}, entries), do: edit_entry({:write, path, bytes, []}, entries)
+  defp edit_entry({:write, path, bytes}, entries),
+    do: edit_entry({:write, path, bytes, []}, entries)
 
   defp edit_entry({:write, path, bytes, opts}, entries) when is_binary(bytes) and is_list(opts) do
     validate_path!(path)
@@ -70,7 +77,10 @@ defmodule Jido.VFS.Capture do
   defp edit_entry({:mkdir, path}, entries) do
     validate_path!(path)
     if match?(%{type: :file}, entries[path]), do: raise(ArgumentError, "path is a file")
-    entries |> parents(path) |> Map.put_new(path, %{type: :directory, metadata: %{visibility: :private}})
+
+    entries
+    |> parents(path)
+    |> Map.put_new(path, %{type: :directory, metadata: %{visibility: :private}})
   end
 
   defp edit_entry({:delete, path}, entries) do
@@ -92,7 +102,10 @@ defmodule Jido.VFS.Capture do
 
       parent ->
         if match?(%{type: :file}, entries[parent]), do: raise(ArgumentError, "parent is a file")
-        entries |> Map.put_new(parent, %{type: :directory, metadata: %{visibility: :private}}) |> parents(parent)
+
+        entries
+        |> Map.put_new(parent, %{type: :directory, metadata: %{visibility: :private}})
+        |> parents(parent)
     end
   end
 
@@ -106,8 +119,11 @@ defmodule Jido.VFS.Capture do
 
   defp put(tree, [name | rest], value) do
     case Map.fetch(tree, name) do
-      {:ok, {children, meta}} when is_map(children) -> Map.put(tree, name, {put(children, rest, value), meta})
-      _ -> raise ArgumentError, "missing directory or parent is a file"
+      {:ok, {children, meta}} when is_map(children) ->
+        Map.put(tree, name, {put(children, rest, value), meta})
+
+      _ ->
+        raise ArgumentError, "missing directory or parent is a file"
     end
   end
 end

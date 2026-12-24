@@ -32,7 +32,8 @@ defmodule Jido.Shell.AgentTest do
     fs_name = "agent_fs_#{System.unique_integer([:positive])}"
 
     start_supervised!(
-      {Jido.VFS.Adapter.InMemory, {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs_name}}}
+      {Jido.VFS.Adapter.InMemory,
+       {Jido.VFS.Adapter.InMemory, %Jido.VFS.Adapter.InMemory.Config{name: fs_name}}}
     )
 
     :ok = VFS.mount(workspace_id, "/", Jido.VFS.Adapter.InMemory, name: fs_name)
@@ -107,7 +108,9 @@ defmodule Jido.Shell.AgentTest do
                Agent.run("missing-session", "echo hi")
     end
 
-    test "returns cancellation errors when session command is cancelled", %{session_id: session_id} do
+    test "returns cancellation errors when session command is cancelled", %{
+      session_id: session_id
+    } do
       {:ok, :subscribed} = Jido.Shell.ShellSessionServer.subscribe(session_id, self())
 
       task =
@@ -139,7 +142,9 @@ defmodule Jido.Shell.AgentTest do
     test "returns timeout/runtime-limit errors when command exceeds configured timeout", %{
       session_id: session_id
     } do
-      assert {:error, %Jido.Shell.Error{code: code}} = Agent.run(session_id, "sleep 1", timeout: 10)
+      assert {:error, %Jido.Shell.Error{code: code}} =
+               Agent.run(session_id, "sleep 1", timeout: 10)
+
       assert code in [{:command, :timeout}, {:command, :runtime_limit_exceeded}]
     end
   end
@@ -331,7 +336,8 @@ defmodule Jido.Shell.AgentTest do
         {:ok, :accepted}
       end)
 
-      expect(Jido.Shell.ShellSessionServer, :unsubscribe, fn ^session_id, pid when pid == self() ->
+      expect(Jido.Shell.ShellSessionServer, :unsubscribe, fn ^session_id, pid
+                                                             when pid == self() ->
         {:ok, :unsubscribed}
       end)
 

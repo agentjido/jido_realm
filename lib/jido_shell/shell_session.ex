@@ -48,7 +48,8 @@ defmodule Jido.Shell.ShellSession do
       }
 
       child_spec =
-        if Keyword.has_key?(opts, :owner) or match?(%{attached_filesystem: true}, Keyword.get(opts, :meta)) do
+        if Keyword.has_key?(opts, :owner) or
+             match?(%{attached_filesystem: true}, Keyword.get(opts, :meta)) do
           Supervisor.child_spec(child_spec, restart: :temporary)
         else
           child_spec
@@ -65,7 +66,8 @@ defmodule Jido.Shell.ShellSession do
   Starts a session against an existing filesystem. Storage remains caller-owned.
   A private routing namespace is removed on session shutdown or startup failure.
   """
-  @spec start_with_filesystem(Jido.VFS.filesystem(), keyword()) :: {:ok, String.t()} | {:error, term()}
+  @spec start_with_filesystem(Jido.VFS.filesystem(), keyword()) ::
+          {:ok, String.t()} | {:error, term()}
   def start_with_filesystem({adapter, _} = fs, opts \\ []) when is_atom(adapter) do
     case start_attached(fs, opts) do
       {:ok, id, _pid} -> {:ok, id}
@@ -74,7 +76,8 @@ defmodule Jido.Shell.ShellSession do
   end
 
   @doc "Starts a borrowed filesystem session and returns its exact process identity."
-  @spec start_with_filesystem_pid(Jido.VFS.filesystem(), keyword()) :: {:ok, pid()} | {:error, term()}
+  @spec start_with_filesystem_pid(Jido.VFS.filesystem(), keyword()) ::
+          {:ok, pid()} | {:error, term()}
   def start_with_filesystem_pid(fs, opts \\ []) do
     case start_attached(fs, opts) do
       {:ok, _id, pid} -> {:ok, pid}
@@ -196,7 +199,8 @@ defmodule Jido.Shell.ShellSession do
       iex> String.starts_with?(session_id, "sess-")
       true
   """
-  @spec start_with_vfs(workspace_id(), keyword()) :: {:ok, String.t()} | {:error, Error.t() | term()}
+  @spec start_with_vfs(workspace_id(), keyword()) ::
+          {:ok, String.t()} | {:error, Error.t() | term()}
   def start_with_vfs(workspace_id, opts \\ []) do
     with :ok <- validate_workspace_id(workspace_id),
          {:ok, mounted_now?} <- ensure_root_mount(workspace_id) do

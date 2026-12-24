@@ -36,7 +36,7 @@ separate store.
 | Finish a job after client loss | Retained machine tree, portable snapshot, and local Git branch | Host-owned Docker job and memory review | Confirm command success and a settled lease. Verify saved report bytes before the branch update. | Resume observation in a fresh BEAM. Reattach for safe save, review, and publication. |
 
 The related guides and tests cover storage adapters, Docker isolation, and
-deployment. [VFS adapter guide](https://github.com/agentjido/jido_vfs) · [Docker tests](../test/examples/docker_sandbox_test.exs) · [Deploy guide](../DEPLOY.md)
+deployment. [VFS adapter guide](../docs/guides/vfs/README.md) · [Docker tests](../test/examples/docker_sandbox_test.exs) · [Deploy guide](../DEPLOY.md)
 
 ## First examples
 

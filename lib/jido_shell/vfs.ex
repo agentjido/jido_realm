@@ -46,7 +46,8 @@ defmodule Jido.Shell.VFS do
           {:error, Error.vfs(:already_exists, mount_path, %{workspace_id: workspace_id})}
 
         {:error, reason} ->
-          {:error, Error.vfs(:mount_failed, mount_path, %{workspace_id: workspace_id, reason: reason})}
+          {:error,
+           Error.vfs(:mount_failed, mount_path, %{workspace_id: workspace_id, reason: reason})}
       end
     end
   end
@@ -58,8 +59,11 @@ defmodule Jido.Shell.VFS do
   def unmount(workspace_id, mount_path) do
     with :ok <- validate_workspace_id(workspace_id) do
       case MountTable.unmount(workspace_id, mount_path) do
-        :ok -> :ok
-        {:error, :not_found} -> {:error, Error.vfs(:not_found, mount_path, %{workspace_id: workspace_id})}
+        :ok ->
+          :ok
+
+        {:error, :not_found} ->
+          {:error, Error.vfs(:not_found, mount_path, %{workspace_id: workspace_id})}
       end
     end
   end

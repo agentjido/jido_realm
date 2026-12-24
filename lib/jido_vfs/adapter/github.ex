@@ -19,7 +19,7 @@ defmodule Jido.VFS.Adapter.GitHub do
   You can also configure GitHub credentials in your application config:
 
       # config/config.exs
-      config :jido_vfs, :github,
+      config :jido_realm, :github,
         access_token: "github_pat_token",
         name: "Your Name",
         email: "your@email.com"
@@ -328,7 +328,7 @@ defmodule Jido.VFS.Adapter.GitHub do
 
   # Get authentication from application config
   defp get_config_auth do
-    case Application.get_env(:jido_vfs, :github, []) do
+    case Application.get_env(:jido_realm, :github, []) do
       config when is_list(config) ->
         case Keyword.get(config, :access_token) do
           nil -> nil
@@ -342,7 +342,7 @@ defmodule Jido.VFS.Adapter.GitHub do
 
   # Get commit info from application config
   defp get_config_commit_info do
-    config = Application.get_env(:jido_vfs, :github, [])
+    config = Application.get_env(:jido_realm, :github, [])
     name = Keyword.get(config, :name, "Jido.VFS")
     email = Keyword.get(config, :email, "jido.vfs@example.com")
 

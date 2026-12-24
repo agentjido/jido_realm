@@ -48,31 +48,44 @@ defmodule Jido.VFS.PublicAPITest do
             | {:ok,
                [
                  %Jido.VFS.Stat.Dir{mtime: term(), name: term(), size: term(), visibility: term()}
-                 | %Jido.VFS.Stat.File{mtime: term(), name: term(), size: term(), visibility: term()}
+                 | %Jido.VFS.Stat.File{
+                     mtime: term(),
+                     name: term(),
+                     size: term(),
+                     visibility: term()
+                   }
                ]}
     @spec move(filesystem(), Path.t(), Path.t(), keyword()) :: :ok | {:error, term()}
     @spec read(Jido.VFS.Capture.t() | filesystem(), Path.t(), keyword()) ::
             {:error, term()} | {:ok, binary()}
     @spec read_revision(filesystem(), Path.t(), String.t(), keyword()) ::
             {:error, term()} | {:ok, binary()}
-    @spec read_stream(filesystem(), Path.t(), keyword()) :: {:error, term()} | {:ok, Enumerable.t()}
+    @spec read_stream(filesystem(), Path.t(), keyword()) ::
+            {:error, term()} | {:ok, Enumerable.t()}
     @spec replace(filesystem(), term(), Jido.VFS.Capture.t()) :: {:error, term()} | {:ok, term()}
     @spec revisions(filesystem(), Path.t(), keyword()) ::
             {:error, term()} | {:ok, [Jido.VFS.Revision.t()]}
     @spec rollback(filesystem(), String.t(), keyword()) :: :ok | {:error, term()}
     @spec safe_configure(adapter(), keyword()) :: {:error, term()} | {:ok, filesystem()}
-    @spec set_visibility(filesystem(), Path.t(), Jido.VFS.Visibility.t()) :: :ok | {:error, term()}
+    @spec set_visibility(filesystem(), Path.t(), Jido.VFS.Visibility.t()) ::
+            :ok | {:error, term()}
     @spec stat(filesystem(), Path.t()) ::
             {:error, term()}
             | {:ok,
                %Jido.VFS.Stat.Dir{mtime: term(), name: term(), size: term(), visibility: term()}
-               | %Jido.VFS.Stat.File{mtime: term(), name: term(), size: term(), visibility: term()}}
+               | %Jido.VFS.Stat.File{
+                   mtime: term(),
+                   name: term(),
+                   size: term(),
+                   visibility: term()
+                 }}
     @spec supports?(filesystem(), operation()) :: boolean()
     @spec truncate(filesystem(), Path.t(), non_neg_integer()) :: :ok | {:error, term()}
     @spec utime(filesystem(), Path.t(), DateTime.t()) :: :ok | {:error, term()}
     @spec visibility(filesystem(), Path.t()) :: {:error, term()} | {:ok, Jido.VFS.Visibility.t()}
     @spec write(filesystem(), Path.t(), iodata(), keyword()) :: :ok | {:error, term()}
-    @spec write_stream(filesystem(), Path.t(), keyword()) :: {:error, term()} | {:ok, Enumerable.t()}
+    @spec write_stream(filesystem(), Path.t(), keyword()) ::
+            {:error, term()} | {:ok, Enumerable.t()}
     @type adapter() :: module()
     @type copy_between_strategy() :: :native | :stream | :tempfile
     @type filesystem() :: {module(), Jido.VFS.Adapter.config()}
@@ -108,7 +121,8 @@ defmodule Jido.VFS.PublicAPITest do
 
   public_api Jido.VFS.Adapter do
     @callback access(config(), path(), modes :: [:read | :write]) :: :ok | {:error, term()}
-    @callback append(config(), path(), contents :: iodata(), write_opts()) :: :ok | {:error, term()}
+    @callback append(config(), path(), contents :: iodata(), write_opts()) ::
+                :ok | {:error, term()}
     @callback apply_edits(config(), term(), list()) :: {:error, term()} | {:ok, term()}
     @callback capture(config()) :: {:error, term()} | {:ok, Jido.VFS.Capture.t(), term()}
     @callback clear(config()) :: :ok | {:error, term()}
@@ -124,15 +138,22 @@ defmodule Jido.VFS.PublicAPITest do
                 :ok | {:error, term()}
     @callback create_directory(config(), path(), write_opts()) :: :ok | {:error, term()}
     @callback delete(config(), path()) :: :ok | {:error, term()}
-    @callback delete_directory(config(), path(), directory_delete_opts()) :: :ok | {:error, term()}
+    @callback delete_directory(config(), path(), directory_delete_opts()) ::
+                :ok | {:error, term()}
     @callback delete_version(config(), path(), version_id :: binary()) :: :ok | {:error, term()}
     @callback file_exists(config(), path()) :: {:error, term()} | {:ok, :exists | :missing}
-    @callback get_latest_version(config(), path()) :: {:error, term()} | {:ok, version_id :: binary()}
+    @callback get_latest_version(config(), path()) ::
+                {:error, term()} | {:ok, version_id :: binary()}
     @callback list_contents(config(), path()) ::
                 {:error, term()}
                 | {:ok,
                    [
-                     %Jido.VFS.Stat.Dir{mtime: term(), name: term(), size: term(), visibility: term()}
+                     %Jido.VFS.Stat.Dir{
+                       mtime: term(),
+                       name: term(),
+                       size: term(),
+                       visibility: term()
+                     }
                      | %Jido.VFS.Stat.File{
                          mtime: term(),
                          name: term(),
@@ -145,7 +166,8 @@ defmodule Jido.VFS.PublicAPITest do
     @callback move(config(), source :: path(), destination :: path(), write_opts()) ::
                 :ok | {:error, term()}
     @callback read(config(), path()) :: {:error, term()} | {:ok, binary()}
-    @callback read_stream(config(), path(), stream_opts()) :: {:error, term()} | {:ok, Enumerable.t()}
+    @callback read_stream(config(), path(), stream_opts()) ::
+                {:error, term()} | {:ok, Enumerable.t()}
     @callback read_version(config(), path(), version_id :: binary()) ::
                 {:error, term()} | {:ok, binary()}
     @callback replace(config(), term(), Jido.VFS.Capture.t()) :: {:error, term()} | {:ok, term()}
@@ -155,7 +177,12 @@ defmodule Jido.VFS.PublicAPITest do
     @callback stat(config(), path()) ::
                 {:error, term()}
                 | {:ok,
-                   %Jido.VFS.Stat.Dir{mtime: term(), name: term(), size: term(), visibility: term()}
+                   %Jido.VFS.Stat.Dir{
+                     mtime: term(),
+                     name: term(),
+                     size: term(),
+                     visibility: term()
+                   }
                    | %Jido.VFS.Stat.File{
                        mtime: term(),
                        name: term(),
@@ -167,7 +194,8 @@ defmodule Jido.VFS.PublicAPITest do
     @callback utime(config(), path(), mtime :: DateTime.t()) :: :ok | {:error, term()}
     @callback versioning_module() :: nil | versioning_module()
     @callback visibility(config(), path()) :: {:error, term()} | {:ok, Jido.VFS.Visibility.t()}
-    @callback write(config(), path(), contents :: iodata(), write_opts()) :: :ok | {:error, term()}
+    @callback write(config(), path(), contents :: iodata(), write_opts()) ::
+                :ok | {:error, term()}
     @callback write_stream(config(), path(), stream_opts()) ::
                 {:error, term()} | {:ok, Collectable.t()}
     @callback write_version(config(), path(), contents :: iodata(), write_opts()) ::
@@ -270,7 +298,8 @@ defmodule Jido.VFS.PublicAPITest do
     @function working_file: 3
     @spec apply_edits(Jido.VFS.Adapter.InMemory.Config.t(), reference(), list()) ::
             {:error, term()} | {:ok, reference()}
-    @spec capture(Jido.VFS.Adapter.InMemory.Config.t()) :: {:ok, Jido.VFS.Capture.t(), reference()}
+    @spec capture(Jido.VFS.Adapter.InMemory.Config.t()) ::
+            {:ok, Jido.VFS.Capture.t(), reference()}
     @spec replace(Jido.VFS.Adapter.InMemory.Config.t(), reference(), Jido.VFS.Capture.t()) ::
             {:error, term()} | {:ok, reference()}
   end
@@ -391,10 +420,6 @@ defmodule Jido.VFS.PublicAPITest do
     @type config() :: struct()
     @type revision() :: any()
     @type revision_info() :: Jido.VFS.Revision.t()
-  end
-
-  public_api Jido.VFS.Application do
-    @spec start(Application.start_type(), term()) :: Supervisor.on_start()
   end
 
   public_api Jido.VFS.Capture do
@@ -839,7 +864,12 @@ defmodule Jido.VFS.PublicAPITest do
                 {:error, term()}
                 | {:ok,
                    [
-                     %Jido.VFS.Stat.Dir{mtime: term(), name: term(), size: term(), visibility: term()}
+                     %Jido.VFS.Stat.Dir{
+                       mtime: term(),
+                       name: term(),
+                       size: term(),
+                       visibility: term()
+                     }
                      | %Jido.VFS.Stat.File{
                          mtime: term(),
                          name: term(),
@@ -862,7 +892,12 @@ defmodule Jido.VFS.PublicAPITest do
     @callback stat(path :: Path.t()) ::
                 {:error, term()}
                 | {:ok,
-                   %Jido.VFS.Stat.Dir{mtime: term(), name: term(), size: term(), visibility: term()}
+                   %Jido.VFS.Stat.Dir{
+                     mtime: term(),
+                     name: term(),
+                     size: term(),
+                     visibility: term()
+                   }
                    | %Jido.VFS.Stat.File{
                        mtime: term(),
                        name: term(),
@@ -949,14 +984,5 @@ defmodule Jido.VFS.PublicAPITest do
     @type config() :: struct()
     @type permission() :: non_neg_integer()
     @type t() :: module()
-  end
-
-  public_api Mix.Tasks.JidoVfs.Install do
-  end
-
-  public_api Mix.Tasks.JidoVfs.Install.Docs do
-    @spec example() :: String.t()
-    @spec long_doc() :: String.t()
-    @spec short_doc() :: String.t()
   end
 end

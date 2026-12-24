@@ -51,11 +51,21 @@ defmodule Jido.VFS.Adapter.SpriteFailuresTest do
     end
 
     assert_raise ArgumentError, ~r/unable to create sprite/, fn ->
-      Sprite.configure(client: CreationClient, token: {:error, :offline}, sprite_name: "name", create_on_demand: true)
+      Sprite.configure(
+        client: CreationClient,
+        token: {:error, :offline},
+        sprite_name: "name",
+        create_on_demand: true
+      )
     end
 
     assert_raise ArgumentError, ~r/create_not_supported/, fn ->
-      Sprite.configure(client: NoCreationClient, token: "token", sprite_name: "name", create_on_demand: true)
+      Sprite.configure(
+        client: NoCreationClient,
+        token: "token",
+        sprite_name: "name",
+        create_on_demand: true
+      )
     end
 
     assert_raise ArgumentError, ~r/requires :sprite_name/, fn ->
@@ -63,16 +73,31 @@ defmodule Jido.VFS.Adapter.SpriteFailuresTest do
     end
 
     assert {Sprite, %{sprite: {:existing, "name"}}} =
-             Sprite.configure(client: CreationClient, token: "token", sprite_name: "name", probe_commands: false)
+             Sprite.configure(
+               client: CreationClient,
+               token: "token",
+               sprite_name: "name",
+               probe_commands: false
+             )
   end
 
   test "versioning filters checkpoint dates before it applies the result limit" do
     alias Jido.VFS.Adapter.Sprite.Versioning
-    checkpoints = [%{id: "old", timestamp: 1}, %{id: "middle", timestamp: 2}, %{id: "new", timestamp: 3}]
+
+    checkpoints = [
+      %{id: "old", timestamp: 1},
+      %{id: "middle", timestamp: 2},
+      %{id: "new", timestamp: 3}
+    ]
+
     config = %Sprite.Config{client: Client, sprite: %{list: {:ok, checkpoints}}}
 
     assert {:ok, [%{sha: "middle"}]} =
-             Versioning.revisions(config, ".", since: DateTime.from_unix!(2), until: DateTime.from_unix!(3), limit: -1)
+             Versioning.revisions(config, ".",
+               since: DateTime.from_unix!(2),
+               until: DateTime.from_unix!(3),
+               limit: -1
+             )
 
     failed = %{config | sprite: %{list: {:error, :offline}, create: {:error, :offline}}}
     assert {:error, %Errors.AdapterError{}} = Versioning.revisions(failed)
@@ -94,11 +119,19 @@ defmodule Jido.VFS.Adapter.SpriteFailuresTest do
       assert error.__struct__ == type
     end
 
-    assert {:error, %Errors.DirectoryNotFound{}} = Sprite.list_contents(config({"no such file", 2}), "dir")
-    assert {:error, %Errors.PermissionDenied{}} = Sprite.file_exists(config({"permission denied", 1}), "file")
+    assert {:error, %Errors.DirectoryNotFound{}} =
+             Sprite.list_contents(config({"no such file", 2}), "dir")
+
+    assert {:error, %Errors.PermissionDenied{}} =
+             Sprite.file_exists(config({"permission denied", 1}), "file")
+
     assert {:error, %Errors.AdapterError{}} = Sprite.file_exists(config({"failure", 2}), "file")
 
-    for action <- [&Sprite.read(&1, "file"), &Sprite.delete(&1, "file"), &Sprite.file_exists(&1, "file")] do
+    for action <- [
+          &Sprite.read(&1, "file"),
+          &Sprite.delete(&1, "file"),
+          &Sprite.file_exists(&1, "file")
+        ] do
       assert {:error, %Errors.AdapterError{}} = action.(config({:error, :offline}))
     end
   end
@@ -114,8 +147,12 @@ defmodule Jido.VFS.Adapter.SpriteFailuresTest do
 
     assert {:error, %Errors.AdapterError{}} = Sprite.read(config({"not base64!", 0}), "file")
     assert {:ok, :private} = Sprite.visibility(config({"000", 0}), "file")
-    assert {:error, %Errors.AdapterError{}} = Sprite.set_visibility(config({"", 0}), "file", :unknown)
-    assert {:error, %Errors.AdapterError{}} = Sprite.read_stream(config({"failure", 2}), "file", [])
+
+    assert {:error, %Errors.AdapterError{}} =
+             Sprite.set_visibility(config({"", 0}), "file", :unknown)
+
+    assert {:error, %Errors.AdapterError{}} =
+             Sprite.read_stream(config({"failure", 2}), "file", [])
   end
 
   test "line streams retain line endings and invalid chunk sizes use the default" do
@@ -146,8 +183,12 @@ defmodule Jido.VFS.Adapter.SpriteFailuresTest do
 
   test "clients without checkpoint APIs report unsupported operations" do
     config = %Sprite.Config{client: NoCheckpointClient}
-    assert {:error, %Errors.UnsupportedOperation{operation: :list_versions}} = Sprite.list_versions(config, "file")
-    assert {:error, %Errors.UnsupportedOperation{operation: :write_version}} = Sprite.create_checkpoint(config)
+
+    assert {:error, %Errors.UnsupportedOperation{operation: :list_versions}} =
+             Sprite.list_versions(config, "file")
+
+    assert {:error, %Errors.UnsupportedOperation{operation: :write_version}} =
+             Sprite.create_checkpoint(config)
 
     assert {:error, %Errors.UnsupportedOperation{operation: :restore_version}} =
              Sprite.restore_version(config, "file", "id")
@@ -157,7 +198,10 @@ defmodule Jido.VFS.Adapter.SpriteFailuresTest do
   end
 
   test "checkpoint stream errors are detected in lists and lazy streams" do
-    for response <- [[%{type: "ERROR", error: "failed"}], Stream.map([%{"type" => "error", "error" => "failed"}], & &1)] do
+    for response <- [
+          [%{type: "ERROR", error: "failed"}],
+          Stream.map([%{"type" => "error", "error" => "failed"}], & &1)
+        ] do
       config = %Sprite.Config{
         client: Client,
         sprite: %{list: {:ok, []}, create: {:ok, response}, restore: {:ok, response}}
@@ -182,7 +226,11 @@ defmodule Jido.VFS.Adapter.SpriteFailuresTest do
       %{}
     ]
 
-    config = %Sprite.Config{client: LegacyClient, sprite: %{list: checkpoints, restore: {:ok, :done}, delete: :ok}}
+    config = %Sprite.Config{
+      client: LegacyClient,
+      sprite: %{list: checkpoints, restore: {:ok, :done}, delete: :ok}
+    }
+
     assert {:ok, versions} = Sprite.list_versions(config, "file")
     assert Enum.map(versions, & &1.version_id) == ["c", "b", "a", "e", "d", "f", "g"]
     assert :ok = Sprite.restore_version(config, "file", "a")
@@ -196,11 +244,21 @@ defmodule Jido.VFS.Adapter.SpriteFailuresTest do
 
   test "configuration accepts an existing handle and rejects an invalid encoding or client" do
     assert {Sprite, %{root: "/relative", sprite: :handle}} =
-             Sprite.configure(sprite: :handle, root: "relative/", probe_commands: false, client_opts: :invalid)
+             Sprite.configure(
+               sprite: :handle,
+               root: "relative/",
+               probe_commands: false,
+               client_opts: :invalid
+             )
 
-    assert {Sprite, %{root: "/"}} = Sprite.configure(sprite: :handle, root: " ", probe_commands: false)
+    assert {Sprite, %{root: "/"}} =
+             Sprite.configure(sprite: :handle, root: " ", probe_commands: false)
+
     assert_raise ArgumentError, fn -> Sprite.configure(sprite: :handle, encoding: :invalid) end
-    assert_raise ArgumentError, fn -> Sprite.configure(client: MissingSpriteClient, token: "token") end
+
+    assert_raise ArgumentError, fn ->
+      Sprite.configure(client: MissingSpriteClient, token: "token")
+    end
   end
 
   defp config(response), do: %Sprite.Config{client: Client, sprite: response, root: "/workspace"}

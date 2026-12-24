@@ -42,7 +42,7 @@ defmodule Jido.Shell do
   @spec version() :: String.t()
   def version do
     # Load the application spec so the version is available before the app starts.
-    _ = Application.load(:jido_shell)
-    :jido_shell |> Application.spec(:vsn) |> to_string()
+    _ = Application.load(:jido_realm)
+    :jido_realm |> Application.spec(:vsn) |> to_string()
   end
 end

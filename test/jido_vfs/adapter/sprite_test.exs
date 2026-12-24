@@ -246,7 +246,8 @@ defmodule Jido.VFS.Adapter.SpriteTest do
     end
 
     test "returns typed error when required_commands is not a list" do
-      sprite_name = "sprite_probe_invalid_commands_#{System.unique_integer([:positive, :monotonic])}"
+      sprite_name =
+        "sprite_probe_invalid_commands_#{System.unique_integer([:positive, :monotonic])}"
 
       error =
         assert_raise Jido.VFS.Errors.AdapterError, fn ->

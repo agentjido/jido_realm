@@ -60,7 +60,9 @@ defmodule Jido.VFS.Adapter.InMemoryTest do
       assert {:ok, capture, revision} = InMemory.capture(config)
 
       assert {:error, :eisdir} =
-               InMemory.working_file(config, :write_many, [[{"file", "new"}, {"directory", "bad"}]])
+               InMemory.working_file(config, :write_many, [
+                 [{"file", "new"}, {"directory", "bad"}]
+               ])
 
       assert {:ok, ^capture, ^revision} = InMemory.capture(config)
     end
@@ -87,7 +89,10 @@ defmodule Jido.VFS.Adapter.InMemoryTest do
 
       assert {:ok, entries} = InMemory.working_file(config, :list, ["dir"])
       assert entries |> Enum.map(&{&1.name, &1.size}) |> Enum.sort() == [{"a", 1}, {"b", 2}]
-      assert {:ok, [%Jido.VFS.Stat.Dir{name: "dir"}]} = InMemory.working_file(config, :list, ["."])
+
+      assert {:ok, [%Jido.VFS.Stat.Dir{name: "dir"}]} =
+               InMemory.working_file(config, :list, ["."])
+
       assert {:ok, [_, _]} = InMemory.working_file(config, :list, ["dir", 2])
       assert {:error, :discovery_entry_limit} = InMemory.working_file(config, :list, ["dir", 1])
       assert {:error, :not_directory} = InMemory.working_file(config, :list, ["dir/a"])
@@ -270,7 +275,8 @@ defmodule Jido.VFS.Adapter.InMemoryTest do
       data = ["appended", " content"]
       Enum.into(data, stream)
 
-      assert {:ok, "Initial appended content"} = Jido.VFS.Adapter.InMemory.read(config, "append.txt")
+      assert {:ok, "Initial appended content"} =
+               Jido.VFS.Adapter.InMemory.read(config, "append.txt")
     end
 
     test "collectable protocol handles halt", %{test: test} do
@@ -389,7 +395,9 @@ defmodule Jido.VFS.Adapter.InMemoryTest do
       start_supervised(filesystem)
 
       {:ok, version_id} =
-        Jido.VFS.Adapter.InMemory.write_version(config, "test.txt", "Content", visibility: :public)
+        Jido.VFS.Adapter.InMemory.write_version(config, "test.txt", "Content",
+          visibility: :public
+        )
 
       assert :ok = Jido.VFS.Adapter.InMemory.restore_version(config, "test.txt", version_id)
       assert {:ok, :public} = Jido.VFS.Adapter.InMemory.visibility(config, "test.txt")
@@ -444,7 +452,9 @@ defmodule Jido.VFS.Adapter.InMemoryTest do
 
       assert :ok = Jido.VFS.Adapter.InMemory.access(elem(filesystem, 1), "test.txt", [:read])
       assert :ok = Jido.VFS.Adapter.InMemory.access(elem(filesystem, 1), "test.txt", [:write])
-      assert :ok = Jido.VFS.Adapter.InMemory.access(elem(filesystem, 1), "test.txt", [:read, :write])
+
+      assert :ok =
+               Jido.VFS.Adapter.InMemory.access(elem(filesystem, 1), "test.txt", [:read, :write])
     end
 
     test "access/3 returns error for non-existent file", %{test: test} do

@@ -14,8 +14,9 @@ defmodule Jido.Shell.SupervisionTest do
       assert Process.whereis(Jido.Shell.CommandTaskSupervisor) != nil
     end
 
-    test "Jido.Shell.Supervisor is running" do
-      assert Process.whereis(Jido.Shell.Supervisor) != nil
+    test "Jido.Realm.Supervisor runs the Shell services" do
+      children = Supervisor.which_children(Jido.Realm.Supervisor)
+      assert List.keymember?(children, Jido.Shell.SessionSupervisor, 0)
     end
   end
 end

@@ -194,7 +194,7 @@ defmodule Jido.VFS.Adapter.Git do
     opts = [cd: repo_path, stderr_to_stdout: true]
 
     opts =
-      if Application.get_env(:jido_vfs, :test_mode, false) do
+      if Application.get_env(:jido_realm, :test_mode, false) do
         Keyword.put(opts, :env, [{"GIT_TEMPLATE_DIR", ""}])
       else
         opts
@@ -566,6 +566,8 @@ defmodule Jido.VFS.Adapter.Git do
     )
   end
 
-  defp normalize_error_reason(%{__exception__: true} = exception), do: Exception.message(exception)
+  defp normalize_error_reason(%{__exception__: true} = exception),
+    do: Exception.message(exception)
+
   defp normalize_error_reason(reason), do: reason
 end

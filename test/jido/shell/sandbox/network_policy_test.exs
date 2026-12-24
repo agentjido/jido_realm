@@ -92,7 +92,9 @@ defmodule Jido.Shell.Sandbox.NetworkPolicyTest do
     end
 
     test "default :allow permits unlisted targets but still applies blocklists" do
-      context = %{network: %{default: :allow, block_domains: ["blocked.test"], block_ports: [8443]}}
+      context = %{
+        network: %{default: :allow, block_domains: ["blocked.test"], block_ports: [8443]}
+      }
 
       assert :ok = NetworkPolicy.enforce("curl https://open.example.com", context)
 

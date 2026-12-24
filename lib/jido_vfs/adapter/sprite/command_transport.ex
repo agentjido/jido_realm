@@ -18,7 +18,12 @@ defmodule Jido.VFS.Adapter.Sprite.CommandTransport do
 
     try do
       result =
-        apply(config.client, :cmd, [config.sprite, command, Enum.map(args, &to_string/1), cmd_opts])
+        apply(config.client, :cmd, [
+          config.sprite,
+          command,
+          Enum.map(args, &to_string/1),
+          cmd_opts
+        ])
 
       case result do
         {output, code} when is_binary(output) and is_integer(code) ->

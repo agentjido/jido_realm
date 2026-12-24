@@ -68,11 +68,13 @@ defmodule Jido.VFS.AdapterTest do
       end
 
       test "path traversal is rejected with typed errors", %{filesystem: filesystem} do
-        assert {:error, %Jido.VFS.Errors.PathTraversal{}} = Jido.VFS.read(filesystem, "../escape.txt")
+        assert {:error, %Jido.VFS.Errors.PathTraversal{}} =
+                 Jido.VFS.read(filesystem, "../escape.txt")
       end
 
       test "absolute paths are rejected with typed errors", %{filesystem: filesystem} do
-        assert {:error, %Jido.VFS.Errors.AbsolutePath{}} = Jido.VFS.read(filesystem, "/escape.txt")
+        assert {:error, %Jido.VFS.Errors.AbsolutePath{}} =
+                 Jido.VFS.read(filesystem, "/escape.txt")
       end
 
       test "supports?/2 drives typed unsupported responses", %{filesystem: filesystem} do
@@ -150,7 +152,9 @@ defmodule Jido.VFS.AdapterTest do
         :ok = Jido.VFS.write(filesystem, "visible.txt", "Hello World", visibility: :public)
         :ok = Jido.VFS.write(filesystem, "invisible.txt", "Hello World", visibility: :private)
         :ok = Jido.VFS.create_directory(filesystem, "visible-dir/", directory_visibility: :public)
-        :ok = Jido.VFS.create_directory(filesystem, "invisible-dir/", directory_visibility: :private)
+
+        :ok =
+          Jido.VFS.create_directory(filesystem, "invisible-dir/", directory_visibility: :private)
 
         {:ok, list} = Jido.VFS.list_contents(filesystem, ".")
 
