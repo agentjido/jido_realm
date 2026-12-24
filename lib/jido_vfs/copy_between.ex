@@ -93,8 +93,7 @@ defmodule Jido.VFS.CopyBetween do
            source_copy_chunks(source_filesystem, source_path, stream_opts, chunk_size),
          :ok <-
            write_copy_chunks_to_destination(
-             destination_filesystem,
-             destination_path,
+             {source_path, destination_filesystem, destination_path},
              chunks,
              stream_opts,
              adapter_opts
@@ -118,12 +117,55 @@ defmodule Jido.VFS.CopyBetween do
   end
 
   defp write_copy_chunks_to_destination(
-         destination_filesystem,
-         destination_path,
+         {source_path, destination_filesystem, destination_path},
          chunks,
          stream_opts,
          adapter_opts
        ) do
+    chunks = label_source_failures(chunks)
+
+    try do
+      write_chunks(destination_filesystem, destination_path, chunks, stream_opts, adapter_opts)
+    rescue
+      error -> copy_side_error(:destination, destination_path, error)
+    catch
+      :throw, {:copy_source_failure, kind, reason, stacktrace} ->
+        copy_side_error(:source, source_path, failure_reason(kind, reason, stacktrace))
+
+      :throw, {:copy_destination_failure, kind, reason, stacktrace} ->
+        copy_side_error(:destination, destination_path, failure_reason(kind, reason, stacktrace))
+
+      kind, reason ->
+        copy_side_error(:destination, destination_path, %{kind: kind, reason: reason})
+    end
+  end
+
+  # The destination consumes the lazy source, so a source failure would surface
+  # inside the destination write. Tag each side's failures to report the right one.
+  defp label_source_failures(chunks) do
+    fn acc, fun ->
+      try do
+        Enumerable.reduce(chunks, acc, fn chunk, acc ->
+          try do
+            fun.(chunk, acc)
+          catch
+            kind, reason ->
+              throw({:copy_destination_failure, kind, reason, __STACKTRACE__})
+          end
+        end)
+      catch
+        :throw, {:copy_destination_failure, _, _, _} = failure -> throw(failure)
+        kind, reason -> throw({:copy_source_failure, kind, reason, __STACKTRACE__})
+      end
+    end
+  end
+
+  defp failure_reason(:error, reason, stacktrace),
+    do: Exception.normalize(:error, reason, stacktrace)
+
+  defp failure_reason(kind, reason, _stacktrace), do: %{kind: kind, reason: reason}
+
+  defp write_chunks(destination_filesystem, destination_path, chunks, stream_opts, adapter_opts) do
     cond do
       supports?(destination_filesystem, :write_stream) ->
         with {:ok, write_stream} <-
@@ -133,62 +175,33 @@ defmodule Jido.VFS.CopyBetween do
                  stream_opts,
                  adapter_opts
                ) do
-          try do
-            Enum.into(chunks, write_stream)
-            :ok
-          rescue
-            error ->
-              copy_side_error(:destination, destination_path, error)
-          catch
-            kind, reason ->
-              copy_side_error(:destination, destination_path, %{kind: kind, reason: reason})
-          end
+          Enum.into(chunks, write_stream)
+          :ok
         else
-          {:error, reason} ->
-            copy_side_error(:destination, destination_path, reason)
+          {:error, reason} -> copy_side_error(:destination, destination_path, reason)
         end
 
       supports?(destination_filesystem, :append) ->
         with :ok <- Jido.VFS.write(destination_filesystem, destination_path, "", adapter_opts) do
-          try do
-            Enum.reduce_while(chunks, :ok, fn chunk, :ok ->
-              case Jido.VFS.append(destination_filesystem, destination_path, chunk, adapter_opts) do
-                :ok ->
-                  {:cont, :ok}
-
-                {:error, reason} ->
-                  {:halt, copy_side_error(:destination, destination_path, reason)}
-              end
-            end)
-          rescue
-            error ->
-              copy_side_error(:destination, destination_path, error)
-          catch
-            kind, reason ->
-              copy_side_error(:destination, destination_path, %{kind: kind, reason: reason})
-          end
+          Enum.reduce_while(chunks, :ok, fn chunk, :ok ->
+            case Jido.VFS.append(destination_filesystem, destination_path, chunk, adapter_opts) do
+              :ok -> {:cont, :ok}
+              {:error, reason} -> {:halt, copy_side_error(:destination, destination_path, reason)}
+            end
+          end)
         else
-          {:error, reason} ->
-            copy_side_error(:destination, destination_path, reason)
+          {:error, reason} -> copy_side_error(:destination, destination_path, reason)
         end
 
       true ->
-        try do
-          contents =
-            chunks
-            |> Enum.reduce([], fn chunk, acc -> [acc, chunk] end)
-            |> IO.iodata_to_binary()
+        contents =
+          chunks
+          |> Enum.reduce([], fn chunk, acc -> [acc, chunk] end)
+          |> IO.iodata_to_binary()
 
-          case Jido.VFS.write(destination_filesystem, destination_path, contents, adapter_opts) do
-            :ok -> :ok
-            {:error, reason} -> copy_side_error(:destination, destination_path, reason)
-          end
-        rescue
-          error ->
-            copy_side_error(:destination, destination_path, error)
-        catch
-          kind, reason ->
-            copy_side_error(:destination, destination_path, %{kind: kind, reason: reason})
+        case Jido.VFS.write(destination_filesystem, destination_path, contents, adapter_opts) do
+          :ok -> :ok
+          {:error, reason} -> copy_side_error(:destination, destination_path, reason)
         end
     end
   end

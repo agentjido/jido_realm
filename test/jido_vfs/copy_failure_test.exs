@@ -165,4 +165,28 @@ defmodule Jido.VFS.CopyFailureTest do
       assert File.ls!(directory) == []
     end
   end
+
+  test "a stream copy names the source when the lazy source fails" do
+    for failure <- [:raise, :throw],
+        destination <- [
+          {Destination, %{owner: self()}},
+          {AppendingDestination, %{owner: self()}},
+          {StreamingDestination, %{owner: self(), stream: {:ok, %Collector{}}}}
+        ] do
+      chunks =
+        Stream.map(["data"], fn _ ->
+          case failure do
+            :raise -> raise "read failed"
+            :throw -> throw(:read_failed)
+          end
+        end)
+
+      assert {:error, %Errors.AdapterError{reason: %{side: :source, path: "from"}}} =
+               VFS.copy_between_filesystem(
+                 {{StreamingSource, {:ok, chunks}}, "from"},
+                 {destination, "to"},
+                 copy_between_strategy: :stream
+               )
+    end
+  end
 end
