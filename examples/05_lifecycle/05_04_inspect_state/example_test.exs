@@ -126,7 +126,10 @@ defmodule Jido.Realm.Host.Examples.ObserveCommandTest do
       5_000
     )
 
-    assert {_, 0} = docker(["exec", container, "sh", "-c", ~S(printf 'go\n' >/tmp/finish)])
+    # The command exits once it reads the line, and its cleanup can kill this
+    # exec (137) before it returns. The result below proves the write arrived.
+    assert {_, status} = docker(["exec", container, "sh", "-c", ~S(printf 'go\n' >/tmp/finish)])
+    assert status in [0, 137]
 
     assert {:ok, %Execution{id: ^id, status: :exited, exit_status: 7} = result} =
              Task.await(task, 10_000)
