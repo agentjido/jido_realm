@@ -1,5 +1,5 @@
 defmodule Jido.Realm.Integration.CodingTest do
-  use ExUnit.Case, parameterize: [%{kind: :local}, %{kind: :memory}]
+  use ExUnit.Case
 
   alias Jido.Realm.{Artifacts, Runner, Tree}
   alias Jido.Realm.Conformance.{BindingFixture, Scenarios}
@@ -99,32 +99,40 @@ defmodule Jido.Realm.Integration.CodingTest do
     end
   end
 
-  test "08.02 an agent reproduces a failure, fixes the source, and hands off a tested report",
-       context do
-    run_verified_job(context, :lua)
-  end
+  # ExUnit reports excluded tests without their parameters, so name each kind.
+  for kind <- [:local, :memory] do
+    describe "#{kind}" do
+      @describetag kind: kind
 
-  @tag :docker
-  test "08.02 runs the same repair and report handoff in the Docker toolchain", context do
-    run_verified_job(context, :python)
-  end
+      test "08.02 an agent reproduces a failure, fixes the source, and hands off a tested report",
+           context do
+        run_verified_job(context, :lua)
+      end
 
-  test "08.02 a failed second run leaves the work available and makes no ready handoff",
-       context do
-    %{agent: agent, work: work, original: original, source: source} = prepare(context, :lua, 41)
+      @tag :docker
+      test "08.02 runs the same repair and report handoff in the Docker toolchain", context do
+        run_verified_job(context, :python)
+      end
 
-    assert {:ok,
-            %{
-              status: :failed,
-              reply: nil,
-              error: %{details: %{reason: {:verification_failed, output}}}
-            }} =
-             repair(agent, :lua, "lua")
+      test "08.02 a failed second run leaves the work available and makes no ready handoff",
+           context do
+        %{agent: agent, work: work, original: original, source: source} =
+          prepare(context, :lua, 41)
 
-    assert output =~ "incorrect order total"
-    assert work.observe.(source) == {:ok, String.replace(original, "unit + 1", "unit")}
-    assert work.observe.("orders/report.html") == {:error, :not_found}
-    assert_receive {:placement_released, :work, :borrowed}
+        assert {:ok,
+                %{
+                  status: :failed,
+                  reply: nil,
+                  error: %{details: %{reason: {:verification_failed, output}}}
+                }} =
+                 repair(agent, :lua, "lua")
+
+        assert output =~ "incorrect order total"
+        assert work.observe.(source) == {:ok, String.replace(original, "unit + 1", "unit")}
+        assert work.observe.("orders/report.html") == {:error, :not_found}
+        assert_receive {:placement_released, :work, :borrowed}
+      end
+    end
   end
 
   defp run_verified_job(context, runtime) do
