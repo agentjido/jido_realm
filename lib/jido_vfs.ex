@@ -1052,6 +1052,13 @@ defmodule Jido.VFS do
     DateTime.from_unix!(timestamp)
   end
 
+  defp normalize_revision_timestamp(timestamp) when is_binary(timestamp) do
+    case DateTime.from_iso8601(timestamp) do
+      {:ok, datetime, _offset} -> datetime
+      {:error, _} -> DateTime.utc_now()
+    end
+  end
+
   defp normalize_revision_timestamp(_), do: DateTime.utc_now()
 
   @spec get_versioning_module(module()) :: module() | nil

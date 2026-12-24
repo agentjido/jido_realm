@@ -153,4 +153,11 @@ defmodule Jido.VFS.AdapterBoundaryTest do
                copy_between_strategy: :native
              )
   end
+
+  test "revisions keep an ISO 8601 timestamp instead of replacing it" do
+    revisions = [%{sha: "iso", timestamp: "2025-02-03T04:05:06Z"}]
+
+    assert {:ok, [%VFS.Revision{sha: "iso", timestamp: ~U[2025-02-03 04:05:06Z]}]} =
+             VFS.revisions({Adapter, revisions})
+  end
 end
