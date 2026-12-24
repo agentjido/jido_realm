@@ -23,7 +23,8 @@ jobs:
     with:
       credo_command: mix credo --strict
       changelog_guard_mode: no_unreleased
-      # Git pins provide the Shell and VFS APIs required by Realm.
+      # Hex refuses the erlexec system_env and the Cowlib override. Both are
+      # build choices from #48; see #62 before publishing.
       validate_hex_package: false
       docs_command: mix docs -f html
       test_command: >-

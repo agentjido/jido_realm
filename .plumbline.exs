@@ -4,9 +4,16 @@
 # The integration and Docker suites and the Linux realm examples run in the
 # same ExUnit run as coverage, and their Docker cases must pass, not skip.
 # Browser, LM Studio and Apple Container cases stay excluded by their tags.
+#
+# The VFS adapter integration suites run offline (S3 uses an in-process fake
+# when MinIO is absent). The live Sprite suite needs SPRITES_TOKEN and stays
+# out. The Shell guardrails check namespace and layout conventions.
+Code.require_file("checks/shell_guardrails.exs", __DIR__)
+
 [
   :jido,
   :plumbline_credo,
+  Jido.Shell.Plumbline.Guardrails,
   {:test_suite,
    docker: [tag: :docker, include: [:integration, :docker], min: 29],
    realm_examples: [
@@ -17,5 +24,16 @@
        "examples/realm/11_work_on_a_shared_checkout/example_test.exs"
      ],
      min: 1
+   ],
+   vfs_integration: [
+     files: [
+       "test/jido_vfs/adapter/ets_integration_test.exs",
+       "test/jido_vfs/adapter/git_integration_test.exs",
+       "test/jido_vfs/adapter/in_memory_integration_test.exs",
+       "test/jido_vfs/adapter/local_integration_test.exs",
+       "test/jido_vfs/adapter/s3_integration_test.exs"
+     ],
+     include: [:integration],
+     min: 90
    ]}
 ]

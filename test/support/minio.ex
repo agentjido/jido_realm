@@ -21,7 +21,7 @@ defmodule Jido.Realm.TestSupport.Minio do
       suffix = Base.encode16(:crypto.strong_rand_bytes(12), case: :lower)
       directory = Path.join(System.tmp_dir!(), "jido-vfs-minio-" <> suffix)
       options = Keyword.put(config(), :port, port)
-      Application.put_env(:jido_vfs, :test_minio_config, options)
+      Application.put_env(:jido_realm, :test_minio_config, options)
 
       server_options =
         options
@@ -66,7 +66,7 @@ defmodule Jido.Realm.TestSupport.Minio do
   end
 
   def config do
-    Application.get_env(:jido_vfs, :test_minio_config,
+    Application.get_env(:jido_realm, :test_minio_config,
       access_key_id: "minio_key",
       secret_access_key: "minio_secret",
       http_client: ExAws.Request.Req,

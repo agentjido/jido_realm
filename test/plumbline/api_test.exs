@@ -891,4 +891,7 @@ defmodule Jido.Realm.PublicAPITest do
 
   public_api Mix.Tasks.JidoRealm.Doctor do
   end
+
+  public_api Mix.Tasks.JidoRealm.Install do
+  end
 end

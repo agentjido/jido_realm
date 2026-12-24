@@ -6,7 +6,7 @@
 
 - The host sets provider orchestration, runtime policy, and Sprite bindings.
 - Keep host deployment authority separate from Realm agent grants.
-- Use the public Shell and VFS APIs; they run as separate applications.
+- Use the public Shell and VFS APIs. `:jido_realm` starts both; see `usage-rules/shell.md` and `usage-rules/vfs.md`.
 
 ### Allowed Operations
 

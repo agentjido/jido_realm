@@ -41,7 +41,8 @@ defmodule Jido.Realm.Doctor do
   end
 
   defp checks(:core, _host) do
-    Enum.map([:jido, :jido_vfs, :jido_shell, :lua, :erlexec], &dependency/1)
+    Enum.map([:jido, :lua, :erlexec], &dependency/1) ++
+      Enum.map([:jido_vfs, :jido_shell], &legacy_package/1)
   end
 
   defp checks(:native, _host) do
@@ -167,6 +168,16 @@ defmodule Jido.Realm.Doctor do
       ok(app, List.to_string(version))
     else
       _ -> missing(app, "Fetch and compile the #{app} dependency")
+    end
+  end
+
+  # Realm owns Jido.VFS and Jido.Shell. A standalone copy in the dependency
+  # tree would define the same modules a second time.
+  defp legacy_package(app) do
+    case Application.load(app) do
+      {:error, {:already_loaded, ^app}} -> missing(app, "Remove the #{app} dependency")
+      :ok -> missing(app, "Remove the #{app} dependency")
+      {:error, _} -> ok(app, "Not installed. Realm provides it")
     end
   end
 
