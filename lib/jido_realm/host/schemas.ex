@@ -90,6 +90,7 @@ defmodule Jido.Realm.Host.Schemas do
   end
 
   @doc "Checks a canonical workspace-relative path. A single dot names the root."
+  @spec relative_path?(term()) :: boolean()
   def relative_path?("."), do: true
 
   def relative_path?(path) when is_binary(path) and byte_size(path) in 1..4096 do
@@ -103,16 +104,20 @@ defmodule Jido.Realm.Host.Schemas do
   @command_limits %{timeout_ms: 60_000, output_limit: 1_048_576}
 
   @doc false
+  @spec command_limits() :: %{timeout_ms: pos_integer(), output_limit: non_neg_integer()}
   def command_limits, do: @command_limits
 
   @doc false
+  @spec run_timeout_schema() :: Zoi.schema()
   def run_timeout_schema, do: Zoi.integer() |> Zoi.min(1) |> Zoi.max(@command_limits.timeout_ms)
 
   @doc false
+  @spec run_output_limit_schema() :: Zoi.schema()
   def run_output_limit_schema,
     do: Zoi.integer() |> Zoi.min(0) |> Zoi.max(@command_limits.output_limit)
 
   @doc false
+  @spec durable_id_schema() :: Zoi.schema()
   def durable_id_schema do
     Zoi.string()
     |> Zoi.min(1)
@@ -121,6 +126,7 @@ defmodule Jido.Realm.Host.Schemas do
   end
 
   @doc false
+  @spec validate_durable_id(String.t()) :: :ok | {:error, String.t()}
   def validate_durable_id(id) do
     if String.valid?(id) and String.trim(id) != "" and not String.contains?(id, <<0>>),
       do: :ok,

@@ -50,6 +50,12 @@ defmodule Jido.Realm.Runner do
   @callback controls(term()) :: [atom()]
   @optional_callbacks controls: 1
 
+  @typedoc "A runtime given as an atom or its string name, such as `:bash` or `\"bash\"`."
+  @type runtime_name :: atom() | String.t()
+  @type grants :: :all | [atom()]
+  @typedoc "Publishable drafts keyed by path, with the revision each one replaces."
+  @type drafts :: %{optional(String.t()) => {binary(), String.t() | nil}}
+
   @runtime_names ~w(lua bash python javascript wasm)a
   @runtimes Map.new(@runtime_names, &{Atom.to_string(&1), &1})
   @default_timeout 2_000
@@ -57,15 +63,18 @@ defmodule Jido.Realm.Runner do
   @output_limit 16_384
 
   @doc false
+  @spec runtimes() :: [atom(), ...]
   def runtimes, do: @runtime_names
 
   @doc false
+  @spec preview_request(runtime_name(), term(), term()) :: {:ok, request()} | {:error, atom()}
   def preview_request(runtime, entrypoint, opts) when runtime in [:native, "native"],
     do: request_for({:ok, :native}, entrypoint, opts)
 
   def preview_request(runtime, entrypoint, opts), do: request(runtime, entrypoint, opts)
 
   @doc false
+  @spec request(runtime_name(), term(), term()) :: {:ok, request()} | {:error, atom()}
   def request(runtime, entrypoint, opts), do: request_for(runtime(runtime), entrypoint, opts)
 
   defp request_for(runtime, entrypoint, opts) when is_list(opts) do
@@ -114,6 +123,11 @@ defmodule Jido.Realm.Runner do
   defp runtime(_), do: {:error, :unsupported_runtime}
 
   @doc false
+  @spec prepare(
+          Jido.Realm.Provider.lease(),
+          %{optional(atom()) => {module(), term()}},
+          %{optional(atom()) => [atom()]}
+        ) :: Jido.Realm.Provider.lease()
   def prepare(lease, configurations, required_controls) do
     # Execution capabilities come from the prepared adapters for this lease.
     report = Map.drop(lease.capabilities, @runtime_names)
@@ -134,6 +148,7 @@ defmodule Jido.Realm.Runner do
     |> Map.put(:runners, runners)
   end
 
+  @spec provides_controls?(module(), term(), [atom()]) :: boolean()
   def provides_controls?(_module, _state, []), do: true
 
   def provides_controls?(module, state, required) do
@@ -146,10 +161,12 @@ defmodule Jido.Realm.Runner do
   end
 
   @doc false
+  @spec reports_progress?({module(), term()}) :: boolean()
   def reports_progress?({module, state}),
     do: provides_controls?(module, state, [:bounded_progress])
 
   @doc false
+  @spec execute({module(), term()}, request(), grants()) :: {:ok, result()} | {:error, term()}
   def execute({module, state}, request, grants) do
     with :ok <- admit_outputs({module, state}, request, grants),
          {:ok, %{output: output, truncated: truncated} = result} <-
@@ -177,11 +194,15 @@ defmodule Jido.Realm.Runner do
   defp admit_outputs(_, _, _), do: :ok
 
   @doc false
+  @spec result(atom(), non_neg_integer() | nil) :: result()
+  @spec result(atom(), non_neg_integer() | nil, String.t()) :: result()
+  @spec result(atom(), non_neg_integer() | nil, String.t(), boolean()) :: result()
   def result(status, exit_code, output \\ "", truncated \\ false) do
     %{status: status, exit_code: exit_code, output: output, truncated: truncated, published: []}
   end
 
   @doc false
+  @spec revision({module(), term()}, String.t()) :: {:ok, String.t() | nil} | {:error, term()}
   def revision(binding, path) do
     case Files.execute(binding, :read_revision, path, nil) do
       {:ok, %{revision: revision}} -> {:ok, revision}
@@ -191,6 +212,7 @@ defmodule Jido.Realm.Runner do
   end
 
   @doc false
+  @spec publish(drafts(), {module(), term()}, result()) :: result()
   def publish(drafts, binding, result) do
     drafts
     |> Enum.sort()
@@ -207,6 +229,7 @@ defmodule Jido.Realm.Runner do
   end
 
   @doc false
+  @spec publication_failed(result(), String.t() | nil, term()) :: result()
   def publication_failed(result, path, reason) do
     Map.merge(result, %{
       status: :publication_failed,
@@ -215,23 +238,28 @@ defmodule Jido.Realm.Runner do
   end
 
   @doc false
+  @spec output_limit() :: pos_integer()
   def output_limit, do: @output_limit
 
   @doc false
+  @spec clip(binary(), integer()) :: {binary(), boolean()}
   def clip(bytes, limit) when byte_size(bytes) <= limit, do: {bytes, false}
   def clip(bytes, limit), do: {:binary.copy(binary_part(bytes, 0, limit)), true}
 
   @doc false
+  @spec rooted(String.t(), String.t()) :: String.t()
   def rooted(".", path), do: path
   def rooted(cwd, path), do: cwd <> "/" <> path
 
   @doc false
+  @spec validate_path(term()) :: :ok | {:error, :invalid_path}
   def validate_path(path) when is_binary(path) and byte_size(path) <= 1_024,
     do: FilePath.validate(path)
 
   def validate_path(_), do: {:error, :invalid_path}
 
   @doc false
+  @spec allowed?(grants(), atom()) :: boolean()
   def allowed?(:all, _), do: true
   def allowed?(grants, grant), do: grant in grants
 

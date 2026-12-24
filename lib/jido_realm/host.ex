@@ -79,6 +79,7 @@ defmodule Jido.Realm.Host do
   if allocation finishes late. The controller also releases them if the
   caller exits before accepting the handle or the owner exits.
   """
+  @spec open() :: {:ok, t()} | {:error, Error.t()}
   @spec open(keyword()) :: {:ok, t()} | {:error, Error.t()}
   def open(opts \\ []) do
     with :ok <- open_options(opts),
@@ -108,6 +109,7 @@ defmodule Jido.Realm.Host do
   def shell(ws), do: call(ws, {:shell, []}, :shell)
 
   @doc "Starts or returns the session. Options apply only when it starts."
+  @spec start_session(t()) :: {:ok, String.t()} | {:error, Error.t()}
   @spec start_session(t(), keyword()) :: {:ok, String.t()} | {:error, Error.t()}
   def start_session(ws, opts \\ []) do
     if Keyword.keyword?(opts),
@@ -307,6 +309,7 @@ defmodule Jido.Realm.Host do
   def move(%Handle{} = ws, _, _), do: error(:move, ws.id, :unsupported_capability)
 
   @doc "Lists entries in path order. Unknown metadata is nil."
+  @spec list(t()) :: {:ok, [Entry.t()]} | {:error, Error.t()}
   @spec list(t(), String.t()) :: {:ok, [Entry.t()]} | {:error, Error.t()}
   def list(%Handle{lifetime: {:profile, _}} = ws), do: list(ws, ".")
   def list(ws), do: list(ws, "/")
@@ -340,6 +343,8 @@ defmodule Jido.Realm.Host do
   given literal bytes. The host profile controls hidden paths, excluded
   subtrees, binary content matches, and scan limits.
   """
+  @spec find(t()) :: {:ok, [Entry.t()]} | {:error, Error.t()}
+  @spec find(t(), String.t()) :: {:ok, [Entry.t()]} | {:error, Error.t()}
   @spec find(t(), String.t(), keyword()) :: {:ok, [Entry.t()]} | {:error, Error.t()}
   def find(ws, path \\ ".", opts \\ [])
 
@@ -377,14 +382,18 @@ defmodule Jido.Realm.Host do
   def save(ws), do: error(:save, ws.id, :unsupported_capability)
 
   @doc false
+  @spec save(t(), file_revision()) :: {:ok, Snapshot.t()} | {:error, Error.t()}
   def save(%Handle{lifetime: {:profile, _}} = ws, expected) when is_binary(expected),
     do: call(ws, {:save, expected}, :save)
 
   @doc false
+  @spec realm_revision(t()) :: {:ok, file_revision()} | {:error, Error.t()}
   def realm_revision(%Handle{lifetime: {:profile, _}} = ws),
     do: call(ws, :realm_revision, :capture)
 
   @doc false
+  @spec realm_file(t(), Jido.Realm.FileBackend.operation(), String.t(), term()) ::
+          :ok | {:ok, term()} | {:error, term()}
   def realm_file(%Handle{lifetime: {:profile, _}} = ws, operation, path, input) do
     request(ws.lifetime, {:realm_file, operation, path, input})
   end
@@ -442,6 +451,7 @@ defmodule Jido.Realm.Host do
   the reply is lost. Use a new reference for each launch. The provider
   refuses reuse of a reference without launching the command again.
   """
+  @spec run(t(), String.t() | [String.t(), ...]) :: {:ok, Execution.t()} | {:error, Error.t()}
   @spec run(t(), String.t() | [String.t(), ...], keyword()) ::
           {:ok, Execution.t()} | {:error, Error.t()}
   def run(ws, command, opts \\ [])
@@ -482,6 +492,8 @@ defmodule Jido.Realm.Host do
   old lease and confirm its writers have stopped before a replacement can save.
   The default wait for a reply is 30,000 ms.
   """
+  @spec recover_command(atom(), CommandRef.t(), :inspect | :wait | :stop) ::
+          {:ok, recovered_command()} | {:error, Error.t()}
   @spec recover_command(atom(), CommandRef.t(), :inspect | :wait | :stop, keyword()) ::
           {:ok, recovered_command()} | {:error, Error.t()}
   def recover_command(profile, command, action, opts \\ []) do
@@ -574,6 +586,7 @@ defmodule Jido.Realm.Host do
   writers stopped. The record lasts until the next admitted command or
   workspace close.
   """
+  @spec output(t(), String.t()) :: {:ok, output_slice()} | {:error, Error.t()}
   @spec output(t(), String.t(), non_neg_integer()) ::
           {:ok, output_slice()} | {:error, Error.t()}
   def output(ws, execution_id, offset \\ 0)
@@ -657,6 +670,7 @@ defmodule Jido.Realm.Host do
   close request can continue after that reply. A repeat call returns `:ok`
   when release was confirmed for this handle.
   """
+  @spec close(t()) :: mutation_result()
   @spec close(t(), keyword()) :: mutation_result()
   def close(ws, opts \\ [])
 

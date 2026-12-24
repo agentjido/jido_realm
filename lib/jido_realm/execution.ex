@@ -4,6 +4,15 @@ defmodule Jido.Realm.Execution do
   alias Jido.Realm.Coding.Request
   alias Jido.Realm.{Commands, Runner}
 
+  @type grants :: :all | [atom()]
+  @type work :: %{
+          request: map(),
+          target: :runner | {:host, map(), term()},
+          controls: [atom()],
+          required: [atom()]
+        }
+
+  @spec validate(term(), term()) :: :ok | {:error, :invalid_request_id | :invalid_run_options}
   def validate(id, mode) do
     cond do
       not (is_binary(id) and byte_size(id) in 1..128) -> {:error, :invalid_request_id}
@@ -12,6 +21,8 @@ defmodule Jido.Realm.Execution do
     end
   end
 
+  @spec prepare(map(), term(), keyword(), String.t(), grants()) ::
+          {:ok, work()} | {:error, term()}
   def prepare(_, {:prepared, request}, [], _id, _grants),
     do: {:ok, guest_run(request)}
 
@@ -100,6 +111,7 @@ defmodule Jido.Realm.Execution do
     end
   end
 
+  @spec options(term(), [atom()]) :: {:ok, map()} | {:error, :invalid_run_options}
   def options(opts, keys) do
     with true <- Keyword.keyword?(opts),
          {:ok, options} <- Keyword.validate(opts, keys) do
@@ -122,15 +134,19 @@ defmodule Jido.Realm.Execution do
     %{request: request, target: :runner, controls: controls, required: grants}
   end
 
+  @spec authorize(%{:required => [atom()], optional(atom()) => term()}, grants()) ::
+          :ok | {:error, :permission_denied}
   def authorize(%{required: required}, grants) do
     if Enum.all?(required, &Runner.allowed?(grants, &1)),
       do: :ok,
       else: {:error, :permission_denied}
   end
 
+  @spec replay(map()) :: {:ok, map()} | {:error, term()}
   def replay(%{mode: :background, request: %{id: id}}), do: {:ok, %{id: id}}
   def replay(%{reply: reply}), do: reply
 
+  @spec adapter_request(String.t(), pos_integer(), map()) :: map()
   def adapter_request(session_id, max_run_ms, %{timeout_ms: timeout} = request) do
     resource_id =
       :crypto.hash(:sha256, :erlang.term_to_binary({session_id, request.id}))
@@ -149,6 +165,7 @@ defmodule Jido.Realm.Execution do
 
   defp command_capability(_), do: {:error, :session_closed}
 
+  @spec terminal_status(map(), {:ok, map()} | {:error, term()}, String.t()) :: map()
   def terminal_status(_entry, {:ok, result}, _id), do: Map.put_new(result, :status, :succeeded)
 
   def terminal_status(entry, {:error, {:unknown, id}}, id),

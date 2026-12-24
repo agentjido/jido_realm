@@ -18,10 +18,12 @@ defmodule Jido.Realm.Host.Policy do
   @presets Map.keys(@grants)
 
   @doc "Checks a policy preset for the direct Workspace and Sandbox APIs."
+  @spec validate(term()) :: :ok | {:error, :invalid_policy}
   def validate(profile) when profile in @presets, do: :ok
   def validate(_), do: {:error, :invalid_policy}
 
   @doc false
+  @spec schema() :: Zoi.schema()
   def schema do
     Zoi.union([
       Zoi.enum(@presets),
@@ -30,11 +32,13 @@ defmodule Jido.Realm.Host.Policy do
   end
 
   @doc "Checks whether a policy permits the requested action."
+  @spec authorize(t(), atom()) :: :ok | {:error, {:policy_denied, atom()}}
   def authorize(policy, action) do
     if allows?(policy, action), do: :ok, else: {:error, {:policy_denied, action}}
   end
 
   @doc false
+  @spec allows?(t(), atom()) :: boolean()
   def allows?(actions, action) when is_list(actions) do
     action in @profile_actions and action in actions
   end

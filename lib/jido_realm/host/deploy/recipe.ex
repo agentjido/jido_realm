@@ -9,6 +9,7 @@ defmodule Jido.Realm.Host.Deploy.Recipe do
   @type t :: %__MODULE__{prepare: [command()], service: map() | nil, verify: command() | nil}
 
   @doc "Checks the command tuples and optional service fields. A nil recipe is permitted."
+  @spec valid?(term()) :: boolean()
   def valid?(nil), do: true
 
   def valid?(%__MODULE__{} = recipe) do

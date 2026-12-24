@@ -5,8 +5,10 @@ defmodule Jido.Realm.Host.Lifetime do
   alias Jido.Shell.{ShellSession, VFS}
   alias Jido.VFS.Adapter.InMemory
 
+  @spec start(String.t(), keyword()) :: GenServer.on_start()
   def start(id, opts), do: GenServer.start(__MODULE__, {id, opts})
 
+  @spec call(GenServer.server(), term()) :: term()
   def call(pid, request) do
     GenServer.call(pid, request)
   catch

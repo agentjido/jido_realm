@@ -11,15 +11,20 @@ defmodule Jido.Realm.Coding do
   @max_entries 512
   @max_display 8192
 
+  @type reader :: (atom(), String.t() -> {:ok, map()} | {:error, term()})
+
   @doc "Returns the file actions available to a coding agent."
+  @spec file_actions() :: [module()]
   def file_actions do
     [__MODULE__.Glob, __MODULE__.Grep, __MODULE__.Read, __MODULE__.Write, __MODULE__.Edit]
   end
 
   @doc "Returns the optional guest command actions."
+  @spec guest_actions() :: [module()]
   def guest_actions, do: [__MODULE__.Bash, __MODULE__.RunCheck]
 
   @doc false
+  @spec paths(reader(), [String.t()]) :: {:ok, [String.t()], boolean()} | {:error, term()}
   def paths(read, roots) do
     walk(read, Enum.map(roots, &%{path: &1, type: :directory}), [], @max_entries)
   end
@@ -37,6 +42,8 @@ defmodule Jido.Realm.Coding do
     do: walk(read, rest, [path | found], remaining - 1)
 
   @doc false
+  @spec glob(map(), map()) ::
+          {:ok, %{paths: [String.t()], truncated: boolean()}} | {:error, term()}
   def glob(context, params) do
     pattern = params.pattern
 
@@ -66,6 +73,7 @@ defmodule Jido.Realm.Coding do
   defp relative(scope, path), do: String.replace_prefix(path, scope <> "/", "")
 
   @doc false
+  @spec grep(map(), map()) :: {:ok, map()} | {:error, term()}
   def grep(context, params) do
     if params[:native] do
       Realm.coding_run(context, params[:realm], :grep, params)
@@ -113,6 +121,7 @@ defmodule Jido.Realm.Coding do
   end
 
   @doc false
+  @spec read(map(), map()) :: {:ok, map()} | {:error, term()}
   def read(context, params) do
     read = reader(context, params)
 
@@ -162,12 +171,15 @@ defmodule Jido.Realm.Coding do
   end
 
   @doc false
+  @spec display(binary(), non_neg_integer()) :: String.t()
   def display(bytes, limit) do
     {clipped, _} = Runner.clip(bytes, limit)
     String.replace_invalid(clipped)
   end
 
   @doc false
+  @spec result({:ok, term()} | {:error, term()}, String.t() | nil) ::
+          {:ok, term()} | {:error, Jido.Error.ExecutionError.t()}
   def result({:ok, _} = success, _path), do: success
 
   def result({:error, reason}, path) do

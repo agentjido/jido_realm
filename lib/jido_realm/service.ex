@@ -4,6 +4,21 @@ defmodule Jido.Realm.Service do
   alias Jido.Realm.Coding.Request
   alias Jido.Realm.Runner
 
+  @typedoc "A host-registered service with exactly one named port."
+  @type config :: %{
+          exec: term(),
+          port_name: atom(),
+          port: 1..65_535,
+          options: term(),
+          require_check: term()
+        }
+  @type route :: %{
+          required(:id) => String.t(),
+          required(:url) => String.t(),
+          optional(:expires) => integer()
+        }
+
+  @spec prepare(term()) :: %{optional(atom()) => config()}
   def prepare(services) when is_map(services) do
     for {name, %{exec: exec, ports: ports} = service} <- services,
         is_atom(name),
@@ -24,6 +39,8 @@ defmodule Jido.Realm.Service do
 
   def prepare(_), do: %{}
 
+  @spec fetch(%{optional(atom()) => config()}, term()) ::
+          {:ok, config()} | {:error, :unknown_service}
   def fetch(services, name) do
     case Map.fetch(services, name) do
       {:ok, config} -> {:ok, config}
@@ -31,6 +48,7 @@ defmodule Jido.Realm.Service do
     end
   end
 
+  @spec request(config(), String.t() | nil, pos_integer()) :: {:ok, map()} | {:error, term()}
   def request(config, source_ref, max_run_ms) do
     with {:ok, request} <- build(config.exec, config.options),
          false <- Map.has_key?(request, :outputs) do
@@ -65,6 +83,8 @@ defmodule Jido.Realm.Service do
 
   defp new_id, do: Base.encode16(:crypto.strong_rand_bytes(16), case: :lower)
 
+  @spec endpoint(map(), map(), keyword()) ::
+          {:ok, route()} | {:error, :public_preview_unavailable | :invalid_preview_ttl}
   def endpoint(service, gateway, opts) do
     case opts[:access] do
       :private -> {:ok, service.private || route(gateway.base)}

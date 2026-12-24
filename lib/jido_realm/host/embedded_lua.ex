@@ -8,6 +8,15 @@ defmodule Jido.Realm.Host.EmbeddedLua do
   @max_files 128
   @poll_ms 10
 
+  @spec run(
+          [String.t()],
+          map(),
+          (String.t(), pos_integer() -> {:ok, binary()} | {:error, term()})
+        ) ::
+          {:ok, [{String.t(), binary()}]}
+          | {:stopped, :cancelled | :timed_out}
+          | :failed
+          | {:error, :invalid_input | :start_failed}
   def run([script | args], opts, read) do
     with {:ok, path} <- scoped_path(opts.cwd, script) do
       # The worker can read the tree and stage data. Only its caller can

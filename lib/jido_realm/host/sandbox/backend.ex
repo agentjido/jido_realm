@@ -20,6 +20,8 @@ defmodule Jido.Realm.Host.Sandbox.Backend do
   @callback destroy(state()) :: :ok | {:error, term()}
 
   @doc false
+  @spec resolve(keyword()) ::
+          {:ok, module(), keyword()} | {:error, :invalid_backend_options | :unsupported_provider}
   def resolve(opts) do
     case {Keyword.fetch(opts, :backend), Keyword.fetch(opts, :provider)} do
       {{:ok, {module, options}}, :error} when module in [Local, Docker] and is_list(options) ->
@@ -44,6 +46,7 @@ defmodule Jido.Realm.Host.Sandbox.Backend do
   end
 
   @doc false
+  @spec prepare(module(), keyword()) :: {:ok, keyword()} | {:error, term()}
   def prepare(AppleContainer, opts), do: AppleContainer.prepare(opts)
   def prepare(_, opts), do: {:ok, opts}
 end

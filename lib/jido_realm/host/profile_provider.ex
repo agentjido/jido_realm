@@ -19,6 +19,13 @@ defmodule Jido.Realm.Host.ProfileProvider do
   }
   @memory_stage_group 1_024
 
+  @type provider ::
+          {:memory, term()}
+          | {:native, Sandbox.t()}
+          | {:custom, module(), term(), ProviderLease.handle()}
+  @type upload_stage :: nil | {[binary()], [binary()], non_neg_integer()}
+
+  @spec open(map(), Capture.t() | nil, map()) :: {:ok, provider(), map()} | {:error, term()}
   def open(%{provider: :memory} = profile, capture, _) do
     with :ok <- admit(@memory_capabilities, profile.require),
          {:ok, workspace} <- Host.open() do
@@ -127,6 +134,7 @@ defmodule Jido.Realm.Host.ProfileProvider do
 
   defp provision_result(_, _), do: {:error, :provider_failed}
 
+  @spec confirm_open(provider(), integer()) :: :ok | {:error, :open_timeout}
   def confirm_open({:custom, _, _, lease}, deadline), do: ProviderLease.confirm(lease, deadline)
   def confirm_open(_, _), do: :ok
 
@@ -138,6 +146,7 @@ defmodule Jido.Realm.Host.ProfileProvider do
     end
   end
 
+  @spec close(provider()) :: :ok | {:error, term()} | {:error, File.posix(), Path.t()}
   def close({:memory, %Host.Handle{lifetime: pid}}) do
     Lifetime.call(pid, :close)
   catch
@@ -147,6 +156,7 @@ defmodule Jido.Realm.Host.ProfileProvider do
   def close({:native, sandbox}), do: Sandbox.destroy(sandbox)
   def close({:custom, _, _, lease}), do: ProviderLease.release(lease)
 
+  @spec file(provider(), atom(), list()) :: :ok | {:ok, term()} | {:error, term()}
   def file({kind, _} = provider, :write, [path, bytes, {:revision, revision}])
       when kind in [:memory, :native] do
     file(provider, :write, [path, bytes, &Provider.check_revision(&1, revision)])
@@ -248,6 +258,7 @@ defmodule Jido.Realm.Host.ProfileProvider do
 
   defp check_read_size(_, bytes), do: {:ok, bytes}
 
+  @spec begin_upload(provider(), String.t()) :: {:ok, upload_stage()} | {:error, term()}
   def begin_upload({:native, sandbox}, path) do
     with :ok <- Sandbox.upload(sandbox, {:begin, path}), do: {:ok, nil}
   end
@@ -256,6 +267,8 @@ defmodule Jido.Realm.Host.ProfileProvider do
     with :ok <- file(provider, :upload_target, [path]), do: {:ok, {[], [], 0}}
   end
 
+  @spec append_upload(provider(), upload_stage(), binary()) ::
+          {:ok, upload_stage()} | {:error, term()}
   def append_upload({:native, sandbox}, nil, bytes) do
     with :ok <- Sandbox.upload(sandbox, {:chunk, bytes}), do: {:ok, nil}
   end
@@ -277,6 +290,7 @@ defmodule Jido.Realm.Host.ProfileProvider do
     end
   end
 
+  @spec commit_upload(provider(), String.t(), upload_stage()) :: :ok | {:error, term()}
   def commit_upload({:native, sandbox}, _, nil), do: Sandbox.upload(sandbox, :commit)
 
   def commit_upload(provider, path, {blocks, pending, _}) do
@@ -284,11 +298,14 @@ defmodule Jido.Realm.Host.ProfileProvider do
     file(provider, :write, [path, bytes])
   end
 
+  @spec abort_upload(provider()) :: :ok | {:error, term()}
   def abort_upload({:native, sandbox}), do: Sandbox.upload(sandbox, :abort)
   def abort_upload(_), do: :ok
 
   defp pack_chunks(chunks), do: chunks |> Enum.reverse() |> IO.iodata_to_binary()
 
+  @spec find(provider(), String.t(), binary() | nil, map()) ::
+          {:ok, [Entry.t()]} | {:error, term()}
   def find(provider, path, needle, settings) do
     with {:ok, path} <- discovery_root(provider, path) do
       Discovery.find(
@@ -322,6 +339,7 @@ defmodule Jido.Realm.Host.ProfileProvider do
     end
   end
 
+  @spec capture(provider()) :: {:ok, Capture.t()} | {:error, term()}
   def capture({:memory, workspace}) do
     with {:ok, capture, _} <- Host.capture(workspace), do: {:ok, capture}
   end
@@ -344,10 +362,12 @@ defmodule Jido.Realm.Host.ProfileProvider do
     end
   end
 
+  @spec admit_stdin(map(), :closed | :pipe) :: :ok | {:error, {:unsupported_capability, :stdin}}
   def admit_stdin(_, :closed), do: :ok
   def admit_stdin(%{stdin: :pipe}, :pipe), do: :ok
   def admit_stdin(_, :pipe), do: {:error, {:unsupported_capability, :stdin}}
 
+  @spec admit_recovery(map()) :: :ok | {:error, {:unsupported_capability, :command_recovery}}
   def admit_recovery(%{infrastructure: _, provider: {module, _}}) do
     if function_exported?(module, :recover_command, 4),
       do: :ok,
@@ -356,6 +376,9 @@ defmodule Jido.Realm.Host.ProfileProvider do
 
   def admit_recovery(_), do: {:error, {:unsupported_capability, :command_recovery}}
 
+  @spec admit_command_reference(map(), InfrastructureRef.t() | nil, map()) ::
+          :ok
+          | {:error, {:unsupported_capability, :command_recovery} | :infrastructure_mismatch}
   def admit_command_reference(profile, infrastructure, %{command: reference}) do
     with :ok <- admit_recovery(profile) do
       if reference.infrastructure == infrastructure,
@@ -366,6 +389,14 @@ defmodule Jido.Realm.Host.ProfileProvider do
 
   def admit_command_reference(_, _, _), do: :ok
 
+  @spec recover_command(
+          map(),
+          Jido.Realm.Host.CommandRef.t(),
+          :inspect | :wait | :stop,
+          timeout()
+        ) ::
+          {:ok, %{status: :running | :exited, exit_status: non_neg_integer() | nil}}
+          | {:error, :command_not_found | :quiescence_unknown}
   def recover_command(%{provider: {module, options}}, reference, action, timeout) do
     task =
       Task.Supervisor.async_nolink(Jido.Realm.Host.ProfileSession.Tasks, fn ->
@@ -392,6 +423,7 @@ defmodule Jido.Realm.Host.ProfileProvider do
     end
   end
 
+  @spec run(provider(), [String.t(), ...], map()) :: {:ok, map()} | {:error, term()}
   def run({:memory, workspace} = provider, argv, opts) do
     cwd = absolute(opts.cwd)
 
@@ -571,6 +603,8 @@ defmodule Jido.Realm.Host.ProfileProvider do
     end
   end
 
+  @spec release_failed_open(provider(), error) :: error | {:error, :cleanup_unconfirmed}
+        when error: term()
   def release_failed_open(provider, error) do
     case close(provider) do
       :ok -> error

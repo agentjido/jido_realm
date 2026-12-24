@@ -158,6 +158,7 @@ defmodule Jido.Realm.Host.Provider do
   @optional_callbacks recover_command: 4
 
   @doc false
+  @spec configured?(module()) :: boolean()
   def configured?(module) when is_atom(module) do
     Code.ensure_loaded?(module) and
       Enum.all?(
@@ -169,6 +170,7 @@ defmodule Jido.Realm.Host.Provider do
   end
 
   @doc false
+  @spec call(module(), atom(), [term()], reason()) :: term()
   def call(module, callback, args, failure) do
     apply(module, callback, args)
   rescue
@@ -178,9 +180,12 @@ defmodule Jido.Realm.Host.Provider do
   end
 
   @doc "Returns the lowercase SHA-256 revision of file bytes."
+  @spec content_revision(iodata()) :: String.t()
   def content_revision(bytes), do: Base.encode16(:crypto.hash(:sha256, bytes), case: :lower)
 
   @doc "Checks a read result against the expected revision inside a file mutation."
+  @spec check_revision({:ok, binary()} | {:error, term()}, String.t()) ::
+          :ok | {:error, term()}
   def check_revision({:ok, bytes}, expected) do
     if content_revision(bytes) == expected, do: :ok, else: {:error, :stale_revision}
   end

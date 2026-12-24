@@ -5,6 +5,20 @@ defmodule Jido.Realm.Runner.Staged do
   alias Jido.Realm.Runner.Snapshot
 
   @control_ms 8_000
+
+  @typedoc "Prepared runner state, including the engine module and its transport."
+  @type config :: %{
+          required(:engine) => module(),
+          required(:transport) => term(),
+          optional(atom()) => term()
+        }
+  @typedoc "Container name, staging directory, and published port of a run or service."
+  @type handle :: %{
+          required(:name) => String.t(),
+          required(:stage) => Path.t(),
+          required(:port) => pos_integer() | nil,
+          optional(atom()) => term()
+        }
   @default_port 8080
   @interpreters %{
     bash: {"/bin/bash", ["--noprofile", "--norc"]},
@@ -12,6 +26,8 @@ defmodule Jido.Realm.Runner.Staged do
     javascript: {"/usr/local/bin/node", []}
   }
 
+  @spec prepare(module(), atom(), Jido.Realm.Provider.lease(), keyword()) ::
+          {:ok, config()} | {:error, :runtime_unavailable | :unsupported_runtime}
   def prepare(engine, runtime, %{binding: {Local, root}, ownership: :owned}, opts)
       when is_map_key(@interpreters, runtime) and is_list(opts) do
     {binary, flags} = Map.fetch!(@interpreters, runtime)
@@ -52,6 +68,8 @@ defmodule Jido.Realm.Runner.Staged do
 
   def prepare(_, _, _, _), do: {:error, :unsupported_runtime}
 
+  @spec prepare_service(module(), Jido.Realm.Provider.lease(), keyword()) ::
+          {:ok, config()} | {:error, term()}
   def prepare_service(engine, lease, opts) do
     with {:ok, config} <- prepare(engine, Keyword.get(opts, :runtime, :bash), lease, opts),
          :ok <- engine.preview_network(config.transport) do
@@ -91,6 +109,7 @@ defmodule Jido.Realm.Runner.Staged do
     end
   end
 
+  @spec controls(config()) :: [atom()]
   def controls(config) do
     common = [
       :checked_source,
@@ -105,6 +124,7 @@ defmodule Jido.Realm.Runner.Staged do
     if config.grep?, do: [:native_grep | common], else: common
   end
 
+  @spec execute(config(), map(), Runner.grants()) :: {:ok, map()} | {:error, term()}
   def execute(config, request, _grants) do
     kind = Map.get(request, :kind, :entrypoint)
     requested_files = [Map.get(request, :entrypoint) | Map.get(request, :inputs) || []]
@@ -130,6 +150,8 @@ defmodule Jido.Realm.Runner.Staged do
     end
   end
 
+  @spec start(config(), map()) ::
+          {:ok, handle(), Preview.target()} | {:error, term()} | {:error, term(), handle()}
   def start(%{runtime: runtime} = config, %{kind: kind, runtime: runtime} = request)
       when kind in [:checked_preview, :service] do
     handle = handle(request.id, "preview")
@@ -156,6 +178,7 @@ defmodule Jido.Realm.Runner.Staged do
 
   def start(_, _), do: {:error, :checked_source_required}
 
+  @spec stop(config(), handle()) :: :ok | {:error, :unknown}
   def stop(%{engine: engine, transport: transport}, handle) do
     with true <-
            engine.remove(transport, handle.name) == :ok or engine.absent?(transport, handle.name),
@@ -166,9 +189,12 @@ defmodule Jido.Realm.Runner.Staged do
     end
   end
 
+  @spec running?(handle()) :: boolean()
   def running?(handle),
     do: handle.engine.running?(handle.transport, handle.name) and Preview.ready?(handle.port)
 
+  @spec reconcile(config(), %{required(:resource_id) => String.t(), optional(atom()) => term()}) ::
+          :ok | {:error, :unknown}
   def reconcile(config, request), do: stop(config, handle(request.resource_id, "run"))
 
   defp inputs(opts) do

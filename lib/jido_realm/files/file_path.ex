@@ -3,6 +3,7 @@ defmodule Jido.Realm.FilePath do
 
   @staging_prefix ".jido-realm-"
 
+  @spec validate(term()) :: :ok | {:error, :invalid_path}
   def validate(path) when is_binary(path) do
     if String.valid?(path) and Path.type(path) == :relative and
          not String.contains?(path, <<0>>) and
@@ -15,6 +16,7 @@ defmodule Jido.Realm.FilePath do
 
   def validate(_), do: {:error, :invalid_path}
 
+  @spec staging_name() :: String.t()
   def staging_name do
     @staging_prefix <> Base.encode16(:crypto.strong_rand_bytes(16), case: :lower)
   end

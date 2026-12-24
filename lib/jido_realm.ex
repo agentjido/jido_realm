@@ -9,10 +9,23 @@ defmodule Jido.Realm do
 
   alias Jido.Realm.{Artifacts, Files, Plugin, Runner, Session}
 
+  @typedoc "Jido action context carrying the plugin's Realm bindings."
+  @type context :: map()
+  @typedoc "Name of a declared Realm, or `nil` for a single unnamed binding."
+  @type realm :: atom() | String.t() | nil
+  @type request ::
+          {:entrypoint, Runner.runtime_name(), String.t()}
+          | {:shell, :bash, String.t()}
+          | {:command, atom(), term()}
+  @type result :: {:ok, map()} | {:error, term()}
+  @type route_result :: {:ok, %{id: String.t(), url: String.t()}} | {:error, term()}
+
   @doc "Opens the host-approved placement for a named Realm."
+  @spec open(context(), realm()) :: {:ok, Session.info()} | {:error, term()}
   def open(context, realm), do: lifecycle(context, realm, :open)
 
   @doc "Closes the session. Retry after admitted work has drained or release is unconfirmed."
+  @spec close(context(), realm()) :: :ok | {:error, term()}
   def close(context, realm), do: lifecycle(context, realm, :close)
 
   @doc """
@@ -21,6 +34,8 @@ defmodule Jido.Realm do
   With `:verified_by`, the saved tree must match the result of that successful
   check. Give the binding the `:read` and `:save` grants.
   """
+  @spec save(context(), realm()) :: {:ok, map()} | {:error, term()}
+  @spec save(context(), realm(), keyword()) :: {:ok, map()} | {:error, term()}
   def save(context, realm, opts \\ []) do
     with {:ok, pid, profile, _} <- managed(context, realm, [:read, :save]),
          {:ok, opts} <- Jido.Realm.Execution.options(opts, [:verified_by]) do
@@ -38,6 +53,9 @@ defmodule Jido.Realm do
   Pass `:request_id` to replay a request or recover its result with
   `run_status/3`. Pass `mode: :background` on a runner that reports progress.
   """
+  @spec exec(context(), realm(), request()) :: result()
+  @spec exec(context(), realm(), request() | Runner.runtime_name(), keyword() | String.t()) ::
+          result()
   def exec(context, realm, request) when is_tuple(request),
     do: exec(context, realm, request, [])
 
@@ -55,18 +73,27 @@ defmodule Jido.Realm do
     do: exec(context, realm, runtime, entrypoint, [])
 
   @doc "Executes a Realm entry point with literal arguments and optional declared outputs."
+  @spec exec(context(), realm(), Runner.runtime_name(), String.t(), keyword()) :: result()
   def exec(context, realm, runtime, entrypoint, opts),
     do: legacy_entrypoint(context, realm, runtime, entrypoint, opts, [])
 
   @doc "Alias for `exec/5`."
+  @spec run(context(), realm(), Runner.runtime_name(), String.t()) :: result()
+  @spec run(context(), realm(), Runner.runtime_name(), String.t(), keyword()) :: result()
   def run(context, realm, runtime, entrypoint, opts \\ []),
     do: exec(context, realm, runtime, entrypoint, opts)
 
   @doc "Starts a run on a runner that reports progress and returns its run ID."
+  @spec start_run(context(), realm(), Runner.runtime_name(), String.t()) ::
+          {:ok, %{id: String.t()}} | {:error, term()}
+  @spec start_run(context(), realm(), Runner.runtime_name(), String.t(), keyword()) ::
+          {:ok, %{id: String.t()}} | {:error, term()}
   def start_run(context, realm, runtime, entrypoint, opts \\ []),
     do: legacy_entrypoint(context, realm, runtime, entrypoint, opts, mode: :background)
 
   @doc "Executes a Bash command, named check, or search for an existing coding action."
+  @spec coding_run(context(), realm(), :bash | :check | :grep, map()) :: result()
+  @spec coding_run(context(), realm(), :bash | :check | :grep, map(), keyword()) :: result()
   def coding_run(context, realm, kind, params, opts \\ []) do
     with {:ok, opts} <- exec_options(opts) do
       execute(context, realm, {:coding, kind, params}, opts)
@@ -74,6 +101,7 @@ defmodule Jido.Realm do
   end
 
   @doc "Returns the recorded run status, progress, or terminal result."
+  @spec run_status(context(), realm(), String.t()) :: result()
   def run_status(context, realm, id) do
     with {:ok, pid, profile, grants} <- managed(context, realm, [:read]) do
       Session.run_status(pid, profile, id, grants)
@@ -103,6 +131,10 @@ defmodule Jido.Realm do
   Starts a host-registered service and returns its ID after readiness.
   A service can require `:verified_by`, the ID of a successful named check.
   """
+  @spec start_service(context(), realm(), atom()) ::
+          {:ok, %{id: String.t(), ports: [atom()]}} | {:error, term()}
+  @spec start_service(context(), realm(), atom(), keyword()) ::
+          {:ok, %{id: String.t(), ports: [atom()]}} | {:error, term()}
   def start_service(context, realm, name, opts \\ []) do
     with {:ok, pid, profile, _} <- managed(context, realm, [:read, :run, :service]) do
       Session.service(pid, profile, {:start, name, opts})
@@ -110,6 +142,7 @@ defmodule Jido.Realm do
   end
 
   @doc "Revokes the service's endpoints and stops the service."
+  @spec stop_service(context(), realm(), String.t()) :: :ok | {:error, term()}
   def stop_service(context, realm, id) do
     with {:ok, pid, profile, _} <- managed(context, realm, [:service]) do
       Session.service(pid, profile, {:stop, id})
@@ -121,6 +154,8 @@ defmodule Jido.Realm do
   Private access is the default. Public access also requires a bounded
   `:ttl_ms` and the host's publication grant.
   """
+  @spec expose_port(context(), realm(), String.t(), atom()) :: route_result()
+  @spec expose_port(context(), realm(), String.t(), atom(), keyword()) :: route_result()
   def expose_port(context, realm, service_id, name, opts \\ []) do
     with {:ok, opts} <- exec_options(opts),
          {:ok, opts} <- validate_port_options(opts),
@@ -130,6 +165,7 @@ defmodule Jido.Realm do
   end
 
   @doc "Closes a gateway endpoint. The service stays running."
+  @spec close_port(context(), realm(), String.t()) :: :ok | {:error, term()}
   def close_port(context, realm, endpoint_id) do
     with {:ok, pid, profile, grants} <- managed(context, realm, [:expose]) do
       Session.service(pid, profile, {:close_port, endpoint_id, grants})
@@ -150,6 +186,14 @@ defmodule Jido.Realm do
   defp port_grants(:private), do: [:expose]
 
   @doc "Starts a service and returns its private URL after the adapter confirms readiness."
+  @spec start_preview(context(), realm(), Runner.runtime_name(), String.t()) :: route_result()
+  @spec start_preview(
+          context(),
+          realm(),
+          Runner.runtime_name(),
+          String.t() | atom(),
+          keyword()
+        ) :: route_result()
   def start_preview(context, realm, runtime, entrypoint, opts \\ [])
 
   def start_preview(context, realm, runtime, service, [{:source_ref, source_ref}])
@@ -177,6 +221,8 @@ defmodule Jido.Realm do
   Starts a private service using the source and toolchain from a successful check.
   The host registers the service command in the session's coding configuration.
   """
+  @spec start_checked_preview(context(), realm(), atom() | String.t(), String.t()) ::
+          route_result()
   def start_checked_preview(context, realm, name, source_ref) do
     with {:ok, binding} <- binding(context, realm),
          :ok <- authorize(binding, :preview),
@@ -190,6 +236,7 @@ defmodule Jido.Realm do
   end
 
   @doc "Revokes the private route and stops its service."
+  @spec stop_preview(context(), realm(), String.t()) :: :ok | {:error, term()}
   def stop_preview(context, realm, id) do
     with {:ok, binding} <- binding(context, realm),
          :ok <- authorize(binding, :preview) do
@@ -201,13 +248,17 @@ defmodule Jido.Realm do
   end
 
   @doc "Publishes an independent anonymous HTTPS route for a limited time."
+  @spec share_preview(context(), realm(), String.t(), pos_integer()) :: route_result()
   def share_preview(context, realm, id, ttl_ms),
     do: preview_access(context, realm, {:share, id, ttl_ms})
 
   @doc "Revokes the public route and keeps the private service available."
+  @spec unshare_preview(context(), realm(), String.t()) :: :ok | {:error, term()}
   def unshare_preview(context, realm, id), do: preview_access(context, realm, {:unshare, id})
 
   @doc "Lists the host-approved Realm commands the agent can invoke."
+  @spec commands(context(), realm()) ::
+          {:ok, [%{name: atom(), schema: map()}]} | {:error, term()}
   def commands(context, realm) do
     with {:ok, binding} <- binding(context, realm), :ok <- authorize(binding, :read) do
       case binding.target do
@@ -218,6 +269,7 @@ defmodule Jido.Realm do
   end
 
   @doc "Invokes a registered command using its original return shape."
+  @spec invoke(context(), realm(), atom(), term()) :: term()
   def invoke(context, realm, name, input) do
     with {:ok, result} <- exec(context, realm, {:command, name, input}) do
       case result do
@@ -247,6 +299,8 @@ defmodule Jido.Realm do
   For a host workspace handle, see `Jido.Realm.Host.write/3` and
   `Jido.Realm.Host.read/2`. They return `:ok` and `{:ok, bytes}`, respectively.
   """
+  @spec file(context(), realm(), atom(), String.t()) :: result()
+  @spec file(context(), realm(), atom(), String.t(), term()) :: result() | term()
   def file(context, realm, operation, path, input \\ nil) do
     with {:ok, binding} <- binding(context, realm),
          :ok <- authorize(binding, operation),
@@ -254,6 +308,8 @@ defmodule Jido.Realm do
   end
 
   @doc "Publishes selected HTML bundle files through the host's configured presenter."
+  @spec publish_artifact(context(), realm(), String.t(), [String.t()]) ::
+          {:ok, Artifacts.artifact_reference()} | {:error, term()}
   def publish_artifact(context, realm, entrypoint, paths) do
     with {:ok, binding} <- binding(context, realm),
          :ok <- authorize(binding, :publish),
@@ -265,6 +321,7 @@ defmodule Jido.Realm do
   end
 
   @doc "Copies a file between two authorized Realms. The destination must be new."
+  @spec copy(context(), {realm(), String.t()}, {realm(), String.t()}) :: result()
   def copy(context, {source, path}, {target, to}) do
     with {:ok, from, into} <- transfer_bindings(context, source, target, :read, :create),
          {:ok, %{content: content}} <- dispatch(from, :read, path, nil),
@@ -272,6 +329,8 @@ defmodule Jido.Realm do
   end
 
   @doc "Copies a file and removes its source only if the captured revision still matches."
+  @spec move(context(), {realm(), String.t()}, {realm(), String.t()}) ::
+          {:ok, %{path: String.t()}} | {:error, term()}
   def move(context, {source, path}, {target, to}) do
     with {:ok, from, into} <- transfer_bindings(context, source, target, :read_revision, :create),
          :ok <- authorize(from, :delete_revision),
@@ -291,6 +350,9 @@ defmodule Jido.Realm do
   end
 
   @doc "Stages a binary copy before publication. Use `replace: true` to replace a destination."
+  @spec copy_stream(context(), {realm(), String.t()}, {realm(), String.t()}) :: result()
+  @spec copy_stream(context(), {realm(), String.t()}, {realm(), String.t()}, keyword()) ::
+          result()
   def copy_stream(context, {source, path}, {target, to}, opts \\ []) do
     chunk_size = Keyword.get(opts, :chunk_size, 65_536)
     replace = Keyword.get(opts, :replace, false)

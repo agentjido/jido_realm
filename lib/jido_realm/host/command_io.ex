@@ -4,6 +4,12 @@ defmodule Jido.Realm.Host.CommandIO do
   # Workspace owns the table. The provider writes output and, for stdin
   # pipes or TCP services, publishes the transport for another caller. Memory
   # commands collect their result prefix here, including output before stop.
+  @type table :: :ets.tid()
+  @type io_record ::
+          {:output, non_neg_integer(), non_neg_integer(), binary(), binary() | nil}
+  @type connector :: {String.t(), [String.t()], [{charlist(), charlist() | false}]}
+
+  @spec open(non_neg_integer(), boolean()) :: table()
   def open(limit, capture_result?) do
     table = :ets.new(__MODULE__, [:public, :set])
     head = if capture_result?, do: ""
@@ -11,6 +17,7 @@ defmodule Jido.Realm.Host.CommandIO do
     table
   end
 
+  @spec attach_input(table(), port()) :: :ok
   def attach_input(table, port) do
     :ets.insert(table, {:input, port})
     :ok
@@ -18,6 +25,7 @@ defmodule Jido.Realm.Host.CommandIO do
     ArgumentError -> :ok
   end
 
+  @spec attach_connector(table(), connector()) :: :ok
   def attach_connector(table, connector) do
     :ets.insert(table, {:connector, connector})
     :ok
@@ -25,6 +33,7 @@ defmodule Jido.Realm.Host.CommandIO do
     ArgumentError -> :ok
   end
 
+  @spec connector(table()) :: {:ok, connector()} | {:error, :service_not_ready}
   def connector(table) do
     case :ets.lookup(table, :connector) do
       [{:connector, connector}] -> {:ok, connector}
@@ -32,6 +41,7 @@ defmodule Jido.Realm.Host.CommandIO do
     end
   end
 
+  @spec connect(connector(), 1..65_535) :: {:ok, port()} | {:error, :start_failed}
   def connect({executable, args, env}, port) do
     connection =
       Port.open(
@@ -50,6 +60,8 @@ defmodule Jido.Realm.Host.CommandIO do
     _ in [ArgumentError, ErlangError] -> {:error, :start_failed}
   end
 
+  @spec input(table(), iodata()) ::
+          :ok | {:error, :input_busy | :input_not_ready | :input_closed}
   def input(table, bytes) do
     case :ets.lookup(table, :input) do
       [{:input, port}] ->
@@ -62,6 +74,7 @@ defmodule Jido.Realm.Host.CommandIO do
     ArgumentError -> {:error, :input_closed}
   end
 
+  @spec append(table(), binary()) :: :ok
   def append(table, bytes) do
     [{:output, limit, offset, tail, head}] = :ets.lookup(table, :output)
     count = byte_size(bytes)
@@ -82,6 +95,7 @@ defmodule Jido.Realm.Host.CommandIO do
     ArgumentError -> :ok
   end
 
+  @spec result(table()) :: %{output: binary() | nil, truncated: boolean()}
   def result(table) do
     [{:output, limit, count, _, head}] = :ets.lookup(table, :output)
     %{output: head, truncated: count > limit}
@@ -99,12 +113,15 @@ defmodule Jido.Realm.Host.CommandIO do
     head <> binary_part(bytes, 0, keep)
   end
 
+  @spec close(table()) :: io_record()
   def close(table) do
     [record] = :ets.lookup(table, :output)
     :ets.delete(table)
     record
   end
 
+  @spec read(io_record() | table(), non_neg_integer()) ::
+          {:ok, Jido.Realm.Host.output_slice()} | {:error, :invalid_input}
   def read({:output, _, _, _, _} = record, offset), do: slice(record, offset, true)
 
   def read(table, offset) do
@@ -113,6 +130,7 @@ defmodule Jido.Realm.Host.CommandIO do
   end
 
   # OTP can retain incoming messages for status and termination reports.
+  @spec redact_status(map()) :: map()
   def redact_status(status) do
     Map.new(status, fn
       {:message, message} -> {:message, redact_message(message)}

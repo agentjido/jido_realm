@@ -1,7 +1,7 @@
 defmodule Jido.Realm.Host.Discovery do
   @moduledoc false
 
-  alias Jido.Realm.Host.Schemas
+  alias Jido.Realm.Host.{Entry, Schemas}
 
   @defaults %{
     hidden: false,
@@ -11,6 +11,15 @@ defmodule Jido.Realm.Host.Discovery do
     max_bytes: 8 * 1024 * 1024
   }
 
+  @type settings :: %{
+          optional(:hidden) => boolean(),
+          optional(:binary) => boolean(),
+          optional(:exclude) => [String.t()],
+          optional(:max_entries) => pos_integer(),
+          optional(:max_bytes) => pos_integer()
+        }
+
+  @spec schema() :: Zoi.schema()
   def schema do
     Zoi.map(
       %{
@@ -25,12 +34,21 @@ defmodule Jido.Realm.Host.Discovery do
     |> Zoi.default(%{})
   end
 
+  @spec validate(settings()) :: :ok | :error
   def validate(settings) do
     if Enum.all?(Map.get(settings, :exclude, []), &(&1 != "." and Schemas.relative_path?(&1))),
       do: :ok,
       else: :error
   end
 
+  @spec find(
+          String.t(),
+          binary() | nil,
+          settings(),
+          (String.t(), non_neg_integer() ->
+             {:ok, [Entry.t()], non_neg_integer()} | {:error, term()}),
+          (String.t(), non_neg_integer() -> {:ok, binary()} | {:error, term()})
+        ) :: {:ok, [Entry.t()]} | {:error, term()}
   def find(path, needle, settings, list, read) do
     settings = Map.merge(@defaults, settings)
     query = %{needle: needle, settings: settings, list: list, read: read}

@@ -2,7 +2,16 @@ defmodule Jido.Realm.Host.Sandbox.OTP do
   @moduledoc false
   alias Jido.Realm.Host.Sandbox.Files
 
+  @typedoc "Release file, applications, and boot arguments for a checked OTP release."
+  @type release :: %{
+          rel: String.t(),
+          apps: [{atom(), charlist(), charlist()}],
+          args: [String.t()]
+        }
+
   @doc "Checks an OTP release layout and creates release metadata when initialize is true."
+  @spec prepare(String.t(), String.t(), String.t(), boolean()) ::
+          {:ok, release()} | {:error, term()}
   def prepare(base, relative, version, initialize) do
     with true <- is_binary(version) and Regex.match?(~r/\A[A-Za-z0-9][A-Za-z0-9._-]*\z/, version),
          {:ok, root} <- Files.path(base, relative),

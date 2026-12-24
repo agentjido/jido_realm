@@ -32,9 +32,11 @@ defmodule Jido.Realm.Local do
   end
 
   # Capture and writes take the same lock across sessions on this node.
+  @spec with_lock(Path.t(), (-> result)) :: result | :aborted when result: term()
   def with_lock(root, fun),
     do: :global.trans({{__MODULE__, Path.expand(root)}, self()}, fun, [node()])
 
+  @spec captured_file(Path.t(), atom(), String.t()) :: :ok | {:ok, term()} | {:error, term()}
   def captured_file(root, operation, path),
     do: run_locked(root, String.split(path, "/"), operation, nil)
 

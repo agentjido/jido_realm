@@ -13,21 +13,37 @@ defmodule Jido.Realm.Session do
   alias Jido.Realm.Coding.Request
   alias Jido.Realm.{Commands, Execution, Files, Preview, Profile, Runner, Service}
 
+  @typedoc "Session ID and the capabilities admitted for the opened placement."
+  @type info :: %{id: String.t(), capabilities: [atom()]}
+  @typedoc "The profile the caller expects, or `:configured` for the session's own profile."
+  @type profile :: :configured | Profile.t()
+  @type grants :: :all | [atom()]
+  @type result :: {:ok, map()} | {:error, term()}
+  @type route_result :: {:ok, %{id: String.t(), url: String.t()}} | {:error, term()}
+
+  @spec start_link(keyword()) :: GenServer.on_start()
   def start_link(opts), do: GenServer.start_link(__MODULE__, opts)
 
+  @spec open(GenServer.server()) :: {:ok, info()} | {:error, term()}
+  @spec open(GenServer.server(), profile()) :: {:ok, info()} | {:error, term()}
   def open(session, profile \\ :configured), do: call(session, {:open, profile}, :unknown)
+  @spec close(GenServer.server()) :: :ok | {:error, term()}
+  @spec close(GenServer.server(), profile()) :: :ok | {:error, term()}
   def close(session, profile \\ :configured), do: call(session, {:close, profile}, :unknown)
 
   @doc false
+  @spec save(GenServer.server(), profile(), String.t() | nil) :: result()
   def save(session, profile, verified_by),
     do: call(session, {:save, profile, verified_by}, :unknown)
 
   @doc false
+  @spec file(GenServer.server(), profile(), atom(), String.t(), term()) :: result() | term()
   def file(session, profile, operation, path, input) do
     call(session, {:file, profile, operation, path, input}, interrupted(operation))
   end
 
   @doc false
+  @spec execute(GenServer.server(), profile(), tuple(), keyword(), grants()) :: result()
   def execute(session, profile, spec, opts, grants) do
     {id, options} = Keyword.pop(opts, :request_id)
     generated = if Keyword.has_key?(opts, :request_id), do: id, else: new_id()
@@ -40,45 +56,73 @@ defmodule Jido.Realm.Session do
   end
 
   @doc false
+  @spec run(GenServer.server(), profile(), Runner.request(), grants()) :: result()
   def run(session, profile, request, grants),
     do: execute(session, profile, {:prepared, request}, [request_id: request.id], grants)
 
   @doc false
+  @spec coding_run(GenServer.server(), profile(), atom(), map(), String.t(), grants()) ::
+          result()
   def coding_run(session, profile, kind, params, id, grants),
     do: execute(session, profile, {:coding, kind, params}, [request_id: id], grants)
 
   @doc "Confirms cleanup of an unresolved coding request. Only the session owner can call this."
+  @spec reconcile_run(GenServer.server(), String.t()) ::
+          {:ok, %{id: String.t(), status: :stopped}} | {:error, term()}
   def reconcile_run(session, id), do: call(session, {:reconcile_run, id}, {:unknown, id})
 
   @doc false
+  @spec start_checked_preview(GenServer.server(), profile(), atom() | String.t(), String.t()) ::
+          route_result()
   def start_checked_preview(session, profile, name, source_ref),
     do: call(session, {:checked_preview, profile, name, source_ref}, :unknown)
 
   @doc false
+  @spec run_status(GenServer.server(), profile(), String.t()) :: result()
+  @spec run_status(GenServer.server(), profile(), String.t(), grants()) :: result()
   def run_status(session, profile, id, grants \\ :all),
     do: call(session, {:run_status, profile, id, grants}, :backend_error)
 
   @doc false
+  @spec service(
+          GenServer.server(),
+          profile(),
+          {:start, atom(), keyword()}
+          | {:stop, String.t()}
+          | {:expose, String.t(), atom(), keyword()}
+          | {:close_port, String.t(), grants()}
+        ) :: :ok | result()
   def service(session, profile, operation),
     do: call(session, {:service, profile, operation}, :unknown)
 
   @doc false
+  @spec start_preview(GenServer.server(), profile(), Runner.request()) :: route_result()
   def start_preview(session, profile, request),
     do: call(session, {:start_preview, profile, request}, {:unknown, request.id})
 
   @doc false
+  @spec stop_preview(GenServer.server(), profile(), String.t()) :: :ok | {:error, term()}
   def stop_preview(session, profile, id),
     do: call(session, {:stop_preview, profile, id}, :unknown)
 
   @doc false
+  @spec preview_target(GenServer.server(), String.t(), {:private, term()} | :public) ::
+          {:ok, Preview.target()} | {:error, term()}
   def preview_target(session, id, access),
     do: call(session, {:preview_target, id, access}, :not_found)
 
   @doc false
+  @spec preview_access(
+          GenServer.server(),
+          profile(),
+          {:share, String.t(), pos_integer()} | {:unshare, String.t()}
+        ) :: :ok | route_result()
   def preview_access(session, profile, request),
     do: call(session, {:preview_access, profile, request}, :unknown)
 
   @doc false
+  @spec commands(GenServer.server(), profile(), grants()) ::
+          {:ok, [%{name: atom(), schema: map()}]} | {:error, term()}
   def commands(session, profile, grants),
     do: call(session, {:commands, profile, grants}, :backend_error)
 

@@ -23,6 +23,7 @@ defmodule Jido.Realm.Plugin do
 
   defmodule Declaration do
     @moduledoc false
+    @type t :: %__MODULE__{name: atom(), profile: atom(), __spark_metadata__: term()}
     defstruct [:name, :profile, :__spark_metadata__]
   end
 

@@ -98,7 +98,7 @@ defmodule Jido.Realm.MixProject do
       {:cowlib, "~> 2.23.0", override: true},
 
       # Dev/Test
-      {:plumbline, "~> 0.7.0", only: plumbline_envs(), runtime: false},
+      {:plumbline, "1.0.0-rc.1", only: plumbline_envs(), runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:ex_doc, "~> 0.31", only: :dev, runtime: false},
@@ -212,6 +212,26 @@ defmodule Jido.Realm.MixProject do
       source_ref: "v#{@version}",
       extra_section: "Guides",
       groups_for_modules: [
+        Realm: [
+          Jido.Realm,
+          Jido.Realm.Plugin,
+          Jido.Realm.Profile,
+          Jido.Realm.Session,
+          Jido.Realm.Artifacts,
+          Jido.Realm.Preview
+        ],
+        "Realm placements": [
+          Jido.Realm.Provider,
+          Jido.Realm.Placement,
+          Jido.Realm.Memory,
+          Jido.Realm.RemoteFiles,
+          Jido.Realm.Provider.SharedCheckout,
+          Jido.Realm.Provider.Sprite,
+          Jido.Realm.Provider.VFS
+        ],
+        "Realm runners": ~r/^Jido\.Realm\.Runner(\.|$)/,
+        "Coding actions": ~r/^Jido\.Realm\.Coding(\.|$)/,
+        "Mix tasks": [Mix.Tasks.JidoRealm.Doctor],
         Host: [
           Jido.Realm.Host,
           Jido.Realm.Host.Handle,
