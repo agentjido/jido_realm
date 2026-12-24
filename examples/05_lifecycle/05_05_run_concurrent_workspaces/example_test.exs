@@ -185,8 +185,13 @@ defmodule Jido.Realm.Host.Examples.ConcurrentReportsTest do
       5_000
     )
 
+    # The command exits once it reads the line, and its cleanup can kill this
+    # exec (137) before it returns. The caller's result check proves the write.
     finish = fn ->
-      assert {_, 0} = docker(["exec", container, "sh", "-c", ~S(printf 'go\n' >/tmp/finish)])
+      assert {_, status} =
+               docker(["exec", container, "sh", "-c", ~S(printf 'go\n' >/tmp/finish)])
+
+      assert status in [0, 137]
     end
 
     {task, finish, fn -> not File.exists?(sandbox.root) and containers(sandbox) == [] end}
