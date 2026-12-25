@@ -2,14 +2,14 @@ defmodule Jido.Shell.Backend.LocalContractTest do
   use ExUnit.Case, async: true
   alias Jido.Shell.Backend.Local
   alias Jido.Shell.Error
-  alias Jido.Shell.ShellSession.State
 
-  test "initialization and execution require a session owner and session state" do
+  test "initialization requires a session owner and workspace" do
     assert {:error, %Error{code: {:session, :invalid_state_transition}}} = Local.init(%{})
-    {:ok, backend} = Local.init(%{session_pid: self()})
 
-    assert {:error, %Error{code: {:command, :start_failed}}} =
-             Local.execute(backend, "pwd", [], [])
+    assert {:error, %Error{code: {:session, :invalid_state_transition}}} =
+             Local.init(%{session_pid: self()})
+
+    {:ok, backend} = Local.init(%{session_pid: self(), workspace_id: "local-contract"})
 
     assert {:ok, "/", ^backend} = Local.cwd(backend)
     assert {:ok, %{cwd: "/changed"}} = Local.cd(backend, "/changed")
@@ -19,36 +19,25 @@ defmodule Jido.Shell.Backend.LocalContractTest do
     assert :ok = Local.cancel(backend, self())
   end
 
-  test "per-command directory and environment overrides leave the session state unchanged" do
-    {:ok, backend} = Local.init(%{session_pid: self()})
-
-    session =
-      State.new!(%{
-        id: "local-contract",
+  test "commands run with the per-command directory and environment" do
+    {:ok, backend} =
+      Local.init(%{
+        session_pid: self(),
+        session_id: "local-contract",
         workspace_id: "local-contract",
         cwd: "/original",
         env: %{"MODE" => "original"}
       })
 
     assert {:ok, worker, ^backend} =
-             Local.execute(backend, "pwd", [],
-               session_state: session,
-               dir: "/override",
-               env: %{"MODE" => "override"}
-             )
+             Local.execute(backend, "pwd", [], dir: "/override", env: %{"MODE" => "override"})
 
     assert_receive {:command_event, {:output, "/override\n"}}, 2000
     assert_receive {:command_finished, {:ok, _}}, 2000
     await_worker(worker)
-    assert session.cwd == "/original"
-    assert session.env == %{"MODE" => "original"}
 
     assert {:ok, worker, _} =
-             Local.execute(backend, "env", ["MODE"],
-               session_state: session,
-               dir: :invalid,
-               env: :invalid
-             )
+             Local.execute(backend, "env", ["MODE"], dir: :invalid, env: :invalid)
 
     assert_receive {:command_event, {:output, "MODE=original\n"}}, 2000
     assert_receive {:command_finished, {:ok, _}}, 2000

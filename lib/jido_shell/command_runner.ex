@@ -6,6 +6,7 @@ defmodule Jido.Shell.CommandRunner do
   alias Jido.Shell.Command.Parser
   alias Jido.Shell.Command.Registry
   alias Jido.Shell.Error
+  alias Jido.Shell.Limits
   alias Jido.Shell.ShellSession.State
 
   @output_bytes_key :jido_shell_command_output_bytes
@@ -246,46 +247,11 @@ defmodule Jido.Shell.CommandRunner do
   defp enforce_output_limit(_event, _max_output_bytes), do: :ok
 
   defp execution_limits(%State{} = state) do
-    execution_context = Map.get(state.meta, :execution_context, %{})
-    limits = get_opt(execution_context, :limits, %{})
-
-    %{
-      max_runtime_ms:
-        parse_limit(
-          get_opt(limits, :max_runtime_ms, get_opt(execution_context, :max_runtime_ms, nil))
-        ),
-      max_output_bytes:
-        parse_limit(
-          get_opt(limits, :max_output_bytes, get_opt(execution_context, :max_output_bytes, nil))
-        )
-    }
+    state.meta
+    |> Map.get(:execution_context, %{})
+    |> Limits.from_context()
   end
-
-  defp parse_limit(value) when is_integer(value) and value > 0, do: value
-
-  defp parse_limit(value) when is_binary(value) do
-    case Integer.parse(value) do
-      {parsed, ""} when parsed > 0 -> parsed
-      _ -> nil
-    end
-  end
-
-  defp parse_limit(_), do: nil
 
   defp ok_result?({:ok, _}), do: true
   defp ok_result?(_), do: false
-
-  defp get_opt(data, key, default) when is_map(data) do
-    Map.get(data, key, Map.get(data, Atom.to_string(key), default))
-  end
-
-  defp get_opt(data, key, default) when is_list(data) do
-    if Keyword.keyword?(data) do
-      Keyword.get(data, key, default)
-    else
-      default
-    end
-  end
-
-  defp get_opt(_, _, default), do: default
 end

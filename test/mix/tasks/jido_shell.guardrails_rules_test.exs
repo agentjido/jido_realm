@@ -1,7 +1,7 @@
-defmodule Jido.Shell.GuardrailsTest do
+defmodule Mix.Tasks.JidoShell.GuardrailsRulesTest do
   use ExUnit.Case, async: true
 
-  alias Jido.Shell.Guardrails
+  alias Mix.Tasks.JidoShell.Guardrails
 
   test "check/1 passes for the current project layout" do
     assert :ok = Guardrails.check(File.cwd!())

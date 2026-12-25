@@ -34,6 +34,7 @@ defmodule Jido.Shell.Backend.SSH do
 
   alias Jido.Shell.Backend.OutputLimiter
   alias Jido.Shell.Error
+  alias Jido.Shell.Limits
 
   @default_task_supervisor Jido.Shell.CommandTaskSupervisor
   @default_shell "sh"
@@ -84,13 +85,8 @@ defmodule Jido.Shell.Backend.SSH do
       cwd = Keyword.get(exec_opts, :dir, state.cwd)
       env = Keyword.get(exec_opts, :env, state.env) |> normalize_env()
 
-      timeout =
-        Keyword.get(exec_opts, :timeout) ||
-          extract_limit(Keyword.get(exec_opts, :execution_context, %{}), :max_runtime_ms)
-
-      output_limit =
-        Keyword.get(exec_opts, :output_limit) ||
-          extract_limit(Keyword.get(exec_opts, :execution_context, %{}), :max_output_bytes)
+      %Limits{max_runtime_ms: timeout, max_output_bytes: output_limit} =
+        Keyword.get(exec_opts, :limits, %Limits{})
 
       case start_worker(state, line, cwd, env, timeout, output_limit) do
         {:ok, worker_pid} ->
@@ -412,25 +408,6 @@ defmodule Jido.Shell.Backend.SSH do
   end
 
   defp normalize_env(_env), do: %{}
-
-  defp extract_limit(execution_context, key) when is_map(execution_context) do
-    limits = Map.get(execution_context, :limits, %{})
-
-    parse_limit(Map.get(limits, key, Map.get(execution_context, key, nil)))
-  end
-
-  defp extract_limit(_, _), do: nil
-
-  defp parse_limit(value) when is_integer(value) and value > 0, do: value
-
-  defp parse_limit(value) when is_binary(value) do
-    case Integer.parse(value) do
-      {parsed, ""} when parsed > 0 -> parsed
-      _ -> nil
-    end
-  end
-
-  defp parse_limit(_), do: nil
 
   defp maybe_delete_table(table) do
     :ets.delete(table)

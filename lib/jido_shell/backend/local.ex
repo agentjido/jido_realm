@@ -13,10 +13,14 @@ defmodule Jido.Shell.Backend.Local do
 
   @impl true
   def init(config) when is_map(config) do
-    with {:ok, session_pid} <- fetch_session_pid(config) do
+    with {:ok, session_pid} <- fetch_session_pid(config),
+         {:ok, workspace_id} <- fetch_workspace_id(config) do
       {:ok,
        %{
          session_pid: session_pid,
+         session_id: Map.get(config, :session_id, ""),
+         workspace_id: workspace_id,
+         meta: Map.get(config, :meta, %{}),
          task_supervisor: Map.get(config, :task_supervisor, @default_task_supervisor),
          cwd: Map.get(config, :cwd, "/"),
          env: Map.get(config, :env, %{})
@@ -27,23 +31,15 @@ defmodule Jido.Shell.Backend.Local do
   @impl true
   def execute(state, command, args, exec_opts)
       when is_binary(command) and is_list(args) and is_list(exec_opts) do
-    with %State{} = session_state <- Keyword.get(exec_opts, :session_state),
-         {:ok, task_pid} <-
-           Task.Supervisor.start_child(state.task_supervisor, fn ->
-             CommandRunner.run(
-               state.session_pid,
-               override_session_state(session_state, exec_opts),
-               command_line(command, args),
-               runtime_opts(exec_opts)
-             )
-           end) do
-      {:ok, task_pid, state}
-    else
-      nil ->
-        {:error, Error.command(:start_failed, %{reason: :missing_session_state})}
+    command_state = command_state(state, exec_opts)
+    line = command_line(command, args)
+    runtime_opts = Keyword.take(exec_opts, [:execution_context])
 
-      {:error, _} = error ->
-        error
+    case Task.Supervisor.start_child(state.task_supervisor, fn ->
+           CommandRunner.run(state.session_pid, command_state, line, runtime_opts)
+         end) do
+      {:ok, task_pid} -> {:ok, task_pid, state}
+      {:error, _} = error -> error
     end
   end
 
@@ -76,23 +72,30 @@ defmodule Jido.Shell.Backend.Local do
     end
   end
 
-  defp override_session_state(%State{} = session_state, exec_opts) do
-    session_state
-    |> maybe_override_cwd(Keyword.get(exec_opts, :dir))
-    |> maybe_override_env(Keyword.get(exec_opts, :env))
+  defp fetch_workspace_id(config) do
+    case Map.get(config, :workspace_id) do
+      id when is_binary(id) and id != "" -> {:ok, id}
+      _ -> {:error, Error.session(:invalid_state_transition, %{reason: :missing_workspace_id})}
+    end
   end
 
-  defp maybe_override_cwd(state, nil), do: state
-  defp maybe_override_cwd(state, cwd) when is_binary(cwd), do: State.set_cwd(state, cwd)
-  defp maybe_override_cwd(state, _cwd), do: state
-
-  defp maybe_override_env(state, nil), do: state
-  defp maybe_override_env(state, env) when is_map(env), do: %{state | env: env}
-  defp maybe_override_env(state, _env), do: state
-
-  defp runtime_opts(exec_opts) do
-    Keyword.drop(exec_opts, [:dir, :env, :timeout, :output_limit, :session_state])
+  # Commands get a fresh state built from the session's identity and this
+  # command's directory and environment, not the server's internal state.
+  defp command_state(state, exec_opts) do
+    %State{
+      id: state.session_id,
+      workspace_id: state.workspace_id,
+      cwd: binary_or(Keyword.get(exec_opts, :dir), state.cwd),
+      env: map_or(Keyword.get(exec_opts, :env), state.env),
+      meta: state.meta
+    }
   end
+
+  defp binary_or(value, _default) when is_binary(value), do: value
+  defp binary_or(_value, default), do: default
+
+  defp map_or(value, _default) when is_map(value), do: value
+  defp map_or(_value, default), do: default
 
   defp command_line(command, []), do: command
   defp command_line(command, args), do: Enum.join([command | args], " ")

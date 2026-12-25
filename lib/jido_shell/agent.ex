@@ -162,10 +162,19 @@ defmodule Jido.Shell.Agent do
 
   @doc """
   Stops the session.
+
+  Returns `{:error, %Jido.Shell.Error{code: {:session, :not_found}}}` for an
+  unknown session, like the other session calls.
   """
-  @spec stop(session()) :: :ok | {:error, :not_found}
+  @spec stop(session()) :: :ok | {:error, Jido.Shell.Error.t()}
   def stop(session_id) do
-    ShellSession.stop(session_id)
+    case ShellSession.stop(session_id) do
+      {:error, :not_found} ->
+        {:error, Jido.Shell.Error.session(:not_found, %{session_id: session_id})}
+
+      result ->
+        result
+    end
   end
 
   # === Private ===

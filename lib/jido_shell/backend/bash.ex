@@ -76,6 +76,7 @@ defmodule Jido.Shell.Backend.Bash do
   alias Jido.Shell.Backend.Bash.VfsAdapter
   alias Jido.Shell.Backend.OutputLimiter
   alias Jido.Shell.Error
+  alias Jido.Shell.Limits
 
   @default_task_supervisor Jido.Shell.CommandTaskSupervisor
   @cancel_grace_ms 1_000
@@ -108,8 +109,9 @@ defmodule Jido.Shell.Backend.Bash do
     bash_session = state.bash_session
     task_supervisor = state.task_supervisor
     previous_cwd = state.cwd
-    timeout = positive_limit(Keyword.get(exec_opts, :timeout))
-    output_limit = positive_limit(Keyword.get(exec_opts, :output_limit))
+
+    %Limits{max_runtime_ms: timeout, max_output_bytes: output_limit} =
+      Keyword.get(exec_opts, :limits, %Limits{})
 
     task_fun = fn ->
       {emit, limit_ref} = limited_emit(session_pid, bash_session, output_limit)
@@ -399,9 +401,6 @@ defmodule Jido.Shell.Backend.Bash do
   defp receive_timeout(nil), do: :infinity
   defp receive_timeout(timeout) when is_integer(timeout) and timeout > 0, do: timeout
   defp receive_timeout(_timeout), do: :infinity
-
-  defp positive_limit(value) when is_integer(value) and value > 0, do: value
-  defp positive_limit(_value), do: nil
 
   defp stream_output(emit, {:stdout, data}), do: emit.({:output, data})
   defp stream_output(emit, {:stderr, data}), do: emit.({:output_stderr, data})

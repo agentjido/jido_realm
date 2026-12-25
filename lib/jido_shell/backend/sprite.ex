@@ -13,6 +13,7 @@ defmodule Jido.Shell.Backend.Sprite do
 
   alias Jido.Shell.Backend.OutputLimiter
   alias Jido.Shell.Error
+  alias Jido.Shell.Limits
 
   @default_task_supervisor Jido.Shell.CommandTaskSupervisor
   @default_shell "sh"
@@ -57,13 +58,8 @@ defmodule Jido.Shell.Backend.Sprite do
     env = Keyword.get(exec_opts, :env, state.env) |> normalize_env()
     execution_context = normalize_map(Keyword.get(exec_opts, :execution_context, %{}))
 
-    timeout =
-      Keyword.get(exec_opts, :timeout) ||
-        extract_limit(execution_context, :max_runtime_ms)
-
-    output_limit =
-      Keyword.get(exec_opts, :output_limit) ||
-        extract_limit(execution_context, :max_output_bytes)
+    %Limits{max_runtime_ms: timeout, max_output_bytes: output_limit} =
+      Keyword.get(exec_opts, :limits, %Limits{})
 
     with {:ok, state} <- maybe_configure_network(state, execution_context),
          {:ok, worker_pid} <- start_worker(state, line, cwd, env, timeout, output_limit) do
@@ -489,22 +485,6 @@ defmodule Jido.Shell.Backend.Sprite do
   end
 
   defp normalize_map(value), do: value
-
-  defp extract_limit(execution_context, key) do
-    limits = get_opt(execution_context, :limits, %{})
-    parse_limit(get_opt(limits, key, get_opt(execution_context, key, nil)))
-  end
-
-  defp parse_limit(value) when is_integer(value) and value > 0, do: value
-
-  defp parse_limit(value) when is_binary(value) do
-    case Integer.parse(value) do
-      {parsed, ""} when parsed > 0 -> parsed
-      _ -> nil
-    end
-  end
-
-  defp parse_limit(_), do: nil
 
   defp normalize_string_list(value) do
     value

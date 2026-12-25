@@ -9,6 +9,7 @@ defmodule Jido.Shell.ShellSessionServer do
   use GenServer
 
   alias Jido.Shell.Error
+  alias Jido.Shell.Limits
   alias Jido.Shell.ShellSession
   alias Jido.Shell.ShellSession.State
 
@@ -449,19 +450,12 @@ defmodule Jido.Shell.ShellSessionServer do
       |> Keyword.get(:execution_context, %{})
       |> normalize_context()
 
-    limits = execution_limits(execution_context)
-
     opts
     |> Keyword.put(:dir, state.cwd)
     |> Keyword.put(:env, state.env)
     |> Keyword.put(:execution_context, execution_context)
-    |> Keyword.put(:session_state, state)
-    |> maybe_put_limit(:timeout, limits.max_runtime_ms)
-    |> maybe_put_limit(:output_limit, limits.max_output_bytes)
+    |> Keyword.put(:limits, Limits.from_context(execution_context))
   end
-
-  defp maybe_put_limit(opts, _key, nil), do: opts
-  defp maybe_put_limit(opts, key, value), do: Keyword.put(opts, key, value)
 
   defp normalize_context(value) when is_map(value) do
     Enum.into(value, %{}, fn {key, val} ->
@@ -480,52 +474,6 @@ defmodule Jido.Shell.ShellSessionServer do
   end
 
   defp normalize_context(value), do: value
-
-  defp execution_limits(execution_context) do
-    limits = get_opt(execution_context, :limits, %{})
-
-    %{
-      max_runtime_ms:
-        parse_limit(
-          get_opt(limits, :max_runtime_ms, get_opt(execution_context, :max_runtime_ms, nil))
-        ),
-      max_output_bytes:
-        parse_limit(
-          get_opt(limits, :max_output_bytes, get_opt(execution_context, :max_output_bytes, nil))
-        )
-    }
-  end
-
-  defp parse_limit(value) when is_integer(value) and value > 0, do: value
-
-  defp parse_limit(value) when is_binary(value) do
-    case Integer.parse(value) do
-      {parsed, ""} when parsed > 0 -> parsed
-      _ -> nil
-    end
-  end
-
-  defp parse_limit(_), do: nil
-
-  defp get_opt(source, key, default) when is_map(source) do
-    case Map.fetch(source, key) do
-      {:ok, value} -> value
-      :error -> Map.get(source, to_string(key), default)
-    end
-  end
-
-  defp get_opt(source, key, default) when is_list(source) do
-    if Keyword.keyword?(source) do
-      case Keyword.fetch(source, key) do
-        {:ok, value} -> value
-        :error -> Keyword.get(source, to_string(key), default)
-      end
-    else
-      default
-    end
-  end
-
-  defp get_opt(_source, _key, default), do: default
 
   defp safe_backend_execute(backend, backend_state, command, args, exec_opts) do
     backend.execute(backend_state, command, args, exec_opts)

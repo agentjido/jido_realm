@@ -4,6 +4,10 @@ defmodule Jido.Shell.Backend do
 
   Backends encapsulate command execution so `ShellSessionServer` can dispatch to
   local or remote runtimes without changing the public API.
+
+  `init/1` receives the session's `session_id`, `workspace_id`, `cwd`, `env`,
+  `meta`, `session_pid`, and `task_supervisor`, merged with the backend's own
+  config. Each `execute/4` call receives `exec_opts`.
   """
 
   @typedoc "Backend-specific opaque runtime state."
@@ -12,13 +16,19 @@ defmodule Jido.Shell.Backend do
   @typedoc "Opaque command handle returned by a backend for cancellation."
   @type command_ref :: term()
 
+  @typedoc """
+  Options for one command.
+
+  - `:dir` - the session's working directory
+  - `:env` - the session's environment variables
+  - `:execution_context` - the caller's per-command context, such as `:network`
+  - `:limits` - the runtime and output limits read from `:execution_context`
+  """
   @type exec_opts :: [
           dir: String.t(),
           env: %{optional(String.t()) => String.t()},
-          timeout: pos_integer(),
-          output_limit: pos_integer(),
           execution_context: map(),
-          session_state: Jido.Shell.ShellSession.State.t()
+          limits: Jido.Shell.Limits.t()
         ]
 
   @doc "Initialize backend state for a session."

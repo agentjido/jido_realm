@@ -8,15 +8,13 @@ defmodule SearchSpike.Backend do
   def cancel(_, pid), do: Task.Supervisor.terminate_child(Jido.Shell.CommandTaskSupervisor, pid)
 
   # Benchmark command only. The dependency's command registry is unchanged.
-  def execute(state, command, [], opts) do
-    session = Keyword.fetch!(opts, :session_state)
-
+  def execute(state, command, [], _opts) do
     {:ok, pid} =
       Task.Supervisor.start_child(Jido.Shell.CommandTaskSupervisor, fn ->
         try do
           ["grep", mode, pattern] = String.split(command, " ", parts: 3)
           search = Map.get(state, :search, &search/3)
-          output = search.(session.workspace_id, mode, pattern)
+          output = search.(state.workspace_id, mode, pattern)
           send(state.session_pid, {:command_event, {:output, output}})
           send(state.session_pid, {:command_finished, {:ok, nil}})
         rescue
