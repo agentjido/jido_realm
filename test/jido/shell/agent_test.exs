@@ -276,8 +276,11 @@ defmodule Jido.Shell.AgentTest do
         end)
     end
 
-    test "returns error for non-existent session" do
-      assert {:error, :not_found} = Agent.stop("nonexistent-session-id")
+    test "returns the same session error as the other calls for a non-existent session" do
+      assert {:error, %Jido.Shell.Error{code: {:session, :not_found}} = error} =
+               Agent.stop("nonexistent-session-id")
+
+      assert {:error, ^error} = Agent.state("nonexistent-session-id")
     end
   end
 

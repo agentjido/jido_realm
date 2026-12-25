@@ -452,14 +452,16 @@ defmodule Jido.Shell.ShellSessionServerTest do
       assert_received :terminate_called
     end
 
-    test "passes execution limits from strings, nested maps and keyword lists", %{
+    test "passes execution limits from strings, nested maps and keyword lists as one struct", %{
       session_id: session_id
     } do
       run = fn opts ->
         {:ok, :accepted} = ShellSessionServer.run_command(session_id, "report_opts", opts)
         assert_receive {:exec_opts, exec_opts}, @event_timeout
         assert_receive {:jido_shell_session, ^session_id, :command_done}, @event_timeout
-        {Keyword.get(exec_opts, :timeout), Keyword.get(exec_opts, :output_limit)}
+        refute Keyword.has_key?(exec_opts, :session_state)
+        %Jido.Shell.Limits{max_runtime_ms: runtime, max_output_bytes: output} = exec_opts[:limits]
+        {runtime, output}
       end
 
       assert {250, 1024} =

@@ -252,6 +252,9 @@ Jido.Shell.Agent.run(
 )
 ```
 
+The session reads these values once into a `Jido.Shell.Limits` struct and
+passes it to the backend as the `:limits` execution option.
+
 ## Available Commands
 
 | Command | Description |

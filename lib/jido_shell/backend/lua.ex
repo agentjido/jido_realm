@@ -14,6 +14,7 @@ defmodule Jido.Shell.Backend.Lua do
   alias Jido.Shell.Backend.Lua.Session
   alias Jido.Shell.Backend.OutputLimiter
   alias Jido.Shell.Error
+  alias Jido.Shell.Limits
 
   @default_task_supervisor Jido.Shell.CommandTaskSupervisor
   @eval_start_timeout 5_000
@@ -48,8 +49,10 @@ defmodule Jido.Shell.Backend.Lua do
   def execute(state, command, args, exec_opts)
       when is_binary(command) and is_list(args) and is_list(exec_opts) do
     line = command_line(command, args)
-    timeout = positive_limit(Keyword.get(exec_opts, :timeout))
-    output_limit = positive_limit(Keyword.get(exec_opts, :output_limit))
+
+    %Limits{max_runtime_ms: timeout, max_output_bytes: output_limit} =
+      Keyword.get(exec_opts, :limits, %Limits{})
+
     ref = make_ref()
     limit_ref = make_ref()
 
@@ -347,9 +350,6 @@ defmodule Jido.Shell.Backend.Lua do
   defp receive_timeout(nil), do: :infinity
   defp receive_timeout(timeout) when is_integer(timeout) and timeout > 0, do: timeout
   defp receive_timeout(_timeout), do: :infinity
-
-  defp positive_limit(value) when is_integer(value) and value > 0, do: value
-  defp positive_limit(_value), do: nil
 
   defp kill_process(pid, reason) when is_pid(pid) do
     if Process.alive?(pid), do: Process.exit(pid, reason)

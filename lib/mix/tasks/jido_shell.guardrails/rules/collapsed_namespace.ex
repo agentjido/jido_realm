@@ -1,6 +1,6 @@
-defmodule Jido.Shell.Guardrails.Rules.CollapsedNamespace do
+defmodule Mix.Tasks.JidoShell.Guardrails.Rules.CollapsedNamespace do
   @moduledoc false
-  @behaviour Jido.Shell.Guardrails.Rule
+  @behaviour Mix.Tasks.JidoShell.Guardrails.Rule
 
   @collapsed_namespace_regex ~r/^\s*defmodule\s+(Jido[A-Z][\w\.]*)/m
 

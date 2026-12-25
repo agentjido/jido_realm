@@ -3,6 +3,7 @@
 `jido_realm` now contains `Jido.Shell` and `Jido.VFS`. Replace the standalone
 packages with `jido_realm` alone. Module names, function signatures, error
 structs and session event tuples stay the same, so most code needs no change.
+[Shell changes](#shell-changes) lists the exceptions.
 The standalone `jido_shell` and `jido_vfs` repositories are in maintenance mode
 and accept only critical fixes.
 
@@ -68,6 +69,25 @@ supervisors run under `Jido.Realm.Supervisor` instead of `Jido.Shell.Supervisor`
 `mix jido_shell` and `mix jido_shell.guardrails` keep their names. Use
 `mix igniter.install jido_realm` instead of the `jido_shell.install` and
 `jido_vfs.install` installers.
+
+## Shell changes
+
+- `Jido.Shell.Agent.stop/1` returns
+  `{:error, %Jido.Shell.Error{code: {:session, :not_found}}}` for an unknown
+  session instead of `{:error, :not_found}`, like the other Agent calls.
+- Custom `Jido.Shell.Backend` modules receive limits as one
+  `Jido.Shell.Limits` struct in the `:limits` execution option. The `:timeout`
+  and `:output_limit` options are gone; read `limits.max_runtime_ms` and
+  `limits.max_output_bytes` instead. Callers still set limits in
+  `execution_context`.
+- Backends no longer receive `:session_state`. Use the `session_id`,
+  `workspace_id`, `cwd`, `env` and `meta` that `init/1` receives, and the
+  `:dir`, `:env` and `:execution_context` of each command.
+- `Jido.Shell.Guardrails` moved into the Mix task as
+  `Mix.Tasks.JidoShell.Guardrails`, and `Jido.Shell.Guardrails.Rule` is now
+  `Mix.Tasks.JidoShell.Guardrails.Rule`. The task name and the
+  `:guardrail_rules` configuration are unchanged.
+- `Jido.Shell.Sandbox.Bash.execute/3` returns only `Jido.Shell.Error` errors.
 
 ## Direct use stays independent
 

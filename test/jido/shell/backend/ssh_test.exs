@@ -2,6 +2,7 @@ defmodule Jido.Shell.Backend.SSHTest do
   use Jido.Shell.Case, async: false
 
   alias Jido.Shell.Backend.SSH
+  alias Jido.Shell.Limits
 
   # ---------------------------------------------------------------------------
   # FakeSSH — mimics Erlang's :ssh and :ssh_connection modules for unit testing.
@@ -210,7 +211,8 @@ defmodule Jido.Shell.Backend.SSHTest do
   test "enforces output limit when non-zero exit arrives before trailing oversized data" do
     {:ok, state} = init_fake()
 
-    {:ok, _worker_pid, _state} = SSH.execute(state, "fail limit ssh", [], output_limit: 3)
+    {:ok, _worker_pid, _state} =
+      SSH.execute(state, "fail limit ssh", [], limits: %Limits{max_output_bytes: 3})
 
     assert_receive {:command_finished,
                     {:error, %Jido.Shell.Error{code: {:command, :output_limit_exceeded}}}}
@@ -219,7 +221,8 @@ defmodule Jido.Shell.Backend.SSHTest do
   test "preserves non-zero exit when trailing data remains under the output limit" do
     {:ok, state} = init_fake()
 
-    {:ok, _worker_pid, _state} = SSH.execute(state, "fail trailing ssh", [], output_limit: 100)
+    {:ok, _worker_pid, _state} =
+      SSH.execute(state, "fail trailing ssh", [], limits: %Limits{max_output_bytes: 100})
 
     assert_receive {:command_event, {:output, "small\n"}}
 
@@ -232,7 +235,8 @@ defmodule Jido.Shell.Backend.SSHTest do
   test "execute enforces output limits" do
     {:ok, state} = init_fake()
 
-    {:ok, _worker_pid, _state} = SSH.execute(state, "limit ssh", [], output_limit: 3)
+    {:ok, _worker_pid, _state} =
+      SSH.execute(state, "limit ssh", [], limits: %Limits{max_output_bytes: 3})
 
     assert_receive {:command_finished,
                     {:error, %Jido.Shell.Error{code: {:command, :output_limit_exceeded}}}}
@@ -491,7 +495,8 @@ defmodule Jido.Shell.Backend.SSHTest do
     {:ok, state} = init_fake()
     set_fake_mode(:no_events)
 
-    {:ok, _worker_pid, _state} = SSH.execute(state, "echo ssh", [], timeout: 25)
+    {:ok, _worker_pid, _state} =
+      SSH.execute(state, "echo ssh", [], limits: %Limits{max_runtime_ms: 25})
 
     assert_receive {:fake_ssh, {:close_channel, _, _}}
     assert_receive {:command_finished, {:error, %Jido.Shell.Error{code: {:command, :timeout}}}}
@@ -579,7 +584,7 @@ defmodule Jido.Shell.Backend.SSHTest do
       # Generate output larger than the limit
       {:ok, _worker, _state} =
         SSH.execute(state, "dd if=/dev/zero bs=1024 count=10 2>/dev/null | base64", [],
-          output_limit: 100
+          limits: %Limits{max_output_bytes: 100}
         )
 
       assert_receive {:command_finished,

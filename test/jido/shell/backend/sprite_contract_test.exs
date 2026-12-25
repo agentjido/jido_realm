@@ -2,6 +2,7 @@ defmodule Jido.Shell.Backend.SpriteContractTest do
   use ExUnit.Case, async: true
   alias Jido.Shell.Backend.Sprite
   alias Jido.Shell.Error
+  alias Jido.Shell.Limits
 
   defmodule StreamingClient do
     def new(_, opts), do: %{owner: self(), opts: opts}
@@ -128,7 +129,9 @@ defmodule Jido.Shell.Backend.SpriteContractTest do
           {"limit", :output_limit_exceeded}
         ] do
       assert {:ok, worker, _} =
-               Sprite.execute(state(name, SyncClient), "command", [], output_limit: 3)
+               Sprite.execute(state(name, SyncClient), "command", [],
+                 limits: %Limits{max_output_bytes: 3}
+               )
 
       assert_receive {:command_finished, {:error, %Error{code: {:command, ^code}}}}, 2000
       await_worker(worker)
@@ -152,7 +155,12 @@ defmodule Jido.Shell.Backend.SpriteContractTest do
           {"stderr-limit", :output_limit_exceeded}
         ] do
       state = state(name)
-      assert {:ok, worker, _} = Sprite.execute(state, "command", [], timeout: 10, output_limit: 2)
+
+      assert {:ok, worker, _} =
+               Sprite.execute(state, "command", [],
+                 limits: %Limits{max_runtime_ms: 10, max_output_bytes: 2}
+               )
+
       assert_receive {:command_finished, {:error, %Error{code: {:command, ^code}}}}, 1000
       await_worker(worker)
       assert :ets.tab2list(state.commands_table) == []
@@ -164,15 +172,15 @@ defmodule Jido.Shell.Backend.SpriteContractTest do
     end
   end
 
-  test "execution normalizes string limits, environment, and network options" do
+  test "execution applies limits and normalizes environment and network options" do
     state = state("options")
 
     assert {:ok, worker, updated} =
              Sprite.execute(state, "echo", ["value"],
                dir: "/work",
                env: %{MODE: 123},
+               limits: %Limits{max_runtime_ms: 1000, max_output_bytes: 32},
                execution_context: %{
-                 "limits" => %{"max_runtime_ms" => "1000", "max_output_bytes" => "32"},
                  "network" => %{
                    "default" => "allow",
                    "allow_domains" => [" example.com ", "", "example.com"],
@@ -218,24 +226,18 @@ defmodule Jido.Shell.Backend.SpriteContractTest do
     refute_received {:policy, _}
   end
 
-  test "invalid limits and environments fall back to defaults" do
-    for limits <- [
-          %{max_runtime_ms: "bad", max_output_bytes: -1},
-          %{max_runtime_ms: 0, max_output_bytes: "0"},
-          :invalid
-        ] do
-      assert {:ok, worker, updated} =
-               Sprite.execute(state("options"), "true", [],
-                 env: [:invalid],
-                 execution_context: %{limits: limits}
-               )
+  test "missing limits and invalid environments fall back to defaults" do
+    assert {:ok, worker, updated} =
+             Sprite.execute(state("options"), "true", [],
+               env: [:invalid],
+               execution_context: %{limits: %{max_runtime_ms: 1000}}
+             )
 
-      assert updated.env == %{}
-      assert_receive {:spawned, ^worker, _, _, options}, 2000
-      refute Keyword.has_key?(options, :timeout)
-      assert_receive {:command_finished, {:ok, nil}}, 2000
-      await_worker(worker)
-    end
+    assert updated.env == %{}
+    assert_receive {:spawned, ^worker, _, _, options}, 2000
+    refute Keyword.has_key?(options, :timeout)
+    assert_receive {:command_finished, {:ok, nil}}, 2000
+    await_worker(worker)
   end
 
   test "network failures refuse execution and unsupported clients retain the selected policy" do

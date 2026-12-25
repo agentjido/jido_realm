@@ -2,6 +2,7 @@ defmodule Jido.Shell.Backend.SpriteTest do
   use Jido.Shell.Case, async: false
 
   alias Jido.Shell.Backend.Sprite
+  alias Jido.Shell.Limits
 
   defmodule FakeSprites do
     def client(token), do: client(token, [])
@@ -154,7 +155,8 @@ defmodule Jido.Shell.Backend.SpriteTest do
         sprites_module: FakeSprites
       })
 
-    {:ok, _worker_pid, _state} = Sprite.execute(state, "limit sprite", [], output_limit: 3)
+    {:ok, _worker_pid, _state} =
+      Sprite.execute(state, "limit sprite", [], limits: %Limits{max_output_bytes: 3})
 
     assert_receive {:command_finished,
                     {:error, %Jido.Shell.Error{code: {:command, :output_limit_exceeded}}}}

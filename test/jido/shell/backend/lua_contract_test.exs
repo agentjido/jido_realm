@@ -3,6 +3,7 @@ defmodule Jido.Shell.Backend.LuaContractTest do
   alias Jido.Shell.Backend.Lua, as: Backend
   alias Jido.Shell.Backend.Lua.{JidoApi, Session}
   alias Jido.Shell.Error
+  alias Jido.Shell.Limits
   alias Jido.Shell.VFS
 
   setup do
@@ -21,7 +22,7 @@ defmodule Jido.Shell.Backend.LuaContractTest do
     for {script, code, opts} <- [
           {"local =", :syntax_error, []},
           {"error('failed')", :runtime_error, []},
-          {"print('too much')", :output_limit_exceeded, [output_limit: 2]}
+          {"print('too much')", :output_limit_exceeded, [limits: %Limits{max_output_bytes: 2}]}
         ] do
       assert {:ok, handle, ^state} = Backend.execute(state, script, [], opts)
       assert_receive {:command_finished, {:error, %Error{code: {:command, ^code}}}}, 1000
@@ -113,7 +114,9 @@ defmodule Jido.Shell.Backend.LuaContractTest do
 
     # 6 bytes fit under the 10 byte limit; the next 5 bytes would make 11.
     {:ok, handle, _} =
-      Backend.execute(state, ~S|print("12345"); print("1234")|, [], output_limit: 10)
+      Backend.execute(state, ~S|print("12345"); print("1234")|, [],
+        limits: %Limits{max_output_bytes: 10}
+      )
 
     assert_receive {:command_event, {:output, "12345\n"}}, 1000
 
@@ -125,7 +128,8 @@ defmodule Jido.Shell.Backend.LuaContractTest do
     await_worker(handle.watcher_pid)
 
     # A failing jido command writes to stderr, which counts toward the same limit.
-    {:ok, handle, _} = Backend.execute(state, ~S|jido.cat("/missing")|, [], output_limit: 5)
+    {:ok, handle, _} =
+      Backend.execute(state, ~S|jido.cat("/missing")|, [], limits: %Limits{max_output_bytes: 5})
 
     assert_receive {:command_finished,
                     {:error, %Error{code: {:command, :output_limit_exceeded}}}},
@@ -134,7 +138,11 @@ defmodule Jido.Shell.Backend.LuaContractTest do
     refute_received {:command_event, {:output_stderr, _}}
     await_worker(handle.watcher_pid)
 
-    {:ok, handle, _} = Backend.execute(state, ~S|jido.cat("/missing")|, [], output_limit: 1_000)
+    {:ok, handle, _} =
+      Backend.execute(state, ~S|jido.cat("/missing")|, [],
+        limits: %Limits{max_output_bytes: 1_000}
+      )
+
     assert_receive {:command_event, {:output_stderr, _}}, 1000
     assert_receive {:command_finished, {:error, %Error{code: {:command, :runtime_error}}}}, 1000
     await_worker(handle.watcher_pid)

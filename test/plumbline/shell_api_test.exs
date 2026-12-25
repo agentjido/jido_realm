@@ -29,7 +29,7 @@ defmodule Jido.Shell.PublicAPITest do
     @spec run_all(session(), [String.t()], keyword()) :: [{String.t(), result()}]
     @spec state(session()) ::
             {:error, Jido.Shell.Error.t()} | {:ok, Jido.Shell.ShellSession.State.t()}
-    @spec stop(session()) :: :ok | {:error, :not_found}
+    @spec stop(session()) :: :ok | {:error, Jido.Shell.Error.t()}
     @spec write_file(session(), String.t(), binary()) :: :ok | {:error, Jido.Shell.Error.t()}
     @type result() :: {:error, Jido.Shell.Error.t()} | {:ok, String.t()}
     @type session() :: String.t() | pid()
@@ -50,10 +50,8 @@ defmodule Jido.Shell.PublicAPITest do
     @type exec_opts() :: [
             dir: String.t(),
             env: %{optional(String.t()) => String.t()},
-            timeout: pos_integer(),
-            output_limit: pos_integer(),
             execution_context: map(),
-            session_state: Jido.Shell.ShellSession.State.t()
+            limits: Jido.Shell.Limits.t()
           ]
     @type state() :: term()
   end
@@ -250,23 +248,13 @@ defmodule Jido.Shell.PublicAPITest do
             {:error, term()} | {:ok, String.t()}
   end
 
-  public_api Jido.Shell.Guardrails do
-    @function check: 0
-    @function check: 1
-    @spec check(String.t(), options()) :: :ok | {:error, [violation()]}
-    @spec configured_rules() :: [module()]
-    @spec default_rules() :: [module()]
-    @spec format_violations([violation()]) :: String.t()
-    @type option() :: {:rules, [module()]}
-    @type options() :: [option()]
-    @type violation() ::
-            {:collapsed_namespace_module,
-             %{path: String.t(), line: pos_integer(), module: String.t()}}
-            | {:legacy_layout_path, %{path: String.t()}}
-  end
-
-  public_api Jido.Shell.Guardrails.Rule do
-    @callback check(project_root :: String.t()) :: :ok | [Jido.Shell.Guardrails.violation()]
+  public_api Jido.Shell.Limits do
+    @struct max_output_bytes: :optional, max_runtime_ms: :optional
+    @spec from_context(keyword() | map()) :: t()
+    @type t() :: %Jido.Shell.Limits{
+            max_output_bytes: pos_integer() | nil,
+            max_runtime_ms: pos_integer() | nil
+          }
   end
 
   public_api Jido.Shell.Sandbox.Bash do
@@ -274,9 +262,7 @@ defmodule Jido.Shell.PublicAPITest do
             execute_result()
     @spec statements(String.t()) :: [String.t()]
     @type execute_result() ::
-            {:error, Jido.Shell.Error.t()}
-            | {:error, term()}
-            | {:ok, Jido.Shell.ShellSession.State.t()}
+            {:error, Jido.Shell.Error.t()} | {:ok, Jido.Shell.ShellSession.State.t()}
   end
 
   public_api Jido.Shell.Sandbox.NetworkPolicy do
@@ -431,5 +417,22 @@ defmodule Jido.Shell.PublicAPITest do
   end
 
   public_api Mix.Tasks.JidoShell.Guardrails do
+    @function check: 0
+    @function check: 1
+    @spec check(String.t(), options()) :: :ok | {:error, [violation()]}
+    @spec configured_rules() :: [module()]
+    @spec default_rules() :: [module()]
+    @spec format_violations([violation()]) :: String.t()
+    @type option() :: {:rules, [module()]}
+    @type options() :: [option()]
+    @type violation() ::
+            {:collapsed_namespace_module,
+             %{path: String.t(), line: pos_integer(), module: String.t()}}
+            | {:legacy_layout_path, %{path: String.t()}}
+  end
+
+  public_api Mix.Tasks.JidoShell.Guardrails.Rule do
+    @callback check(project_root :: String.t()) ::
+                :ok | [Mix.Tasks.JidoShell.Guardrails.violation()]
   end
 end

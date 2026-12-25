@@ -11,7 +11,7 @@ defmodule Jido.Shell.Sandbox.Bash do
   alias Jido.Shell.Sandbox.NetworkPolicy
   alias Jido.Shell.ShellSession.State
 
-  @type execute_result :: {:ok, State.t()} | {:error, Jido.Shell.Error.t()} | {:error, term()}
+  @type execute_result :: {:ok, State.t()} | {:error, Jido.Shell.Error.t()}
 
   @doc """
   Executes a script in the current session context.

@@ -10,6 +10,9 @@ mix jido_shell.guardrails
 
 `mix quality` runs this task automatically.
 
+The guardrails are a development check, not runtime API. Their modules live
+under the task, in `Mix.Tasks.JidoShell.Guardrails`.
+
 ## Current Conventions
 
 Guardrails currently enforce:
@@ -21,18 +24,18 @@ Guardrails currently enforce:
 
 When conventions evolve, update guardrails and tests in the same PR.
 
-1. Add a rule module implementing `Jido.Shell.Guardrails.Rule`.
-2. Return `:ok` or a list of `Jido.Shell.Guardrails.violation()` tuples from `check/1`.
+1. Add a rule module implementing `Mix.Tasks.JidoShell.Guardrails.Rule`.
+2. Return `:ok` or a list of `Mix.Tasks.JidoShell.Guardrails.violation()` tuples from `check/1`.
 3. Register the rule by either:
-4. Adding it to `Jido.Shell.Guardrails.default_rules/0`.
+4. Adding it to `Mix.Tasks.JidoShell.Guardrails.default_rules/0`.
 5. Configuring it via `config :jido_realm, :guardrail_rules, [MyRule]`.
 6. Add tests showing both pass and fail behavior for the new convention.
 
 Example:
 
 ```elixir
-defmodule Jido.Shell.Guardrails.Rules.MyConvention do
-  @behaviour Jido.Shell.Guardrails.Rule
+defmodule Mix.Tasks.JidoShell.Guardrails.Rules.MyConvention do
+  @behaviour Mix.Tasks.JidoShell.Guardrails.Rule
 
   @impl true
   def check(project_root) do

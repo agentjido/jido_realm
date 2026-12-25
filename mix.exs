@@ -240,7 +240,8 @@ defmodule Jido.Realm.MixProject do
           Mix.Tasks.JidoRealm.Doctor,
           Mix.Tasks.JidoRealm.Install,
           Mix.Tasks.JidoShell,
-          Mix.Tasks.JidoShell.Guardrails
+          Mix.Tasks.JidoShell.Guardrails,
+          Mix.Tasks.JidoShell.Guardrails.Rule
         ],
         Host: [
           Jido.Realm.Host,

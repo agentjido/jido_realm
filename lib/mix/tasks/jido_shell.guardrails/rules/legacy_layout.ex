@@ -1,6 +1,6 @@
-defmodule Jido.Shell.Guardrails.Rules.LegacyLayout do
+defmodule Mix.Tasks.JidoShell.Guardrails.Rules.LegacyLayout do
   @moduledoc false
-  @behaviour Jido.Shell.Guardrails.Rule
+  @behaviour Mix.Tasks.JidoShell.Guardrails.Rule
 
   @impl true
   def check(project_root) do

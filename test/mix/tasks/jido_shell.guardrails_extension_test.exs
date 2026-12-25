@@ -1,11 +1,11 @@
-defmodule Jido.Shell.GuardrailsExtensionTest do
+defmodule Mix.Tasks.JidoShell.GuardrailsExtensionTest do
   use ExUnit.Case, async: false
 
-  alias Jido.Shell.Guardrails
-  alias Jido.Shell.Guardrails.Rules.LegacyLayout
+  alias Mix.Tasks.JidoShell.Guardrails
+  alias Mix.Tasks.JidoShell.Guardrails.Rules.LegacyLayout
 
   defmodule CustomConventionRule do
-    @behaviour Jido.Shell.Guardrails.Rule
+    @behaviour Mix.Tasks.JidoShell.Guardrails.Rule
 
     @impl true
     def check(_project_root) do
