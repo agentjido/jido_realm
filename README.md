@@ -339,8 +339,12 @@ commands = %{
 
 See the [Phoenix and LM Studio example](test/integration/09_model_driven_files/README.md)
 for a host configuration that supplies the Mix dependencies offline.
-The existing entry point, `start_run`, `invoke`, and `coding_run` calls
-use the same execution path.
+The `invoke` and `coding_run` calls use the same execution path. The
+deprecated `run/4,5` and `start_run/4,5` forms also do. Use `exec` with
+`{:entrypoint, runtime, path}`, adding `mode: :background` in place of
+`start_run`. `invoke` returns a host callback's result as
+`{:ok, {:value, value}}`, so an `{:error, reason}` from `invoke` always comes
+from Realm.
 
 ## Publish a saved HTML artifact
 
@@ -411,8 +415,11 @@ its routes. The current adapters support one running service and one
 configured HTTP port per session. A container adapter can reserve loopback
 transport at startup. The gateway controls access to that transport.
 
-The existing preview calls still start a service and return its route in
-one step.
+The preview calls (`start_preview`, `start_checked_preview`, `stop_preview`,
+`share_preview`, and `unshare_preview`) still start a service and return its
+route in one step. They are deprecated in favor of `start_service/4`,
+`expose_port/5`, `close_port/3`, and `stop_service/3`, and will be removed in
+a later release.
 
 ### Trusted native services
 

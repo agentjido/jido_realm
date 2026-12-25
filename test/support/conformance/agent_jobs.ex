@@ -70,11 +70,19 @@ defmodule Jido.Realm.Conformance.AgentJobs do
       with {:ok, commands} <- Realm.commands(context, realm), do: {:ok, %{commands: commands}}
     end
 
-    defp perform(%{job: :invoke, realm: realm, command: command, input: input}, context),
-      do: Realm.invoke(context, realm, command, input)
+    defp perform(%{job: :invoke, realm: realm, command: command, input: input}, context) do
+      case Realm.invoke(context, realm, command, input) do
+        {:ok, {:value, value}} -> value
+        other -> other
+      end
+    end
 
     defp perform(%{job: :start_background, realm: realm, path: path}, context),
-      do: Realm.start_run(context, realm, :lua, path, timeout_ms: 5_000)
+      do:
+        Realm.exec(context, realm, {:entrypoint, :lua, path},
+          timeout_ms: 5_000,
+          mode: :background
+        )
 
     defp perform(%{job: :run_status, realm: realm, id: id}, context),
       do: Realm.run_status(context, realm, id)

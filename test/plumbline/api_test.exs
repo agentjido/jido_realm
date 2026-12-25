@@ -35,7 +35,7 @@ defmodule Jido.Realm.PublicAPITest do
     @spec expose_port(context(), realm(), String.t(), atom(), keyword()) :: route_result()
     @spec file(context(), realm(), atom(), String.t()) :: result()
     @spec file(context(), realm(), atom(), String.t(), term()) :: result() | term()
-    @spec invoke(context(), realm(), atom(), term()) :: term()
+    @spec invoke(context(), realm(), atom(), term()) :: {:ok, {:value, term()}} | result()
     @spec move(context(), {realm(), String.t()}, {realm(), String.t()}) ::
             {:error, term()} | {:ok, %{path: String.t()}}
     @spec open(context(), realm()) :: {:error, term()} | {:ok, Jido.Realm.Session.info()}
