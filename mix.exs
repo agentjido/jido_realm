@@ -98,7 +98,7 @@ defmodule Jido.Realm.MixProject do
       {:jido, "~> 3.0.0-beta.3"},
       {:sprites, "~> 0.2.4"},
       # Sprites 0.2.4 caps Cowlib at 2.19. Keep the override for security fixes.
-      {:cowlib, "~> 2.23.0", override: true},
+      {:cowlib, "~> 2.24.0", override: true},
 
       # Dev/Test
       {:plumbline, "1.0.0-rc.1", only: plumbline_envs(), runtime: false},
