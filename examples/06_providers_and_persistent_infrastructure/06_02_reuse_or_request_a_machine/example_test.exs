@@ -202,13 +202,15 @@ defmodule Jido.Realm.Host.Examples.PersistentMachineTest do
     send(owner, :stop)
     assert_receive {:DOWN, ^monitor, :process, ^owner, :normal}
 
+    # Owner exit starts an asynchronous close. Work is refused while `info`
+    # reports `:closing`; `info` reports `:closed` only after the lease is released.
     await(
-      fn ->
-        match?({:error, %Error{code: :closed}}, Host.read(workspace, "saved-on-machine.txt"))
-      end,
-      "The old handle still has access after the owner exited",
+      fn -> match?({:error, %Error{code: :closed}}, Host.info(workspace)) end,
+      "The old handle did not finish releasing its lease after the owner exited",
       4_000
     )
+
+    assert {:error, %Error{code: :closed}} = Host.read(workspace, "saved-on-machine.txt")
 
     with_workspace(reference, fn reopened ->
       assert {:ok, @report} = Host.read(reopened, "saved-on-machine.txt")
