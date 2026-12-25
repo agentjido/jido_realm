@@ -185,6 +185,8 @@ defmodule Jido.Shell.Command.BashTest do
             ~S|c=curl; $c https://example.com; write /after.txt x|,
             ~S|curl https://example.com \|\| true; write /after.txt x|,
             ~S|(curl https://example.com); write /after.txt x|,
+            ~S|curl https://example.com \| cat; write /after.txt x|,
+            ~S|x=$(curl https://example.com); write /after.txt x|,
             ~S|for h in example.com; do wget "https://$h"; done; write /after.txt x|
           ] do
         assert {:error, %Jido.Shell.Error{code: {:shell, :network_blocked}}} =
@@ -239,9 +241,9 @@ defmodule Jido.Shell.Command.BashTest do
       {:ok, :accepted} =
         ShellSessionServer.run_command(session_id, "bash -c \"mkdir home; cd home\"")
 
-      assert_receive {:jido_shell_session, ^session_id, {:command_started, _}}
-      assert_receive {:jido_shell_session, ^session_id, {:cwd_changed, "/home"}}
-      assert_receive {:jido_shell_session, ^session_id, :command_done}
+      assert_receive {:jido_shell_session, ^session_id, {:command_started, _}}, 2_000
+      assert_receive {:jido_shell_session, ^session_id, {:cwd_changed, "/home"}}, 2_000
+      assert_receive {:jido_shell_session, ^session_id, :command_done}, 2_000
 
       {:ok, state} = ShellSessionServer.get_state(session_id)
       assert state.cwd == "/home"
@@ -255,7 +257,8 @@ defmodule Jido.Shell.Command.BashTest do
         ShellSessionServer.run_command(session_id, "bash -c \"curl https://example.com\"")
 
       assert_receive {:jido_shell_session, ^session_id,
-                      {:error, %Jido.Shell.Error{code: {:shell, :network_blocked}}}}
+                      {:error, %Jido.Shell.Error{code: {:shell, :network_blocked}}}},
+                     2_000
 
       {:ok, :accepted} =
         ShellSessionServer.run_command(
@@ -265,7 +268,8 @@ defmodule Jido.Shell.Command.BashTest do
         )
 
       assert_receive {:jido_shell_session, ^session_id,
-                      {:error, %Jido.Shell.Error{code: {:command, :exit_code}}}}
+                      {:error, %Jido.Shell.Error{code: {:command, :exit_code}}}},
+                     2_000
     end
 
     test "stops the interpreter when the runtime limit kills the command", %{

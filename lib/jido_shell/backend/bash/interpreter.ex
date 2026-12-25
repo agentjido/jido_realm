@@ -148,11 +148,18 @@ defmodule Jido.Shell.Backend.Bash.Interpreter do
 
       {:error, error} ->
         if owner, do: send(owner, {key, {:policy_violation, error}})
+        stop_script()
         {:error, error}
     end
   end
 
   def network_check(_filesystem, line), do: NetworkPolicy.enforce(line, %{})
+
+  # Interop handlers, subshells, and pipelines run in the script's execution
+  # task, which checks for `{:cancel, signal}` before each statement. Queuing
+  # one stops the script before anything after the blocked command runs, as
+  # if the session had been signalled. The owner's cancel covers the rest.
+  defp stop_script, do: send(self(), {:cancel, :sigint})
 
   defp await(exec, run) do
     %{output: output, key: key} = run
