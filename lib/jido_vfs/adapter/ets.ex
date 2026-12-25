@@ -154,7 +154,7 @@ defmodule Jido.VFS.Adapter.ETS do
   end
 
   @impl Jido.VFS.Adapter
-  def read(config, path) do
+  def read(config, path, _opts) do
     call_server(config, {:read, path})
   end
 
@@ -165,7 +165,7 @@ defmodule Jido.VFS.Adapter.ETS do
   end
 
   @impl Jido.VFS.Adapter
-  def delete(config, path) do
+  def delete(config, path, _opts) do
     call_server(config, {:delete, path})
   end
 
@@ -184,7 +184,7 @@ defmodule Jido.VFS.Adapter.ETS do
     if source_config.name == destination_config.name do
       call_server(source_config, {:copy, source, destination, opts})
     else
-      with {:ok, contents} <- read(source_config, source) do
+      with {:ok, contents} <- read(source_config, source, []) do
         write(destination_config, destination, contents, opts)
       end
     end
@@ -192,12 +192,12 @@ defmodule Jido.VFS.Adapter.ETS do
 
   # File Status Operations
   @impl Jido.VFS.Adapter
-  def file_exists(config, path) do
+  def file_exists(config, path, _opts) do
     call_server(config, {:file_exists, path})
   end
 
   @impl Jido.VFS.Adapter
-  def list_contents(config, path) do
+  def list_contents(config, path, _opts) do
     call_server(config, {:list_contents, path})
   end
 

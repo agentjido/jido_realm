@@ -112,7 +112,7 @@ defmodule Jido.VFS.Adapter.LocalTest do
 
       :ok = File.write(Path.join(prefix, "test.txt"), "Hello World")
 
-      assert {:ok, "Hello World"} = Jido.VFS.Adapter.Local.read(config, "test.txt")
+      assert {:ok, "Hello World"} = Jido.VFS.Adapter.Local.read(config, "test.txt", [])
     end
 
     test "stream options", %{tmp_dir: prefix} do
@@ -154,7 +154,7 @@ defmodule Jido.VFS.Adapter.LocalTest do
 
       :ok = File.write(Path.join(prefix, "test.txt"), "Hello World")
 
-      assert :ok = Jido.VFS.Adapter.Local.delete(config, "test.txt")
+      assert :ok = Jido.VFS.Adapter.Local.delete(config, "test.txt", [])
 
       assert {:error, :enoent} = File.read(Path.join(prefix, "folder/test.txt"))
     end
@@ -162,7 +162,7 @@ defmodule Jido.VFS.Adapter.LocalTest do
     test "successful even if no file to delete", %{tmp_dir: prefix} do
       {_, config} = Jido.VFS.Adapter.Local.configure(prefix: prefix)
 
-      assert :ok = Jido.VFS.Adapter.Local.delete(config, "test.txt")
+      assert :ok = Jido.VFS.Adapter.Local.delete(config, "test.txt", [])
 
       assert {:error, :enoent} = File.read(Path.join(prefix, "folder/test.txt"))
     end

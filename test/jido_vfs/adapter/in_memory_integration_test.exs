@@ -535,12 +535,12 @@ defmodule Jido.VFS.Adapter.InMemoryIntegrationTest do
     test "append to existing file", %{config: config} do
       Jido.VFS.Adapter.InMemory.write(config, "append.txt", "abc", [])
       assert :ok = Jido.VFS.Adapter.InMemory.append(config, "append.txt", "def", [])
-      assert {:ok, "abcdef"} = Jido.VFS.Adapter.InMemory.read(config, "append.txt")
+      assert {:ok, "abcdef"} = Jido.VFS.Adapter.InMemory.read(config, "append.txt", [])
     end
 
     test "append creates new file", %{config: config} do
       assert :ok = Jido.VFS.Adapter.InMemory.append(config, "new_append.txt", "content", [])
-      assert {:ok, "content"} = Jido.VFS.Adapter.InMemory.read(config, "new_append.txt")
+      assert {:ok, "content"} = Jido.VFS.Adapter.InMemory.read(config, "new_append.txt", [])
     end
 
     test "append with directory creation", %{config: config} do
@@ -549,7 +549,7 @@ defmodule Jido.VFS.Adapter.InMemoryIntegrationTest do
                  directory_visibility: :private
                )
 
-      assert {:ok, "content"} = Jido.VFS.Adapter.InMemory.read(config, "nested/append.txt")
+      assert {:ok, "content"} = Jido.VFS.Adapter.InMemory.read(config, "nested/append.txt", [])
     end
 
     test "multiple appends", %{config: config} do
@@ -557,7 +557,7 @@ defmodule Jido.VFS.Adapter.InMemoryIntegrationTest do
       Jido.VFS.Adapter.InMemory.append(config, "multi.txt", "a", [])
       Jido.VFS.Adapter.InMemory.append(config, "multi.txt", "b", [])
       Jido.VFS.Adapter.InMemory.append(config, "multi.txt", "c", [])
-      assert {:ok, "abc"} = Jido.VFS.Adapter.InMemory.read(config, "multi.txt")
+      assert {:ok, "abc"} = Jido.VFS.Adapter.InMemory.read(config, "multi.txt", [])
     end
 
     test "append updates mtime", %{config: config} do
@@ -576,14 +576,14 @@ defmodule Jido.VFS.Adapter.InMemoryIntegrationTest do
     test "truncate to zero", %{config: config} do
       Jido.VFS.Adapter.InMemory.write(config, "truncate.txt", "abcdef", [])
       assert :ok = Jido.VFS.Adapter.InMemory.truncate(config, "truncate.txt", 0)
-      assert {:ok, ""} = Jido.VFS.Adapter.InMemory.read(config, "truncate.txt")
+      assert {:ok, ""} = Jido.VFS.Adapter.InMemory.read(config, "truncate.txt", [])
     end
 
     test "truncate to smaller size", %{config: config} do
       Jido.VFS.Adapter.InMemory.write(config, "truncate_small.txt", "abcdef", [])
       assert :ok = Jido.VFS.Adapter.InMemory.truncate(config, "truncate_small.txt", 3)
 
-      {:ok, content} = Jido.VFS.Adapter.InMemory.read(config, "truncate_small.txt")
+      {:ok, content} = Jido.VFS.Adapter.InMemory.read(config, "truncate_small.txt", [])
       assert content == "abc"
     end
 
@@ -591,7 +591,7 @@ defmodule Jido.VFS.Adapter.InMemoryIntegrationTest do
       Jido.VFS.Adapter.InMemory.write(config, "truncate_large.txt", "abc", [])
       assert :ok = Jido.VFS.Adapter.InMemory.truncate(config, "truncate_large.txt", 10)
 
-      assert {:ok, content} = Jido.VFS.Adapter.InMemory.read(config, "truncate_large.txt")
+      assert {:ok, content} = Jido.VFS.Adapter.InMemory.read(config, "truncate_large.txt", [])
       assert byte_size(content) == 10
       assert content == "abc" <> :binary.copy(<<0>>, 7)
     end
@@ -599,7 +599,7 @@ defmodule Jido.VFS.Adapter.InMemoryIntegrationTest do
     test "truncate to same size is idempotent", %{config: config} do
       Jido.VFS.Adapter.InMemory.write(config, "same_size.txt", "hello", [])
       assert :ok = Jido.VFS.Adapter.InMemory.truncate(config, "same_size.txt", 5)
-      assert {:ok, "hello"} = Jido.VFS.Adapter.InMemory.read(config, "same_size.txt")
+      assert {:ok, "hello"} = Jido.VFS.Adapter.InMemory.read(config, "same_size.txt", [])
     end
 
     test "truncate missing file", %{config: config} do
@@ -683,7 +683,7 @@ defmodule Jido.VFS.Adapter.InMemoryIntegrationTest do
       {:ok, _version_id} =
         Jido.VFS.Adapter.InMemory.write_version(config, "versioned.txt", "Version 1", [])
 
-      assert {:ok, "Version 1"} = Jido.VFS.Adapter.InMemory.read(config, "versioned.txt")
+      assert {:ok, "Version 1"} = Jido.VFS.Adapter.InMemory.read(config, "versioned.txt", [])
     end
 
     test "each write_version generates unique version_id", %{config: config} do
@@ -763,10 +763,10 @@ defmodule Jido.VFS.Adapter.InMemoryIntegrationTest do
       {:ok, v1} = Jido.VFS.Adapter.InMemory.write_version(config, "test.txt", "Version 1", [])
       {:ok, _v2} = Jido.VFS.Adapter.InMemory.write_version(config, "test.txt", "Version 2", [])
 
-      assert {:ok, "Version 2"} = Jido.VFS.Adapter.InMemory.read(config, "test.txt")
+      assert {:ok, "Version 2"} = Jido.VFS.Adapter.InMemory.read(config, "test.txt", [])
 
       assert :ok = Jido.VFS.Adapter.InMemory.restore_version(config, "test.txt", v1)
-      assert {:ok, "Version 1"} = Jido.VFS.Adapter.InMemory.read(config, "test.txt")
+      assert {:ok, "Version 1"} = Jido.VFS.Adapter.InMemory.read(config, "test.txt", [])
     end
 
     test "restore_version returns error for invalid version_id", %{config: config} do
@@ -794,7 +794,7 @@ defmodule Jido.VFS.Adapter.InMemoryIntegrationTest do
       {:ok, _v2} = Jido.VFS.Adapter.InMemory.write_version(config, "binary.bin", "replaced", [])
 
       :ok = Jido.VFS.Adapter.InMemory.restore_version(config, "binary.bin", v1)
-      assert {:ok, ^content} = Jido.VFS.Adapter.InMemory.read(config, "binary.bin")
+      assert {:ok, ^content} = Jido.VFS.Adapter.InMemory.read(config, "binary.bin", [])
     end
   end
 
@@ -824,7 +824,7 @@ defmodule Jido.VFS.Adapter.InMemoryIntegrationTest do
 
       :ok = Jido.VFS.Adapter.InMemory.delete_version(config, "test.txt", v1)
 
-      assert {:ok, "Version 2"} = Jido.VFS.Adapter.InMemory.read(config, "test.txt")
+      assert {:ok, "Version 2"} = Jido.VFS.Adapter.InMemory.read(config, "test.txt", [])
     end
 
     test "delete all versions", %{config: config} do
@@ -1012,7 +1012,7 @@ defmodule Jido.VFS.Adapter.InMemoryIntegrationTest do
       results = Task.await_many(tasks)
       assert Enum.all?(results, &(&1 == :ok))
 
-      {:ok, content} = Jido.VFS.Adapter.InMemory.read(config, "concurrent_append.txt")
+      {:ok, content} = Jido.VFS.Adapter.InMemory.read(config, "concurrent_append.txt", [])
       assert String.length(content) == 10 or String.length(content) == 11
     end
   end

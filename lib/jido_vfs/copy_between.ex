@@ -109,7 +109,7 @@ defmodule Jido.VFS.CopyBetween do
         {:error, reason} -> copy_side_error(:source, source_path, reason)
       end
     else
-      case Jido.VFS.read(source_filesystem, source_path) do
+      case Jido.VFS.read(source_filesystem, source_path, copy_between_runtime_opts(opts)) do
         {:ok, contents} -> {:ok, chunk(contents, chunk_size)}
         {:error, reason} -> copy_side_error(:source, source_path, reason)
       end
@@ -154,7 +154,7 @@ defmodule Jido.VFS.CopyBetween do
           copy_side_error(:destination, destination_path, %{kind: kind, reason: reason})
       end
 
-    if result != :ok, do: discard_write_target(destination_filesystem, target)
+    if result != :ok, do: discard_write_target(destination_filesystem, target, adapter_opts)
     result
   end
 
@@ -191,10 +191,10 @@ defmodule Jido.VFS.CopyBetween do
     end
   end
 
-  defp discard_write_target(_destination_filesystem, :buffered), do: :ok
+  defp discard_write_target(_destination_filesystem, :buffered, _opts), do: :ok
 
-  defp discard_write_target(destination_filesystem, {:staged, staging_path}) do
-    Jido.VFS.delete(destination_filesystem, staging_path)
+  defp discard_write_target(destination_filesystem, {:staged, staging_path}, opts) do
+    Jido.VFS.delete(destination_filesystem, staging_path, opts)
     :ok
   rescue
     _ -> :ok
@@ -411,7 +411,8 @@ defmodule Jido.VFS.CopyBetween do
           copy_side_error(:source, source_path, reason)
       end
     else
-      with {:ok, contents} <- Jido.VFS.read(source_filesystem, source_path),
+      with {:ok, contents} <-
+             Jido.VFS.read(source_filesystem, source_path, copy_between_runtime_opts(opts)),
            :ok <- File.write(temp_path, contents) do
         :ok
       else

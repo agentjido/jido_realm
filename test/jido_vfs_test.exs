@@ -59,7 +59,7 @@ defmodule JidoVFSTest do
           &Map.update(&1, path, IO.iodata_to_binary(contents), fn old -> old <> contents end)
         )
 
-    def read(%{agent: agent}, path), do: Agent.get(agent, &Map.fetch(&1, path))
+    def read(%{agent: agent}, path, _opts), do: Agent.get(agent, &Map.fetch(&1, path))
   end
 
   defmodule CopyOptionCheckingAdapter do
@@ -82,21 +82,21 @@ defmodule JidoVFSTest do
 
     def write(_config, _path, _contents, _opts), do: :ok
     def write_stream(_config, _path, _opts), do: unsupported(:write_stream)
-    def read(%{content: content}, _path), do: {:ok, content}
+    def read(%{content: content}, _path, _opts), do: {:ok, content}
 
-    def read(_config, _path),
+    def read(_config, _path, _opts),
       do: {:error, Jido.VFS.Errors.FileNotFound.exception(file_path: "missing")}
 
     def read_stream(_config, _path, _opts), do: unsupported(:read_stream)
-    def delete(_config, _path), do: :ok
+    def delete(_config, _path, _opts), do: :ok
     def move(_config, _source, _destination, _opts), do: :ok
     def copy(_config, _source, _destination, _opts), do: :ok
 
     def copy(_source_config, _source, _destination_config, _destination, _opts),
       do: unsupported(:copy_between)
 
-    def file_exists(_config, _path), do: {:ok, :missing}
-    def list_contents(_config, _path), do: {:ok, []}
+    def file_exists(_config, _path, _opts), do: {:ok, :missing}
+    def list_contents(_config, _path, _opts), do: {:ok, []}
     def create_directory(_config, _path, _opts), do: :ok
     def delete_directory(_config, _path, _opts), do: :ok
     def clear(_config), do: :ok

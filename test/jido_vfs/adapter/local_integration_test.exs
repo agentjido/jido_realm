@@ -453,12 +453,12 @@ defmodule Jido.VFS.Adapter.LocalIntegrationTest do
     test "append to existing file", %{config: config} do
       Jido.VFS.Adapter.Local.write(config, "append.txt", "abc", [])
       assert :ok = Jido.VFS.Adapter.Local.append(config, "append.txt", "def", [])
-      assert {:ok, "abcdef"} = Jido.VFS.Adapter.Local.read(config, "append.txt")
+      assert {:ok, "abcdef"} = Jido.VFS.Adapter.Local.read(config, "append.txt", [])
     end
 
     test "append creates new file", %{config: config} do
       assert :ok = Jido.VFS.Adapter.Local.append(config, "new_append.txt", "content", [])
-      assert {:ok, "content"} = Jido.VFS.Adapter.Local.read(config, "new_append.txt")
+      assert {:ok, "content"} = Jido.VFS.Adapter.Local.read(config, "new_append.txt", [])
     end
 
     test "append with directory creation", %{config: config} do
@@ -467,7 +467,7 @@ defmodule Jido.VFS.Adapter.LocalIntegrationTest do
                  directory_visibility: :private
                )
 
-      assert {:ok, "content"} = Jido.VFS.Adapter.Local.read(config, "nested/append.txt")
+      assert {:ok, "content"} = Jido.VFS.Adapter.Local.read(config, "nested/append.txt", [])
     end
 
     test "multiple appends", %{config: config} do
@@ -475,7 +475,7 @@ defmodule Jido.VFS.Adapter.LocalIntegrationTest do
       Jido.VFS.Adapter.Local.append(config, "multi.txt", "a", [])
       Jido.VFS.Adapter.Local.append(config, "multi.txt", "b", [])
       Jido.VFS.Adapter.Local.append(config, "multi.txt", "c", [])
-      assert {:ok, "abc"} = Jido.VFS.Adapter.Local.read(config, "multi.txt")
+      assert {:ok, "abc"} = Jido.VFS.Adapter.Local.read(config, "multi.txt", [])
     end
   end
 
@@ -483,14 +483,14 @@ defmodule Jido.VFS.Adapter.LocalIntegrationTest do
     test "truncate to zero", %{config: config} do
       Jido.VFS.Adapter.Local.write(config, "truncate.txt", "abcdef", [])
       assert :ok = Jido.VFS.Adapter.Local.truncate(config, "truncate.txt", 0)
-      assert {:ok, ""} = Jido.VFS.Adapter.Local.read(config, "truncate.txt")
+      assert {:ok, ""} = Jido.VFS.Adapter.Local.read(config, "truncate.txt", [])
     end
 
     test "truncate to smaller size", %{config: config} do
       Jido.VFS.Adapter.Local.write(config, "truncate_small.txt", "abcdef", [])
       assert :ok = Jido.VFS.Adapter.Local.truncate(config, "truncate_small.txt", 3)
 
-      {:ok, content} = Jido.VFS.Adapter.Local.read(config, "truncate_small.txt")
+      {:ok, content} = Jido.VFS.Adapter.Local.read(config, "truncate_small.txt", [])
       assert byte_size(content) == 3
     end
 
@@ -498,7 +498,7 @@ defmodule Jido.VFS.Adapter.LocalIntegrationTest do
       Jido.VFS.Adapter.Local.write(config, "truncate_large.txt", "abc", [])
       assert :ok = Jido.VFS.Adapter.Local.truncate(config, "truncate_large.txt", 10)
 
-      assert {:ok, content} = Jido.VFS.Adapter.Local.read(config, "truncate_large.txt")
+      assert {:ok, content} = Jido.VFS.Adapter.Local.read(config, "truncate_large.txt", [])
       assert byte_size(content) == 10
     end
 

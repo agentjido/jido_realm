@@ -199,7 +199,7 @@ defmodule Jido.VFS.Adapter.Sprite do
   end
 
   @impl Jido.VFS.Adapter
-  def read(%Config{} = config, path) do
+  def read(%Config{} = config, path, _opts) do
     target = full_path(config, path)
 
     case config.encoding do
@@ -219,7 +219,7 @@ defmodule Jido.VFS.Adapter.Sprite do
   def read_stream(%Config{} = config, path, opts) do
     chunk_size = normalize_chunk_size(Keyword.get(opts, :chunk_size, 1024))
 
-    case read(config, path) do
+    case read(config, path, []) do
       {:ok, content} ->
         chunks =
           if chunk_size == :line do
@@ -236,7 +236,7 @@ defmodule Jido.VFS.Adapter.Sprite do
   end
 
   @impl Jido.VFS.Adapter
-  def delete(%Config{} = config, path) do
+  def delete(%Config{} = config, path, _opts) do
     target = full_path(config, path)
 
     run_ok_command(config, :delete, target, "rm", ["-f", "--", target])
@@ -279,14 +279,14 @@ defmodule Jido.VFS.Adapter.Sprite do
         destination,
         opts
       ) do
-    with {:ok, content} <- read(source_config, source),
+    with {:ok, content} <- read(source_config, source, []),
          :ok <- write(destination_config, destination, content, opts) do
       :ok
     end
   end
 
   @impl Jido.VFS.Adapter
-  def file_exists(%Config{} = config, path) do
+  def file_exists(%Config{} = config, path, _opts) do
     target = full_path(config, path)
 
     case CommandTransport.execute(config, "test", ["-e", target]) do
@@ -310,7 +310,7 @@ defmodule Jido.VFS.Adapter.Sprite do
   end
 
   @impl Jido.VFS.Adapter
-  def list_contents(%Config{} = config, path) do
+  def list_contents(%Config{} = config, path, _opts) do
     target = full_path(config, path)
 
     with {:ok, output} <-
@@ -425,7 +425,7 @@ defmodule Jido.VFS.Adapter.Sprite do
 
     with {:ok, temporary_version} <- create_checkpoint(config, comment: temp_comment),
          :ok <- restore_checkpoint(config, version_id) do
-      read_result = read(config, path)
+      read_result = read(config, path, [])
       restore_result = restore_checkpoint(config, temporary_version)
       _ = maybe_delete_checkpoint(config, temporary_version)
 

@@ -123,13 +123,13 @@ defmodule Jido.VFS do
         :copy_between -> function_exported?(adapter, :copy, 5)
         :write -> function_exported?(adapter, :write, 4)
         :write_stream -> function_exported?(adapter, :write_stream, 3)
-        :read -> function_exported?(adapter, :read, 2)
+        :read -> function_exported?(adapter, :read, 3)
         :read_stream -> function_exported?(adapter, :read_stream, 3)
-        :delete -> function_exported?(adapter, :delete, 2)
+        :delete -> function_exported?(adapter, :delete, 3)
         :move -> function_exported?(adapter, :move, 4)
         :copy -> function_exported?(adapter, :copy, 4)
-        :file_exists -> function_exported?(adapter, :file_exists, 2)
-        :list_contents -> function_exported?(adapter, :list_contents, 2)
+        :file_exists -> function_exported?(adapter, :file_exists, 3)
+        :list_contents -> function_exported?(adapter, :list_contents, 3)
         :create_directory -> function_exported?(adapter, :create_directory, 3)
         :delete_directory -> function_exported?(adapter, :delete_directory, 3)
         :clear -> function_exported?(adapter, :clear, 1)
@@ -333,9 +333,9 @@ defmodule Jido.VFS do
     end
   end
 
-  def read({adapter, config}, path, _opts) do
+  def read({adapter, config}, path, opts) do
     with {:ok, normalized_path} <- Jido.VFS.RelativePath.normalize(path) do
-      adapter_call(adapter, :read, fn -> adapter.read(config, normalized_path) end)
+      adapter_call(adapter, :read, fn -> adapter.read(config, normalized_path, opts) end)
     else
       {:error, reason} -> {:error, convert_path_error(reason, path)}
     end
@@ -407,9 +407,9 @@ defmodule Jido.VFS do
 
   """
   @spec delete(filesystem, Path.t(), keyword()) :: :ok | {:error, term}
-  def delete({adapter, config}, path, _opts \\ []) do
+  def delete({adapter, config}, path, opts \\ []) do
     with {:ok, normalized_path} <- Jido.VFS.RelativePath.normalize(path) do
-      adapter_call(adapter, :delete, fn -> adapter.delete(config, normalized_path) end)
+      adapter_call(adapter, :delete, fn -> adapter.delete(config, normalized_path, opts) end)
     else
       {:error, reason} -> {:error, convert_path_error(reason, path)}
     end
@@ -511,9 +511,11 @@ defmodule Jido.VFS do
 
   """
   @spec file_exists(filesystem, Path.t(), keyword()) :: {:ok, :exists | :missing} | {:error, term}
-  def file_exists({adapter, config}, path, _opts \\ []) do
+  def file_exists({adapter, config}, path, opts \\ []) do
     with {:ok, normalized_path} <- Jido.VFS.RelativePath.normalize(path) do
-      adapter_call(adapter, :file_exists, fn -> adapter.file_exists(config, normalized_path) end)
+      adapter_call(adapter, :file_exists, fn ->
+        adapter.file_exists(config, normalized_path, opts)
+      end)
     else
       {:error, reason} -> {:error, convert_path_error(reason, path)}
     end
@@ -542,10 +544,10 @@ defmodule Jido.VFS do
   """
   @spec list_contents(filesystem, Path.t(), keyword()) ::
           {:ok, [%Jido.VFS.Stat.Dir{} | %Jido.VFS.Stat.File{}]} | {:error, term}
-  def list_contents({adapter, config}, path, _opts \\ []) do
+  def list_contents({adapter, config}, path, opts \\ []) do
     with {:ok, normalized_path} <- Jido.VFS.RelativePath.normalize(path) do
       adapter_call(adapter, :list_contents, fn ->
-        adapter.list_contents(config, normalized_path)
+        adapter.list_contents(config, normalized_path, opts)
       end)
     else
       {:error, reason} -> {:error, convert_path_error(reason, path)}
@@ -892,7 +894,9 @@ defmodule Jido.VFS do
   - `:copy_between_strategy` - `:native | :stream | :tempfile` (default: `:tempfile`)
   - `:copy_between_temp_dir` - temp directory for `:tempfile` strategy (default: `System.tmp_dir!/0`)
   - `:chunk_size` - chunk size for streaming strategies (default: `64 * 1024`)
-  - all other options are forwarded to adapter `read`/`read_stream`/`write`/`write_stream`/`append` calls.
+  - all other options are forwarded to the adapter calls the copy makes: `read` or
+    `read_stream` on the source, and `write`, `write_stream`, `append`, `move` or
+    `delete` on the destination.
 
   ## Examples
 

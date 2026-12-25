@@ -113,24 +113,25 @@ defmodule Jido.VFS.Adapter.SpriteFailuresTest do
           {"unknown failure", Errors.AdapterError}
         ] do
       config = config({message, 2})
-      assert {:error, error} = Sprite.read(config, "file")
+      assert {:error, error} = Sprite.read(config, "file", [])
       assert error.__struct__ == type
-      assert {:error, error} = Sprite.delete(config, "file")
+      assert {:error, error} = Sprite.delete(config, "file", [])
       assert error.__struct__ == type
     end
 
     assert {:error, %Errors.DirectoryNotFound{}} =
-             Sprite.list_contents(config({"no such file", 2}), "dir")
+             Sprite.list_contents(config({"no such file", 2}), "dir", [])
 
     assert {:error, %Errors.PermissionDenied{}} =
-             Sprite.file_exists(config({"permission denied", 1}), "file")
+             Sprite.file_exists(config({"permission denied", 1}), "file", [])
 
-    assert {:error, %Errors.AdapterError{}} = Sprite.file_exists(config({"failure", 2}), "file")
+    assert {:error, %Errors.AdapterError{}} =
+             Sprite.file_exists(config({"failure", 2}), "file", [])
 
     for action <- [
-          &Sprite.read(&1, "file"),
-          &Sprite.delete(&1, "file"),
-          &Sprite.file_exists(&1, "file")
+          &Sprite.read(&1, "file", []),
+          &Sprite.delete(&1, "file", []),
+          &Sprite.file_exists(&1, "file", [])
         ] do
       assert {:error, %Errors.AdapterError{}} = action.(config({:error, :offline}))
     end
@@ -138,14 +139,14 @@ defmodule Jido.VFS.Adapter.SpriteFailuresTest do
 
   test "malformed remote metadata and content are refused" do
     for output <- ["bad", "f\tbad\t1\t644\t/file", "f\t1\tbad\t644\t/file", "f\t1\t1\tbad\t/file"] do
-      assert {:error, %Errors.AdapterError{}} = Sprite.list_contents(config({output, 0}), ".")
+      assert {:error, %Errors.AdapterError{}} = Sprite.list_contents(config({output, 0}), ".", [])
     end
 
     for output <- ["bad", "regular file\tbad\t1\t644", "regular file\t1\t1\tbad"] do
       assert {:error, %Errors.AdapterError{}} = Sprite.stat(config({output, 0}), "file")
     end
 
-    assert {:error, %Errors.AdapterError{}} = Sprite.read(config({"not base64!", 0}), "file")
+    assert {:error, %Errors.AdapterError{}} = Sprite.read(config({"not base64!", 0}), "file", [])
     assert {:ok, :private} = Sprite.visibility(config({"000", 0}), "file")
 
     assert {:error, %Errors.AdapterError{}} =

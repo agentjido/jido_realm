@@ -130,7 +130,7 @@ defmodule Jido.VFS.Adapter.GitHub do
   end
 
   @impl true
-  def read(%__MODULE__{} = config, path) do
+  def read(%__MODULE__{} = config, path, _opts) do
     case Client.get_content(config.client, config.owner, config.repo, path, config.ref) do
       {200, %{"content" => content, "encoding" => "base64"}, _response} ->
         case Base.decode64(content, ignore: :whitespace) do
@@ -189,7 +189,7 @@ defmodule Jido.VFS.Adapter.GitHub do
   end
 
   @impl true
-  def delete(%__MODULE__{} = config, path) do
+  def delete(%__MODULE__{} = config, path, _opts) do
     message = "Delete #{path} via Jido.VFS"
     committer = config.commit_info.committer
     author = config.commit_info.author
@@ -222,22 +222,22 @@ defmodule Jido.VFS.Adapter.GitHub do
 
   @impl true
   def copy(%__MODULE__{} = config, source, destination, opts) do
-    with {:ok, content} <- read(config, source) do
+    with {:ok, content} <- read(config, source, []) do
       write(config, destination, content, opts)
     end
   end
 
   @impl true
   def move(%__MODULE__{} = config, source, destination, opts) do
-    with {:ok, content} <- read(config, source),
+    with {:ok, content} <- read(config, source, []),
          :ok <- write(config, destination, content, opts),
-         :ok <- delete(config, source) do
+         :ok <- delete(config, source, []) do
       :ok
     end
   end
 
   @impl true
-  def list_contents(%__MODULE__{} = config, path \\ "") do
+  def list_contents(%__MODULE__{} = config, path, _opts) do
     # Normalize path - GitHub API expects no leading slash for root
     normalized_path =
       case String.trim_leading(path, "/") do
@@ -270,7 +270,7 @@ defmodule Jido.VFS.Adapter.GitHub do
   end
 
   @impl true
-  def file_exists(%__MODULE__{} = config, path) do
+  def file_exists(%__MODULE__{} = config, path, _opts) do
     case Client.get_content(config.client, config.owner, config.repo, path, config.ref) do
       {200, %{"type" => "file"}, _response} -> {:ok, :exists}
       {200, %{"type" => "dir"}, _response} -> {:ok, :missing}

@@ -65,14 +65,14 @@ defmodule Jido.VFS.Adapter.MetadataContractTest do
       def configure(_opts), do: {__MODULE__, %{}}
       def write(_config, _path, _contents, _opts), do: :ok
       def write_stream(_config, _path, _opts), do: {:ok, []}
-      def read(_config, _path), do: {:ok, ""}
+      def read(_config, _path, _opts), do: {:ok, ""}
       def read_stream(_config, _path, _opts), do: {:ok, []}
-      def delete(_config, _path), do: :ok
+      def delete(_config, _path, _opts), do: :ok
       def move(_config, _source, _destination, _opts), do: :ok
       def copy(_config, _source, _destination, _opts), do: :ok
       def copy(_source_config, _source, _destination_config, _destination, _opts), do: :ok
-      def file_exists(_config, _path), do: {:ok, :missing}
-      def list_contents(_config, _path), do: {:ok, []}
+      def file_exists(_config, _path, _opts), do: {:ok, :missing}
+      def list_contents(_config, _path, _opts), do: {:ok, []}
       def create_directory(_config, _path, _opts), do: :ok
       def delete_directory(_config, _path, _opts), do: :ok
       def clear(_config), do: :ok
