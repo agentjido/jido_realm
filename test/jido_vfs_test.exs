@@ -32,7 +32,10 @@ defmodule JidoVFSTest do
     def revisions(_config, "maps", _opts),
       do:
         {:ok,
-         [%{revision: "abc", timestamp: 86_400}, %{sha: "def", message: "m", author_name: "A"}]}
+         [
+           %{revision: "abc", timestamp: 86_400},
+           %{sha: "def", message: "m", author_name: "A", timestamp: "1970-01-03T00:00:00Z"}
+         ]}
 
     def revisions(_config, "bad_timestamp", _opts), do: {:ok, [%{sha: "x", timestamp: 10 ** 20}]}
   end
@@ -142,8 +145,10 @@ defmodule JidoVFSTest do
     end
 
     test "revisions/3 returns a typed error for an invalid revision timestamp" do
-      assert {:error, %Jido.VFS.Errors.Unknown.Unknown{}} =
-               Jido.VFS.revisions({RevisionMapAdapter, %{}}, "bad_timestamp")
+      assert {:error,
+              %Jido.VFS.Errors.AdapterError{
+                reason: %{operation: :revisions, reason: {:malformed_revision, %{sha: "x"}}}
+              }} = Jido.VFS.revisions({RevisionMapAdapter, %{}}, "bad_timestamp")
     end
 
     test "uses adapter versioning_module callback for commit operations" do

@@ -19,8 +19,22 @@ defmodule Jido.VFS.CopyFailureTest do
     end
   end
 
+  defmodule MovingDestination do
+    def move(config, from, to, opts) do
+      send(config.owner, {:move, from, to, opts})
+      Map.get(config, :move, :ok)
+    end
+
+    def delete(config, path) do
+      send(config.owner, {:delete, path})
+      :ok
+    end
+  end
+
   defmodule AppendingDestination do
     defdelegate write(config, path, bytes, opts), to: Destination
+    defdelegate move(config, from, to, opts), to: MovingDestination
+    defdelegate delete(config, path), to: MovingDestination
 
     def append(config, path, bytes, opts) do
       send(config.owner, {:append, path, bytes, opts})
@@ -30,6 +44,8 @@ defmodule Jido.VFS.CopyFailureTest do
 
   defmodule StreamingDestination do
     defdelegate write(config, path, bytes, opts), to: Destination
+    defdelegate move(config, from, to, opts), to: MovingDestination
+    defdelegate delete(config, path), to: MovingDestination
     def write_stream(config, _, _), do: config.stream
   end
 
@@ -58,9 +74,16 @@ defmodule Jido.VFS.CopyFailureTest do
       destination = {AppendingDestination, %{owner: self()}}
       opts = [copy_between_strategy: strategy, copy_between_temp_dir: directory, chunk_size: 3]
       assert :ok = VFS.copy_between_filesystem({source, "from"}, {destination, "to"}, opts)
-      assert_receive {:write, "to", "", []}
-      assert_receive {:append, "to", "abc", []}
-      assert_receive {:append, "to", "def", []}
+      assert_receive {:write, target, "", []}
+      assert_receive {:append, ^target, "abc", []}
+      assert_receive {:append, ^target, "def", []}
+
+      if strategy == :stream do
+        assert ".to.jido_vfs_copy_" <> _ = target
+        assert_receive {:move, ^target, "to", []}
+      else
+        assert target == "to"
+      end
 
       assert {:error, %Errors.Unknown.Unknown{}} =
                VFS.copy_between_filesystem(
@@ -68,6 +91,12 @@ defmodule Jido.VFS.CopyFailureTest do
                  {{AppendingDestination, %{owner: self(), append: {:error, :full}}}, "to"},
                  opts
                )
+
+      if strategy == :stream do
+        assert_receive {:write, staging, "", []}
+        assert_receive {:delete, ^staging}
+        refute_receive {:move, _, _, _}
+      end
 
       assert File.ls!(directory) == []
     end
@@ -187,6 +216,48 @@ defmodule Jido.VFS.CopyFailureTest do
                  {destination, "to"},
                  copy_between_strategy: :stream
                )
+
+      refute_receive {:write, "to", _, _}
+      refute_receive {:append, "to", _, _}
+      refute_receive {:move, _, _, _}
+    end
+  end
+
+  @tag :tmp_dir
+  test "a failed stream copy leaves an existing destination unchanged", %{tmp_dir: directory} do
+    in_memory = VFS.Adapter.InMemory.configure(name: :"stream_copy_#{System.unique_integer()}")
+    start_supervised!({VFS.Adapter.InMemory, in_memory})
+
+    for destination <- [VFS.Adapter.Local.configure(prefix: directory), in_memory] do
+      :ok = VFS.write(destination, "dir/to.txt", "old")
+
+      failing =
+        Stream.map(["new-", "bytes"], fn
+          "bytes" -> raise "read failed"
+          chunk -> chunk
+        end)
+
+      assert {:error, %Errors.AdapterError{reason: %{side: :source}}} =
+               VFS.copy_between_filesystem(
+                 {{StreamingSource, {:ok, failing}}, "from"},
+                 {destination, "dir/to.txt"},
+                 copy_between_strategy: :stream,
+                 chunk_size: 4
+               )
+
+      assert {:ok, "old"} = VFS.read(destination, "dir/to.txt")
+      assert {:ok, [%{name: "to.txt"}]} = VFS.list_contents(destination, "dir")
+
+      assert :ok =
+               VFS.copy_between_filesystem(
+                 {{StreamingSource, {:ok, ["new-", "bytes"]}}, "from"},
+                 {destination, "dir/to.txt"},
+                 copy_between_strategy: :stream,
+                 chunk_size: 4
+               )
+
+      assert {:ok, "new-bytes"} = VFS.read(destination, "dir/to.txt")
+      assert {:ok, [%{name: "to.txt"}]} = VFS.list_contents(destination, "dir")
     end
   end
 end

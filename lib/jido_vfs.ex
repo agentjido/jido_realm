@@ -879,6 +879,10 @@ defmodule Jido.VFS do
 
   - `:native` - use adapter-native cross-filesystem copy only (`copy/5`).
   - `:stream` - stream chunks from source to destination without local temp files.
+    Chunks go to a hidden staging file beside the destination, which a `move`
+    then puts in place. A destination that cannot `move` receives the contents
+    in one write after the whole source is read. Either way, a failed copy
+    leaves an existing destination unchanged.
   - `:tempfile` - spool through a local temp file.
 
   The default strategy is `:tempfile`.
@@ -1008,58 +1012,69 @@ defmodule Jido.VFS do
 
   defp do_chunk(binary, _size), do: [binary]
 
-  defp normalize_revision_result({:ok, revisions}) when is_list(revisions) do
-    {:ok, Enum.map(revisions, &to_revision_struct/1)}
+  defp normalize_revision_result({:ok, revisions}, adapter) when is_list(revisions) do
+    Enum.reduce_while(revisions, {:ok, []}, fn entry, {:ok, acc} ->
+      case to_revision_struct(entry) do
+        {:ok, revision} -> {:cont, {:ok, [revision | acc]}}
+        :error -> {:halt, malformed_revision(adapter, entry)}
+      end
+    end)
+    |> case do
+      {:ok, revisions} -> {:ok, Enum.reverse(revisions)}
+      error -> error
+    end
   end
 
-  defp normalize_revision_result(other), do: other
+  defp normalize_revision_result(other, _adapter), do: other
 
-  defp to_revision_struct(%Jido.VFS.Revision{} = revision), do: revision
-
-  defp to_revision_struct(%{revision: revision} = revision_map) do
-    %Jido.VFS.Revision{
-      sha: to_string(revision),
-      author_name: Map.get(revision_map, :author_name, "Unknown"),
-      author_email: Map.get(revision_map, :author_email, "unknown@jido.vfs.local"),
-      message: Map.get(revision_map, :message, ""),
-      timestamp: normalize_revision_timestamp(Map.get(revision_map, :timestamp))
-    }
+  defp malformed_revision(adapter, entry) do
+    {:error,
+     Errors.AdapterError.exception(
+       adapter: adapter,
+       reason: %{operation: :revisions, reason: {:malformed_revision, entry}}
+     )}
   end
 
-  defp to_revision_struct(%{sha: sha} = revision_map) do
-    %Jido.VFS.Revision{
-      sha: to_string(sha),
-      author_name: Map.get(revision_map, :author_name, "Unknown"),
-      author_email: Map.get(revision_map, :author_email, "unknown@jido.vfs.local"),
-      message: Map.get(revision_map, :message, ""),
-      timestamp: normalize_revision_timestamp(Map.get(revision_map, :timestamp))
-    }
+  defp to_revision_struct(%Jido.VFS.Revision{} = revision), do: {:ok, revision}
+
+  defp to_revision_struct(%{revision: sha} = revision_map) when not is_nil(sha),
+    do: revision_from_map(sha, revision_map)
+
+  defp to_revision_struct(%{sha: sha} = revision_map) when not is_nil(sha),
+    do: revision_from_map(sha, revision_map)
+
+  defp to_revision_struct(_other), do: :error
+
+  defp revision_from_map(sha, revision_map) do
+    with {:ok, timestamp} <- normalize_revision_timestamp(Map.get(revision_map, :timestamp)) do
+      {:ok,
+       %Jido.VFS.Revision{
+         sha: to_string(sha),
+         author_name: Map.get(revision_map, :author_name, "Unknown"),
+         author_email: Map.get(revision_map, :author_email, "unknown@jido.vfs.local"),
+         message: Map.get(revision_map, :message, ""),
+         timestamp: timestamp
+       }}
+    end
   end
 
-  defp to_revision_struct(other) do
-    %Jido.VFS.Revision{
-      sha: inspect(other),
-      author_name: "Unknown",
-      author_email: "unknown@jido.vfs.local",
-      message: "",
-      timestamp: DateTime.utc_now()
-    }
-  end
-
-  defp normalize_revision_timestamp(%DateTime{} = timestamp), do: timestamp
+  defp normalize_revision_timestamp(%DateTime{} = timestamp), do: {:ok, timestamp}
 
   defp normalize_revision_timestamp(timestamp) when is_integer(timestamp) do
-    DateTime.from_unix!(timestamp)
+    case DateTime.from_unix(timestamp) do
+      {:ok, datetime} -> {:ok, datetime}
+      {:error, _} -> :error
+    end
   end
 
   defp normalize_revision_timestamp(timestamp) when is_binary(timestamp) do
     case DateTime.from_iso8601(timestamp) do
-      {:ok, datetime, _offset} -> datetime
-      {:error, _} -> DateTime.utc_now()
+      {:ok, datetime, _offset} -> {:ok, datetime}
+      {:error, _} -> :error
     end
   end
 
-  defp normalize_revision_timestamp(_), do: DateTime.utc_now()
+  defp normalize_revision_timestamp(_), do: :error
 
   @spec get_versioning_module(module()) :: module() | nil
   defp get_versioning_module(adapter) when is_atom(adapter) do
@@ -1109,7 +1124,13 @@ defmodule Jido.VFS do
   List revisions/commits for a path in a version-controlled filesystem.
 
   Uses the polymorphic versioning interface to support any adapter that implements
-  versioning functionality. Returns a list of revision maps with standardized format.
+  versioning functionality. Returns a list of `Jido.VFS.Revision` structs.
+
+  A versioning module may return `Jido.VFS.Revision` structs or maps with a
+  `:sha` or `:revision` and a `:timestamp` given as a `DateTime`, Unix seconds,
+  or an ISO 8601 string. Any other entry, including one with a missing or
+  unparseable timestamp, returns `Jido.VFS.Errors.AdapterError` with reason
+  `%{operation: :revisions, reason: {:malformed_revision, entry}}`.
 
   ## Options
 
@@ -1138,7 +1159,7 @@ defmodule Jido.VFS do
       normalize_adapter_call(fn ->
         config
         |> versioning_module.revisions(normalized_path, opts)
-        |> normalize_revision_result()
+        |> normalize_revision_result(adapter)
       end)
     else
       {:error, reason} -> {:error, convert_path_error(reason, path)}
