@@ -87,13 +87,13 @@ defmodule Jido.VFS.Adapter.InMemory.VersioningTest do
       InMemory.write(config, "test.txt", "modified content", [])
 
       # Verify file was modified
-      assert {:ok, "modified content"} = InMemory.read(config, "test.txt")
+      assert {:ok, "modified content"} = InMemory.read(config, "test.txt", [])
 
       # Rollback to original version
       assert :ok = Versioning.rollback(config, version_id, path: "test.txt")
 
       # Verify rollback worked
-      assert {:ok, "original content"} = InMemory.read(config, "test.txt")
+      assert {:ok, "original content"} = InMemory.read(config, "test.txt", [])
     end
 
     test "returns error for full rollback (unsupported)", %{config: config} do

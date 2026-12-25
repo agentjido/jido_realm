@@ -40,7 +40,7 @@ defmodule Jido.VFS.Adapter.InMemory do
 
     defimpl Enumerable do
       def reduce(%{config: config, path: path, chunk_size: chunk_size} = stream, a, b) do
-        case Jido.VFS.Adapter.InMemory.read(config, path) do
+        case Jido.VFS.Adapter.InMemory.read(config, path, []) do
           {:ok, contents} ->
             contents
             |> Jido.VFS.chunk(chunk_size)
@@ -176,7 +176,7 @@ defmodule Jido.VFS.Adapter.InMemory do
   end
 
   @impl Jido.VFS.Adapter
-  def read(config, path) do
+  def read(config, path, _opts) do
     state_get(Jido.VFS.Registry.via(__MODULE__, config.name), fn state ->
       case get_in(state, accessor(path)) do
         {binary, _meta} when is_binary(binary) -> {:ok, binary}
@@ -187,7 +187,7 @@ defmodule Jido.VFS.Adapter.InMemory do
 
   @impl Jido.VFS.Adapter
   def read_stream(config, path, opts) do
-    case file_exists(config, path) do
+    case file_exists(config, path, []) do
       {:ok, :exists} ->
         {:ok,
          %AgentStream{
@@ -205,7 +205,7 @@ defmodule Jido.VFS.Adapter.InMemory do
   end
 
   @impl Jido.VFS.Adapter
-  def delete(%Config{} = config, path) do
+  def delete(%Config{} = config, path, _opts) do
     state_update(Jido.VFS.Registry.via(__MODULE__, config.name), fn state ->
       {_, state} = pop_in(state, accessor(path))
       state
@@ -266,7 +266,7 @@ defmodule Jido.VFS.Adapter.InMemory do
   end
 
   @impl Jido.VFS.Adapter
-  def file_exists(%Config{} = config, path) do
+  def file_exists(%Config{} = config, path, _opts) do
     state_get(Jido.VFS.Registry.via(__MODULE__, config.name), fn state ->
       case get_in(state, accessor(path)) do
         {binary, _meta} when is_binary(binary) -> {:ok, :exists}
@@ -276,7 +276,7 @@ defmodule Jido.VFS.Adapter.InMemory do
   end
 
   @impl Jido.VFS.Adapter
-  def list_contents(%Config{} = config, path) do
+  def list_contents(%Config{} = config, path, _opts) do
     contents =
       state_get(Jido.VFS.Registry.via(__MODULE__, config.name), fn state ->
         paths =

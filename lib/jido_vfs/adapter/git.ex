@@ -256,8 +256,8 @@ defmodule Jido.VFS.Adapter.Git do
   end
 
   @impl Jido.VFS.Adapter
-  def read(config, path) do
-    Local.read(config.local_config, path)
+  def read(config, path, opts) do
+    Local.read(config.local_config, path, opts)
   end
 
   @impl Jido.VFS.Adapter
@@ -278,8 +278,8 @@ defmodule Jido.VFS.Adapter.Git do
   end
 
   @impl Jido.VFS.Adapter
-  def delete(config, path) do
-    case Local.delete(config.local_config, path) do
+  def delete(config, path, opts) do
+    case Local.delete(config.local_config, path, opts) do
       :ok ->
         maybe_auto_commit(config, %{operation: :delete, path: path})
 
@@ -317,13 +317,13 @@ defmodule Jido.VFS.Adapter.Git do
   end
 
   @impl Jido.VFS.Adapter
-  def file_exists(config, path) do
-    Local.file_exists(config.local_config, path)
+  def file_exists(config, path, opts) do
+    Local.file_exists(config.local_config, path, opts)
   end
 
   @impl Jido.VFS.Adapter
-  def list_contents(config, path) do
-    Local.list_contents(config.local_config, path)
+  def list_contents(config, path, opts) do
+    Local.list_contents(config.local_config, path, opts)
   end
 
   @impl Jido.VFS.Adapter

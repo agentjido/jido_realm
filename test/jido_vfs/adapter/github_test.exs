@@ -122,7 +122,7 @@ defmodule Jido.VFS.Adapter.GitHubTest do
         {200, %{"content" => encoded_content, "encoding" => "base64"}, %{}}
       end)
 
-      assert {:ok, ^content} = GitHub.read(config, "README.md")
+      assert {:ok, ^content} = GitHub.read(config, "README.md", [])
     end
 
     test "returns error for missing file", %{config: config} do
@@ -131,7 +131,7 @@ defmodule Jido.VFS.Adapter.GitHubTest do
       end)
 
       assert {:error, %Jido.VFS.Errors.FileNotFound{file_path: "missing.txt"}} =
-               GitHub.read(config, "missing.txt")
+               GitHub.read(config, "missing.txt", [])
     end
 
     test "returns error for API errors", %{config: config} do
@@ -139,7 +139,7 @@ defmodule Jido.VFS.Adapter.GitHubTest do
         {500, %{"message" => "Server Error"}, %{}}
       end)
 
-      assert {:error, %Jido.VFS.Errors.AdapterError{}} = GitHub.read(config, "error.txt")
+      assert {:error, %Jido.VFS.Errors.AdapterError{}} = GitHub.read(config, "error.txt", [])
     end
 
     test "handles malformed base64 content", %{config: config} do
@@ -151,7 +151,7 @@ defmodule Jido.VFS.Adapter.GitHubTest do
         {200, %{"content" => "invalid-base64!", "encoding" => "base64"}, %{}}
       end)
 
-      assert {:error, %Jido.VFS.Errors.AdapterError{}} = GitHub.read(config, "malformed.txt")
+      assert {:error, %Jido.VFS.Errors.AdapterError{}} = GitHub.read(config, "malformed.txt", [])
     end
   end
 
@@ -306,7 +306,7 @@ defmodule Jido.VFS.Adapter.GitHubTest do
         {200, %{"commit" => %{"sha" => "ghi789"}}, %{}}
       end)
 
-      assert :ok = GitHub.delete(config, "delete_me.txt")
+      assert :ok = GitHub.delete(config, "delete_me.txt", [])
     end
 
     test "returns error for missing file", %{config: config} do
@@ -315,7 +315,7 @@ defmodule Jido.VFS.Adapter.GitHubTest do
       end)
 
       assert {:error, %Jido.VFS.Errors.FileNotFound{file_path: "missing.txt"}} =
-               GitHub.delete(config, "missing.txt")
+               GitHub.delete(config, "missing.txt", [])
     end
 
     test "returns error for delete API failures", %{config: config} do
@@ -339,7 +339,8 @@ defmodule Jido.VFS.Adapter.GitHubTest do
         {422, %{"message" => "Validation Failed"}, %{}}
       end)
 
-      assert {:error, %Jido.VFS.Errors.AdapterError{}} = GitHub.delete(config, "error_delete.txt")
+      assert {:error, %Jido.VFS.Errors.AdapterError{}} =
+               GitHub.delete(config, "error_delete.txt", [])
     end
 
     test "returns error when file lookup for delete fails", %{config: config} do
@@ -351,7 +352,8 @@ defmodule Jido.VFS.Adapter.GitHubTest do
         {500, %{"message" => "Server Error"}, %{}}
       end)
 
-      assert {:error, %Jido.VFS.Errors.AdapterError{}} = GitHub.delete(config, "lookup_error.txt")
+      assert {:error, %Jido.VFS.Errors.AdapterError{}} =
+               GitHub.delete(config, "lookup_error.txt", [])
     end
   end
 
@@ -372,7 +374,7 @@ defmodule Jido.VFS.Adapter.GitHubTest do
         {200, contents, %{}}
       end)
 
-      assert {:ok, stats} = GitHub.list_contents(config, "")
+      assert {:ok, stats} = GitHub.list_contents(config, "", [])
 
       assert length(stats) == 3
 
@@ -391,7 +393,7 @@ defmodule Jido.VFS.Adapter.GitHubTest do
       end)
 
       assert {:ok, [%File{name: "single.txt", size: 256}]} =
-               GitHub.list_contents(config, "single.txt")
+               GitHub.list_contents(config, "single.txt", [])
     end
 
     test "normalizes path for subdirectories", %{config: config} do
@@ -399,7 +401,7 @@ defmodule Jido.VFS.Adapter.GitHubTest do
         {200, [], %{}}
       end)
 
-      assert {:ok, []} = GitHub.list_contents(config, "/src/lib")
+      assert {:ok, []} = GitHub.list_contents(config, "/src/lib", [])
     end
 
     test "returns error for missing directory", %{config: config} do
@@ -408,7 +410,7 @@ defmodule Jido.VFS.Adapter.GitHubTest do
       end)
 
       assert {:error, %Jido.VFS.Errors.DirectoryNotFound{dir_path: "missing"}} =
-               GitHub.list_contents(config, "missing")
+               GitHub.list_contents(config, "missing", [])
     end
 
     test "returns error for API failures", %{config: config} do
@@ -416,7 +418,8 @@ defmodule Jido.VFS.Adapter.GitHubTest do
         {500, %{"message" => "Server Error"}, %{}}
       end)
 
-      assert {:error, %Jido.VFS.Errors.AdapterError{}} = GitHub.list_contents(config, "error_dir")
+      assert {:error, %Jido.VFS.Errors.AdapterError{}} =
+               GitHub.list_contents(config, "error_dir", [])
     end
   end
 
@@ -431,7 +434,7 @@ defmodule Jido.VFS.Adapter.GitHubTest do
         {200, %{"type" => "file"}, %{}}
       end)
 
-      assert {:ok, :exists} = GitHub.file_exists(config, "exists.txt")
+      assert {:ok, :exists} = GitHub.file_exists(config, "exists.txt", [])
     end
 
     test "returns false for directory", %{config: config} do
@@ -439,7 +442,7 @@ defmodule Jido.VFS.Adapter.GitHubTest do
         {200, %{"type" => "dir"}, %{}}
       end)
 
-      assert {:ok, :missing} = GitHub.file_exists(config, "directory")
+      assert {:ok, :missing} = GitHub.file_exists(config, "directory", [])
     end
 
     test "returns false for missing file", %{config: config} do
@@ -447,7 +450,7 @@ defmodule Jido.VFS.Adapter.GitHubTest do
         {404, %{}, %{}}
       end)
 
-      assert {:ok, :missing} = GitHub.file_exists(config, "missing.txt")
+      assert {:ok, :missing} = GitHub.file_exists(config, "missing.txt", [])
     end
 
     test "returns error for API failures", %{config: config} do
@@ -455,7 +458,8 @@ defmodule Jido.VFS.Adapter.GitHubTest do
         {500, %{"message" => "Server Error"}, %{}}
       end)
 
-      assert {:error, %Jido.VFS.Errors.AdapterError{}} = GitHub.file_exists(config, "error.txt")
+      assert {:error, %Jido.VFS.Errors.AdapterError{}} =
+               GitHub.file_exists(config, "error.txt", [])
     end
   end
 

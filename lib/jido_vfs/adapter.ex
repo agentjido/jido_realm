@@ -5,6 +5,8 @@ defmodule Jido.VFS.Adapter do
   @type path :: Path.t()
   @type write_opts :: keyword
   @type stream_opts :: keyword
+  @type read_opts :: keyword
+  @type delete_opts :: keyword
   @type directory_delete_opts :: keyword
   @type config :: struct
   @type versioning_module :: module()
@@ -15,9 +17,9 @@ defmodule Jido.VFS.Adapter do
   @callback versioning_module() :: versioning_module() | nil
   @callback write(config, path, contents :: iodata(), write_opts) :: :ok | {:error, term}
   @callback write_stream(config, path, stream_opts) :: {:ok, Collectable.t()} | {:error, term}
-  @callback read(config, path) :: {:ok, binary} | {:error, term}
+  @callback read(config, path, read_opts) :: {:ok, binary} | {:error, term}
   @callback read_stream(config, path, stream_opts) :: {:ok, Enumerable.t()} | {:error, term}
-  @callback delete(config, path) :: :ok | {:error, term}
+  @callback delete(config, path, delete_opts) :: :ok | {:error, term}
   @callback move(config, source :: path, destination :: path, write_opts) :: :ok | {:error, term}
   @callback copy(config, source :: path, destination :: path, write_opts) :: :ok | {:error, term}
   @callback copy(
@@ -27,8 +29,8 @@ defmodule Jido.VFS.Adapter do
               destination :: path,
               write_opts
             ) :: :ok | {:error, term}
-  @callback file_exists(config, path) :: {:ok, :exists | :missing} | {:error, term}
-  @callback list_contents(config, path) ::
+  @callback file_exists(config, path, read_opts) :: {:ok, :exists | :missing} | {:error, term}
+  @callback list_contents(config, path, read_opts) ::
               {:ok, [%Jido.VFS.Stat.Dir{} | %Jido.VFS.Stat.File{}]} | {:error, term}
   @callback create_directory(config, path, write_opts) :: :ok | {:error, term}
   @callback delete_directory(config, path, directory_delete_opts) :: :ok | {:error, term}

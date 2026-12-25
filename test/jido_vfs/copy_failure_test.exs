@@ -5,7 +5,7 @@ defmodule Jido.VFS.CopyFailureTest do
   alias JidoVfsTest.CopyCollector, as: Collector
 
   defmodule Source do
-    def read(config, _), do: config
+    def read(config, _, _opts), do: config
   end
 
   defmodule StreamingSource do
@@ -25,7 +25,7 @@ defmodule Jido.VFS.CopyFailureTest do
       Map.get(config, :move, :ok)
     end
 
-    def delete(config, path) do
+    def delete(config, path, _opts) do
       send(config.owner, {:delete, path})
       :ok
     end
@@ -34,7 +34,7 @@ defmodule Jido.VFS.CopyFailureTest do
   defmodule AppendingDestination do
     defdelegate write(config, path, bytes, opts), to: Destination
     defdelegate move(config, from, to, opts), to: MovingDestination
-    defdelegate delete(config, path), to: MovingDestination
+    defdelegate delete(config, path, opts), to: MovingDestination
 
     def append(config, path, bytes, opts) do
       send(config.owner, {:append, path, bytes, opts})
@@ -45,7 +45,7 @@ defmodule Jido.VFS.CopyFailureTest do
   defmodule StreamingDestination do
     defdelegate write(config, path, bytes, opts), to: Destination
     defdelegate move(config, from, to, opts), to: MovingDestination
-    defdelegate delete(config, path), to: MovingDestination
+    defdelegate delete(config, path, opts), to: MovingDestination
     def write_stream(config, _, _), do: config.stream
   end
 

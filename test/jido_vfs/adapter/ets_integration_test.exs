@@ -566,10 +566,10 @@ defmodule Jido.VFS.Adapter.ETSIntegrationTest do
       {:ok, v1} = Jido.VFS.Adapter.ETS.write_version(config, "test.txt", "Version 1", [])
       {:ok, _v2} = Jido.VFS.Adapter.ETS.write_version(config, "test.txt", "Version 2", [])
 
-      assert {:ok, "Version 2"} = Jido.VFS.Adapter.ETS.read(config, "test.txt")
+      assert {:ok, "Version 2"} = Jido.VFS.Adapter.ETS.read(config, "test.txt", [])
 
       assert :ok = Jido.VFS.Adapter.ETS.restore_version(config, "test.txt", v1)
-      assert {:ok, "Version 1"} = Jido.VFS.Adapter.ETS.read(config, "test.txt")
+      assert {:ok, "Version 1"} = Jido.VFS.Adapter.ETS.read(config, "test.txt", [])
     end
 
     test "restore_version with nonexistent version returns error", %{filesystem: fs} do
@@ -776,7 +776,7 @@ defmodule Jido.VFS.Adapter.ETSIntegrationTest do
       {_, config} = filesystem
 
       :ok = Jido.VFS.Adapter.ETS.write(config, "temporary.txt", "This will be lost", [])
-      assert {:ok, "This will be lost"} = Jido.VFS.Adapter.ETS.read(config, "temporary.txt")
+      assert {:ok, "This will be lost"} = Jido.VFS.Adapter.ETS.read(config, "temporary.txt", [])
 
       GenServer.stop(pid, :normal)
       Process.sleep(10)
@@ -784,7 +784,7 @@ defmodule Jido.VFS.Adapter.ETSIntegrationTest do
       {:ok, _new_pid} = Jido.VFS.Adapter.ETS.start_link(filesystem)
 
       assert {:error, %Jido.VFS.Errors.FileNotFound{}} =
-               Jido.VFS.Adapter.ETS.read(config, "temporary.txt")
+               Jido.VFS.Adapter.ETS.read(config, "temporary.txt", [])
     end
   end
 
@@ -805,7 +805,9 @@ defmodule Jido.VFS.Adapter.ETSIntegrationTest do
       {_, config} = eternal_filesystem
 
       :ok = Jido.VFS.Adapter.ETS.write(config, "persistent.txt", "This should survive", [])
-      assert {:ok, "This should survive"} = Jido.VFS.Adapter.ETS.read(config, "persistent.txt")
+
+      assert {:ok, "This should survive"} =
+               Jido.VFS.Adapter.ETS.read(config, "persistent.txt", [])
 
       GenServer.stop(pid1, :normal)
       Process.sleep(10)
@@ -814,7 +816,9 @@ defmodule Jido.VFS.Adapter.ETSIntegrationTest do
                :ets.lookup(table_name, "persistent.txt")
 
       {:ok, _pid2} = Jido.VFS.Adapter.ETS.start_link(eternal_filesystem)
-      assert {:ok, "This should survive"} = Jido.VFS.Adapter.ETS.read(config, "persistent.txt")
+
+      assert {:ok, "This should survive"} =
+               Jido.VFS.Adapter.ETS.read(config, "persistent.txt", [])
 
       Eternal.stop(table_name)
     end
@@ -838,8 +842,8 @@ defmodule Jido.VFS.Adapter.ETSIntegrationTest do
 
       {:ok, _pid3} = Jido.VFS.Adapter.ETS.start_link(eternal_filesystem)
 
-      assert {:ok, "Content 1"} = Jido.VFS.Adapter.ETS.read(config, "file1.txt")
-      assert {:ok, "Content 2"} = Jido.VFS.Adapter.ETS.read(config, "file2.txt")
+      assert {:ok, "Content 1"} = Jido.VFS.Adapter.ETS.read(config, "file1.txt", [])
+      assert {:ok, "Content 2"} = Jido.VFS.Adapter.ETS.read(config, "file2.txt", [])
 
       Eternal.stop(table_name)
     end
@@ -883,7 +887,7 @@ defmodule Jido.VFS.Adapter.ETSIntegrationTest do
       {_, config} = regular_filesystem
 
       :ok = Jido.VFS.Adapter.ETS.write(config, "temporary.txt", "This will be lost", [])
-      assert {:ok, "This will be lost"} = Jido.VFS.Adapter.ETS.read(config, "temporary.txt")
+      assert {:ok, "This will be lost"} = Jido.VFS.Adapter.ETS.read(config, "temporary.txt", [])
 
       table_ref = config.table
       GenServer.stop(pid, :normal)

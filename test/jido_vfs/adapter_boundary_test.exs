@@ -114,8 +114,57 @@ defmodule Jido.VFS.AdapterBoundaryTest do
   end
 
   defmodule PartialAdapter do
-    # Implements read/2 only, and reports it as unsupported.
-    def read(_config, _path), do: {:error, :unsupported}
+    # Implements read/3 only, and reports it as unsupported.
+    def read(_config, _path, _opts), do: {:error, :unsupported}
+  end
+
+  defmodule OptionsAdapter do
+    # Reports the options each callback receives.
+    def read(owner, path, opts), do: report(owner, {:read, path, opts}, {:ok, "bytes"})
+    def delete(owner, path, opts), do: report(owner, {:delete, path, opts}, :ok)
+
+    def file_exists(owner, path, opts),
+      do: report(owner, {:file_exists, path, opts}, {:ok, :exists})
+
+    def list_contents(owner, path, opts),
+      do: report(owner, {:list_contents, path, opts}, {:ok, []})
+
+    defp report(owner, message, result) do
+      send(owner, message)
+      result
+    end
+  end
+
+  @tag :tmp_dir
+  test "read, delete, file_exists, list_contents and copy reads forward their options", %{
+    tmp_dir: dir
+  } do
+    filesystem = {OptionsAdapter, self()}
+    opts = [marker: :forwarded]
+
+    assert {:ok, "bytes"} = VFS.read(filesystem, "a.txt", opts)
+    assert_receive {:read, "a.txt", ^opts}
+    assert :ok = VFS.delete(filesystem, "a.txt", opts)
+    assert_receive {:delete, "a.txt", ^opts}
+    assert {:ok, :exists} = VFS.file_exists(filesystem, "a.txt", opts)
+    assert_receive {:file_exists, "a.txt", ^opts}
+    assert {:ok, []} = VFS.list_contents(filesystem, "dir", opts)
+    assert_receive {:list_contents, "dir", ^opts}
+
+    destination = VFS.Adapter.Local.configure(prefix: dir)
+
+    for strategy <- [:stream, :tempfile] do
+      assert :ok =
+               VFS.copy_between_filesystem({filesystem, "a.txt"}, {destination, "b.txt"},
+                 copy_between_strategy: strategy,
+                 copy_between_temp_dir: dir,
+                 chunk_size: 2,
+                 marker: :forwarded
+               )
+
+      assert_receive {:read, "a.txt", ^opts}
+      assert {:ok, "bytes"} = VFS.read(destination, "b.txt")
+    end
   end
 
   test "unsupported operations name the real operation and adapter" do

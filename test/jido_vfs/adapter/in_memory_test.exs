@@ -28,7 +28,7 @@ defmodule Jido.VFS.Adapter.InMemoryTest do
 
       :ok = Jido.VFS.Adapter.InMemory.write(config, "folder/test.txt", "Hello World", [])
 
-      assert {:ok, "Hello World"} = Jido.VFS.Adapter.InMemory.read(config, "folder/test.txt")
+      assert {:ok, "Hello World"} = Jido.VFS.Adapter.InMemory.read(config, "folder/test.txt", [])
     end
   end
 
@@ -148,7 +148,7 @@ defmodule Jido.VFS.Adapter.InMemoryTest do
       :ok =
         Jido.VFS.write(filesystem, "test.txt", "Hello World")
 
-      assert {:ok, "Hello World"} = Jido.VFS.Adapter.InMemory.read(config, "test.txt")
+      assert {:ok, "Hello World"} = Jido.VFS.Adapter.InMemory.read(config, "test.txt", [])
     end
 
     test "stream success", %{test: test} do
@@ -259,7 +259,7 @@ defmodule Jido.VFS.Adapter.InMemoryTest do
       result_stream = Enum.into(data, stream)
 
       assert result_stream.path == "output.txt"
-      assert {:ok, "Hello World"} = Jido.VFS.Adapter.InMemory.read(config, "output.txt")
+      assert {:ok, "Hello World"} = Jido.VFS.Adapter.InMemory.read(config, "output.txt", [])
     end
 
     test "collectable protocol appends to existing file", %{test: test} do
@@ -276,7 +276,7 @@ defmodule Jido.VFS.Adapter.InMemoryTest do
       Enum.into(data, stream)
 
       assert {:ok, "Initial appended content"} =
-               Jido.VFS.Adapter.InMemory.read(config, "append.txt")
+               Jido.VFS.Adapter.InMemory.read(config, "append.txt", [])
     end
 
     test "collectable protocol handles halt", %{test: test} do
@@ -303,7 +303,7 @@ defmodule Jido.VFS.Adapter.InMemoryTest do
       :ok =
         Jido.VFS.write(filesystem, "test.txt", "Hello World")
 
-      assert :ok = Jido.VFS.Adapter.InMemory.delete(config, "test.txt")
+      assert :ok = Jido.VFS.Adapter.InMemory.delete(config, "test.txt", [])
 
       assert {:ok, :missing} = Jido.VFS.file_exists(filesystem, "test.txt")
     end
@@ -313,7 +313,7 @@ defmodule Jido.VFS.Adapter.InMemoryTest do
 
       start_supervised(filesystem)
 
-      assert :ok = Jido.VFS.Adapter.InMemory.delete(config, "test.txt")
+      assert :ok = Jido.VFS.Adapter.InMemory.delete(config, "test.txt", [])
     end
   end
 
@@ -371,7 +371,7 @@ defmodule Jido.VFS.Adapter.InMemoryTest do
       {:ok, _v2} = Jido.VFS.Adapter.InMemory.write_version(config, "test.txt", "Version 2", [])
 
       assert :ok = Jido.VFS.Adapter.InMemory.restore_version(config, "test.txt", v1)
-      assert {:ok, "Version 1"} = Jido.VFS.Adapter.InMemory.read(config, "test.txt")
+      assert {:ok, "Version 1"} = Jido.VFS.Adapter.InMemory.read(config, "test.txt", [])
     end
 
     test "delete_version removes specific version", %{test: test} do

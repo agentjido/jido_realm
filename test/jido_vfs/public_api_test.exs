@@ -137,14 +137,15 @@ defmodule Jido.VFS.PublicAPITest do
     @callback copy(config(), source :: path(), destination :: path(), write_opts()) ::
                 :ok | {:error, term()}
     @callback create_directory(config(), path(), write_opts()) :: :ok | {:error, term()}
-    @callback delete(config(), path()) :: :ok | {:error, term()}
+    @callback delete(config(), path(), delete_opts()) :: :ok | {:error, term()}
     @callback delete_directory(config(), path(), directory_delete_opts()) ::
                 :ok | {:error, term()}
     @callback delete_version(config(), path(), version_id :: binary()) :: :ok | {:error, term()}
-    @callback file_exists(config(), path()) :: {:error, term()} | {:ok, :exists | :missing}
+    @callback file_exists(config(), path(), read_opts()) ::
+                {:error, term()} | {:ok, :exists | :missing}
     @callback get_latest_version(config(), path()) ::
                 {:error, term()} | {:ok, version_id :: binary()}
-    @callback list_contents(config(), path()) ::
+    @callback list_contents(config(), path(), read_opts()) ::
                 {:error, term()}
                 | {:ok,
                    [
@@ -165,7 +166,7 @@ defmodule Jido.VFS.PublicAPITest do
                 {:error, term()} | {:ok, [%{version_id: binary(), timestamp: integer()}]}
     @callback move(config(), source :: path(), destination :: path(), write_opts()) ::
                 :ok | {:error, term()}
-    @callback read(config(), path()) :: {:error, term()} | {:ok, binary()}
+    @callback read(config(), path(), read_opts()) :: {:error, term()} | {:ok, binary()}
     @callback read_stream(config(), path(), stream_opts()) ::
                 {:error, term()} | {:ok, Enumerable.t()}
     @callback read_version(config(), path(), version_id :: binary()) ::
@@ -215,8 +216,10 @@ defmodule Jido.VFS.PublicAPITest do
     @optional_callbacks utime: 3
     @optional_callbacks write_version: 4
     @type config() :: struct()
+    @type delete_opts() :: keyword()
     @type directory_delete_opts() :: keyword()
     @type path() :: Path.t()
+    @type read_opts() :: keyword()
     @type stream_opts() :: keyword()
     @type versioning_module() :: module()
     @type write_opts() :: keyword()

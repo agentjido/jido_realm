@@ -6,10 +6,10 @@ defmodule Jido.Shell.VFSErrorContractTest do
 
   defmodule FailedStorage do
     def configure(opts), do: {__MODULE__, Keyword.fetch!(opts, :error)}
-    def read(error, _), do: {:error, error}
+    def read(error, _, _opts), do: {:error, error}
     def write(error, _, _, _), do: {:error, error}
-    def delete(error, _), do: {:error, error}
-    def list_contents(error, _), do: {:error, error}
+    def delete(error, _, _opts), do: {:error, error}
+    def list_contents(error, _, _opts), do: {:error, error}
     def create_directory(error, _, _), do: {:error, error}
   end
 

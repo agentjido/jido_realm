@@ -343,7 +343,7 @@ defmodule Jido.VFS.Adapter.S3 do
   end
 
   @impl Jido.VFS.Adapter
-  def read(%Config{} = config, path) do
+  def read(%Config{} = config, path, _opts) do
     path = object_path(config, path)
 
     operation = ExAws.S3.get_object(config.bucket, path)
@@ -394,7 +394,7 @@ defmodule Jido.VFS.Adapter.S3 do
   end
 
   @impl Jido.VFS.Adapter
-  def delete(%Config{} = config, path) do
+  def delete(%Config{} = config, path, _opts) do
     path = object_path(config, path)
 
     delete_object(config, path)
@@ -403,7 +403,7 @@ defmodule Jido.VFS.Adapter.S3 do
   @impl Jido.VFS.Adapter
   def move(%Config{} = config, source, destination, opts) do
     with :ok <- copy(config, source, destination, config, opts) do
-      delete(config, source)
+      delete(config, source, [])
     end
   end
 
@@ -422,7 +422,7 @@ defmodule Jido.VFS.Adapter.S3 do
         )
 
       _ ->
-        with {:ok, content} <- read(source_config, source),
+        with {:ok, content} <- read(source_config, source, []),
              :ok <- write(dest_config, destination, content, opts) do
           :ok
         end
@@ -462,12 +462,12 @@ defmodule Jido.VFS.Adapter.S3 do
   end
 
   @impl Jido.VFS.Adapter
-  def file_exists(%Config{} = config, path) do
+  def file_exists(%Config{} = config, path, _opts) do
     object_exists(config, object_path(config, path))
   end
 
   @impl Jido.VFS.Adapter
-  def list_contents(%Config{} = config, path) do
+  def list_contents(%Config{} = config, path, _opts) do
     base_path = object_path(config, path)
     list_prefix = if path in ["", "."], do: clear_prefix(config), else: base_path
 

@@ -127,7 +127,7 @@ defmodule Jido.VFS.Adapter.Local do
   end
 
   @impl Jido.VFS.Adapter
-  def read(%Config{} = config, path) do
+  def read(%Config{} = config, path, _opts) do
     case File.read(full_path(config, path)) do
       {:ok, content} -> {:ok, content}
       {:error, reason} -> {:error, convert_file_error(reason, full_path(config, path))}
@@ -155,7 +155,7 @@ defmodule Jido.VFS.Adapter.Local do
   end
 
   @impl Jido.VFS.Adapter
-  def delete(%Config{} = config, path) do
+  def delete(%Config{} = config, path, _opts) do
     case File.rm(full_path(config, path)) do
       :ok -> :ok
       {:error, :enoent} -> :ok
@@ -212,7 +212,7 @@ defmodule Jido.VFS.Adapter.Local do
   end
 
   @impl Jido.VFS.Adapter
-  def file_exists(%Config{} = config, path) do
+  def file_exists(%Config{} = config, path, _opts) do
     case File.exists?(full_path(config, path)) do
       true -> {:ok, :exists}
       false -> {:ok, :missing}
@@ -220,7 +220,7 @@ defmodule Jido.VFS.Adapter.Local do
   end
 
   @impl Jido.VFS.Adapter
-  def list_contents(%Config{} = config, path) do
+  def list_contents(%Config{} = config, path, _opts) do
     full_path = full_path(config, path)
 
     case File.ls(full_path) do
@@ -285,7 +285,7 @@ defmodule Jido.VFS.Adapter.Local do
 
   @impl Jido.VFS.Adapter
   def clear(%Config{} = config) do
-    with {:ok, contents} <- list_contents(%Config{} = config, ".") do
+    with {:ok, contents} <- list_contents(%Config{} = config, ".", []) do
       Enum.reduce_while(contents, :ok, fn dir_or_file, :ok ->
         case clear_dir_or_file(config, dir_or_file) do
           :ok -> {:cont, :ok}
@@ -338,7 +338,7 @@ defmodule Jido.VFS.Adapter.Local do
     do: delete_directory(config, dir, recursive: true)
 
   defp clear_dir_or_file(config, %Jido.VFS.Stat.File{name: name}),
-    do: delete(config, name)
+    do: delete(config, name, [])
 
   defp full_path(config, path) do
     Jido.VFS.RelativePath.join_prefix(config.prefix, path)

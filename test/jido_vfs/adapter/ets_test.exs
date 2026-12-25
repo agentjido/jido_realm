@@ -19,7 +19,7 @@ defmodule Jido.VFS.Adapter.ETSTest do
 
       :ok = Jido.VFS.Adapter.ETS.write(config, "test.txt", "Hello World", [])
 
-      assert {:ok, "Hello World"} = Jido.VFS.Adapter.ETS.read(config, "test.txt")
+      assert {:ok, "Hello World"} = Jido.VFS.Adapter.ETS.read(config, "test.txt", [])
     end
 
     test "folders are automatically created if missing", %{filesystem: filesystem} do
@@ -27,7 +27,7 @@ defmodule Jido.VFS.Adapter.ETSTest do
 
       :ok = Jido.VFS.Adapter.ETS.write(config, "folder/test.txt", "Hello World", [])
 
-      assert {:ok, "Hello World"} = Jido.VFS.Adapter.ETS.read(config, "folder/test.txt")
+      assert {:ok, "Hello World"} = Jido.VFS.Adapter.ETS.read(config, "folder/test.txt", [])
     end
 
     test "visibility", %{filesystem: filesystem} do
@@ -47,14 +47,14 @@ defmodule Jido.VFS.Adapter.ETSTest do
 
       :ok = Jido.VFS.Adapter.ETS.write(config, "test.txt", "Hello World", [])
 
-      assert {:ok, "Hello World"} = Jido.VFS.Adapter.ETS.read(config, "test.txt")
+      assert {:ok, "Hello World"} = Jido.VFS.Adapter.ETS.read(config, "test.txt", [])
     end
 
     test "file not found", %{filesystem: filesystem} do
       {_, config} = filesystem
 
       assert {:error, %Jido.VFS.Errors.FileNotFound{file_path: "nonexistent.txt"}} =
-               Jido.VFS.Adapter.ETS.read(config, "nonexistent.txt")
+               Jido.VFS.Adapter.ETS.read(config, "nonexistent.txt", [])
     end
   end
 
@@ -63,16 +63,16 @@ defmodule Jido.VFS.Adapter.ETSTest do
       {_, config} = filesystem
 
       :ok = Jido.VFS.Adapter.ETS.write(config, "test.txt", "Hello World", [])
-      assert :ok = Jido.VFS.Adapter.ETS.delete(config, "test.txt")
+      assert :ok = Jido.VFS.Adapter.ETS.delete(config, "test.txt", [])
 
       assert {:error, %Jido.VFS.Errors.FileNotFound{file_path: "test.txt"}} =
-               Jido.VFS.Adapter.ETS.read(config, "test.txt")
+               Jido.VFS.Adapter.ETS.read(config, "test.txt", [])
     end
 
     test "successful even if no file to delete", %{filesystem: filesystem} do
       {_, config} = filesystem
 
-      assert :ok = Jido.VFS.Adapter.ETS.delete(config, "nonexistent.txt")
+      assert :ok = Jido.VFS.Adapter.ETS.delete(config, "nonexistent.txt", [])
     end
   end
 
@@ -84,9 +84,9 @@ defmodule Jido.VFS.Adapter.ETSTest do
       assert :ok = Jido.VFS.Adapter.ETS.move(config, "source.txt", "destination.txt", [])
 
       assert {:error, %Jido.VFS.Errors.FileNotFound{file_path: "source.txt"}} =
-               Jido.VFS.Adapter.ETS.read(config, "source.txt")
+               Jido.VFS.Adapter.ETS.read(config, "source.txt", [])
 
-      assert {:ok, "Hello World"} = Jido.VFS.Adapter.ETS.read(config, "destination.txt")
+      assert {:ok, "Hello World"} = Jido.VFS.Adapter.ETS.read(config, "destination.txt", [])
     end
   end
 
@@ -96,8 +96,8 @@ defmodule Jido.VFS.Adapter.ETSTest do
 
       :ok = Jido.VFS.Adapter.ETS.write(config, "source.txt", "Hello World", [])
       assert :ok = Jido.VFS.Adapter.ETS.copy(config, "source.txt", "destination.txt", [])
-      assert {:ok, "Hello World"} = Jido.VFS.Adapter.ETS.read(config, "source.txt")
-      assert {:ok, "Hello World"} = Jido.VFS.Adapter.ETS.read(config, "destination.txt")
+      assert {:ok, "Hello World"} = Jido.VFS.Adapter.ETS.read(config, "source.txt", [])
+      assert {:ok, "Hello World"} = Jido.VFS.Adapter.ETS.read(config, "destination.txt", [])
     end
 
     test "copy_between_filesystem copies across different ETS instances" do
@@ -131,13 +131,13 @@ defmodule Jido.VFS.Adapter.ETSTest do
       {_, config} = filesystem
 
       :ok = Jido.VFS.Adapter.ETS.write(config, "test.txt", "Hello World", [])
-      assert {:ok, :exists} = Jido.VFS.Adapter.ETS.file_exists(config, "test.txt")
+      assert {:ok, :exists} = Jido.VFS.Adapter.ETS.file_exists(config, "test.txt", [])
     end
 
     test "non-existing file", %{filesystem: filesystem} do
       {_, config} = filesystem
 
-      assert {:ok, :missing} = Jido.VFS.Adapter.ETS.file_exists(config, "nonexistent.txt")
+      assert {:ok, :missing} = Jido.VFS.Adapter.ETS.file_exists(config, "nonexistent.txt", [])
     end
   end
 
@@ -149,7 +149,7 @@ defmodule Jido.VFS.Adapter.ETSTest do
       :ok = Jido.VFS.Adapter.ETS.write(config, "file2.txt", "Content 2", [])
       :ok = Jido.VFS.Adapter.ETS.create_directory(config, "dir1", [])
 
-      {:ok, contents} = Jido.VFS.Adapter.ETS.list_contents(config, ".")
+      {:ok, contents} = Jido.VFS.Adapter.ETS.list_contents(config, ".", [])
 
       assert Enum.any?(contents, fn item -> item.name == "file1.txt" end)
       assert Enum.any?(contents, fn item -> item.name == "file2.txt" end)
@@ -162,7 +162,7 @@ defmodule Jido.VFS.Adapter.ETSTest do
       {_, config} = filesystem
 
       assert :ok = Jido.VFS.Adapter.ETS.create_directory(config, "new_dir", [])
-      assert {:ok, :exists} = Jido.VFS.Adapter.ETS.file_exists(config, "new_dir")
+      assert {:ok, :exists} = Jido.VFS.Adapter.ETS.file_exists(config, "new_dir", [])
     end
   end
 
@@ -172,7 +172,7 @@ defmodule Jido.VFS.Adapter.ETSTest do
 
       :ok = Jido.VFS.Adapter.ETS.create_directory(config, "dir_to_delete", [])
       assert :ok = Jido.VFS.Adapter.ETS.delete_directory(config, "dir_to_delete", [])
-      assert {:ok, :missing} = Jido.VFS.Adapter.ETS.file_exists(config, "dir_to_delete")
+      assert {:ok, :missing} = Jido.VFS.Adapter.ETS.file_exists(config, "dir_to_delete", [])
     end
 
     test "recursive delete", %{filesystem: filesystem} do
@@ -182,8 +182,8 @@ defmodule Jido.VFS.Adapter.ETSTest do
       :ok = Jido.VFS.Adapter.ETS.write(config, "parent_dir/file.txt", "Content", [])
 
       assert :ok = Jido.VFS.Adapter.ETS.delete_directory(config, "parent_dir", recursive: true)
-      assert {:ok, :missing} = Jido.VFS.Adapter.ETS.file_exists(config, "parent_dir")
-      assert {:ok, :missing} = Jido.VFS.Adapter.ETS.file_exists(config, "parent_dir/file.txt")
+      assert {:ok, :missing} = Jido.VFS.Adapter.ETS.file_exists(config, "parent_dir", [])
+      assert {:ok, :missing} = Jido.VFS.Adapter.ETS.file_exists(config, "parent_dir/file.txt", [])
     end
 
     test "recursive delete does not remove similarly prefixed sibling directories", %{
@@ -195,8 +195,8 @@ defmodule Jido.VFS.Adapter.ETSTest do
       :ok = Jido.VFS.Adapter.ETS.write(config, "foobar/b.txt", "b", [])
 
       assert :ok = Jido.VFS.Adapter.ETS.delete_directory(config, "foo", recursive: true)
-      assert {:ok, :missing} = Jido.VFS.Adapter.ETS.file_exists(config, "foo/a.txt")
-      assert {:ok, :exists} = Jido.VFS.Adapter.ETS.file_exists(config, "foobar/b.txt")
+      assert {:ok, :missing} = Jido.VFS.Adapter.ETS.file_exists(config, "foo/a.txt", [])
+      assert {:ok, :exists} = Jido.VFS.Adapter.ETS.file_exists(config, "foobar/b.txt", [])
     end
   end
 
@@ -216,7 +216,9 @@ defmodule Jido.VFS.Adapter.ETSTest do
       {_, config} = eternal_filesystem
 
       :ok = Jido.VFS.Adapter.ETS.write(config, "persistent.txt", "This should survive", [])
-      assert {:ok, "This should survive"} = Jido.VFS.Adapter.ETS.read(config, "persistent.txt")
+
+      assert {:ok, "This should survive"} =
+               Jido.VFS.Adapter.ETS.read(config, "persistent.txt", [])
 
       # Stop the adapter process
       GenServer.stop(pid1, :normal)
@@ -230,7 +232,8 @@ defmodule Jido.VFS.Adapter.ETSTest do
       {:ok, _pid2} = Jido.VFS.Adapter.ETS.start_link(eternal_filesystem)
 
       # Data should still be accessible through the new adapter
-      assert {:ok, "This should survive"} = Jido.VFS.Adapter.ETS.read(config, "persistent.txt")
+      assert {:ok, "This should survive"} =
+               Jido.VFS.Adapter.ETS.read(config, "persistent.txt", [])
 
       # Clean up the eternal table
       Eternal.stop(table_name)
@@ -255,7 +258,7 @@ defmodule Jido.VFS.Adapter.ETSTest do
 
       # Write via adapter
       :ok = Jido.VFS.Adapter.ETS.write(config, "adapter.txt", "adapter data", [])
-      assert {:ok, "adapter data"} = Jido.VFS.Adapter.ETS.read(config, "adapter.txt")
+      assert {:ok, "adapter data"} = Jido.VFS.Adapter.ETS.read(config, "adapter.txt", [])
 
       # Data inserted directly should still be there
       assert [{"direct_key", "direct_value"}] = :ets.lookup(table_name, "direct_key")
@@ -268,7 +271,7 @@ defmodule Jido.VFS.Adapter.ETSTest do
       {:ok, _pid2} = Jido.VFS.Adapter.ETS.start_link(eternal_filesystem)
 
       # Both sets of data should still be accessible
-      assert {:ok, "adapter data"} = Jido.VFS.Adapter.ETS.read(config, "adapter.txt")
+      assert {:ok, "adapter data"} = Jido.VFS.Adapter.ETS.read(config, "adapter.txt", [])
       assert [{"direct_key", "direct_value"}] = :ets.lookup(table_name, "direct_key")
 
       # Clean up
@@ -287,7 +290,7 @@ defmodule Jido.VFS.Adapter.ETSTest do
       {_, config} = regular_filesystem
 
       :ok = Jido.VFS.Adapter.ETS.write(config, "temporary.txt", "This will be lost", [])
-      assert {:ok, "This will be lost"} = Jido.VFS.Adapter.ETS.read(config, "temporary.txt")
+      assert {:ok, "This will be lost"} = Jido.VFS.Adapter.ETS.read(config, "temporary.txt", [])
 
       # Get the actual ETS table reference for verification
       table_ref = config.table
@@ -304,7 +307,7 @@ defmodule Jido.VFS.Adapter.ETSTest do
 
       # Data should be gone (regular ETS table died with process)
       assert {:error, %Jido.VFS.Errors.FileNotFound{file_path: "temporary.txt"}} =
-               Jido.VFS.Adapter.ETS.read(config, "temporary.txt")
+               Jido.VFS.Adapter.ETS.read(config, "temporary.txt", [])
     end
 
     test "eternal configuration defaults to false" do
@@ -379,7 +382,7 @@ defmodule Jido.VFS.Adapter.ETSTest do
       {:ok, _v2} = Jido.VFS.Adapter.ETS.write_version(config, "test.txt", "Version 2", [])
 
       assert :ok = Jido.VFS.Adapter.ETS.restore_version(config, "test.txt", v1)
-      assert {:ok, "Version 1"} = Jido.VFS.Adapter.ETS.read(config, "test.txt")
+      assert {:ok, "Version 1"} = Jido.VFS.Adapter.ETS.read(config, "test.txt", [])
     end
 
     test "delete_version removes specific version", %{filesystem: filesystem} do
