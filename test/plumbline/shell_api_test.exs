@@ -257,15 +257,8 @@ defmodule Jido.Shell.PublicAPITest do
           }
   end
 
-  public_api Jido.Shell.Sandbox.Bash do
-    @spec execute(Jido.Shell.ShellSession.State.t(), String.t(), Jido.Shell.Command.emit()) ::
-            execute_result()
-    @spec statements(String.t()) :: [String.t()]
-    @type execute_result() ::
-            {:error, Jido.Shell.Error.t()} | {:ok, Jido.Shell.ShellSession.State.t()}
-  end
-
   public_api Jido.Shell.Sandbox.NetworkPolicy do
+    @spec network_commands() :: [String.t()]
     @spec enforce(String.t(), policy_context()) :: :ok | {:error, Jido.Shell.Error.t()}
     @type policy_context() :: keyword() | map()
   end

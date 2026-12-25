@@ -10,6 +10,7 @@ defmodule Jido.Realm.Application do
         Jido.VFS.Registry,
         {Jido.Shell.VFS.MountTable, []},
         {Registry, keys: :unique, name: Jido.Shell.SessionRegistry},
+        {Registry, keys: :unique, name: Jido.Shell.Backend.Bash.PolicyRegistry},
         {DynamicSupervisor, strategy: :one_for_one, name: Jido.Shell.SessionSupervisor},
         {DynamicSupervisor, strategy: :one_for_one, name: Jido.Shell.FilesystemSupervisor},
         {Task.Supervisor, name: Jido.Shell.CommandTaskSupervisor},

@@ -50,8 +50,7 @@ defmodule Jido.Shell.Backend.Bash.JidoInteropTest do
       assert {:error, "jido.echo: workspace not configured\n"} =
                JidoInterop.dispatch("echo", [], %{})
 
-      assert {:ok, "123\n"} =
-               JidoInterop.dispatch("echo", [123], %{variables: %{"JIDO_WORKSPACE_ID" => wid}})
+      assert {:ok, "123\n"} = JidoInterop.dispatch("echo", [123], interop_state(wid))
     end
 
     test "environment changes remain visible to later Bash and Jido commands", %{session: session} do
@@ -185,62 +184,40 @@ defmodule Jido.Shell.Backend.Bash.JidoInteropTest do
   end
 
   describe "build_state variants" do
-    test "accepts workspace id as a plain string variable", %{workspace_id: wid} do
-      state = %{variables: %{"JIDO_WORKSPACE_ID" => wid}, working_dir: "/"}
-      assert {:ok, "\n"} = JidoInterop.dispatch("echo", [], state)
+    test "takes the workspace from the filesystem config, not JIDO_WORKSPACE_ID", %{
+      workspace_id: wid
+    } do
+      :ok = VFS.write_file(wid, "/mine.txt", "mine")
+
+      state = interop_state(wid, %{"JIDO_WORKSPACE_ID" => Bash.Variable.new("someone-else")})
+      assert {:ok, "mine"} = JidoInterop.dispatch("cat", ["/mine.txt"], state)
+
+      assert {:error, "jido.cat: workspace not configured\n"} =
+               JidoInterop.dispatch("cat", ["/mine.txt"], %{
+                 variables: %{"JIDO_WORKSPACE_ID" => Bash.Variable.new(wid)},
+                 working_dir: "/"
+               })
     end
 
-    test "accepts workspace id as a %Bash.Variable{}", %{workspace_id: wid} do
-      state = %{
-        variables: %{"JIDO_WORKSPACE_ID" => Bash.Variable.new(wid)},
-        working_dir: "/"
-      }
-
-      assert {:ok, output} = JidoInterop.dispatch("echo", ["hi"], state)
-      assert output == "hi\n"
-    end
-
-    test "propagates environment variables from session_state", %{workspace_id: wid} do
-      state = %{
-        variables: %{
-          "JIDO_WORKSPACE_ID" => Bash.Variable.new(wid),
-          "MY_KEY" => Bash.Variable.new("my_value")
-        },
-        working_dir: "/"
-      }
+    test "propagates string variables to the environment and drops others", %{
+      workspace_id: wid
+    } do
+      state =
+        interop_state(wid, %{
+          "MY_KEY" => Bash.Variable.new("my_value"),
+          "PLAIN_STRING" => "raw_string_value",
+          "BAD" => 42
+        })
 
       assert {:ok, output} = JidoInterop.dispatch("env", [], state)
-      assert output =~ "MY_KEY"
-      assert output =~ "my_value"
+      assert output =~ "MY_KEY=my_value"
+      assert output =~ "PLAIN_STRING=raw_string_value"
+      refute output =~ "BAD"
     end
 
     test "returns an error when the underlying command fails", %{workspace_id: wid} do
-      state = %{
-        variables: %{"JIDO_WORKSPACE_ID" => Bash.Variable.new(wid)},
-        working_dir: "/"
-      }
-
-      assert {:error, msg} = JidoInterop.dispatch("cat", ["/not-there.txt"], state)
+      assert {:error, msg} = JidoInterop.dispatch("cat", ["/not-there.txt"], interop_state(wid))
       assert is_binary(msg)
-    end
-
-    test "handles a non-string non-struct variable value gracefully", %{workspace_id: wid} do
-      state = %{variables: %{"JIDO_WORKSPACE_ID" => %{value: wid}}, working_dir: "/"}
-      assert {:ok, "\n"} = JidoInterop.dispatch("echo", [], state)
-    end
-
-    test "ignores variables with non-binary values in env map", %{workspace_id: wid} do
-      state = %{
-        variables: %{
-          "JIDO_WORKSPACE_ID" => Bash.Variable.new(wid),
-          "BAD" => 42
-        },
-        working_dir: "/"
-      }
-
-      # Should succeed (BAD is silently dropped)
-      assert result = JidoInterop.dispatch("echo", ["ok"], state)
-      assert {:ok, "ok\n"} = result
     end
   end
 
@@ -248,30 +225,6 @@ defmodule Jido.Shell.Backend.Bash.JidoInteropTest do
     test "write command persists through interop bridge", %{session: session, workspace_id: wid} do
       {0, _, _} = run!(session, "jido.write /from_bash.txt 'bash wrote this'")
       assert {:ok, "bash wrote this"} = VFS.read_file(wid, "/from_bash.txt")
-    end
-  end
-
-  describe "edge cases" do
-    test "handles numeric variable values", %{workspace_id: wid} do
-      state = %{
-        variables: %{
-          "JIDO_WORKSPACE_ID" => %{value: wid},
-          "NUM" => 42
-        },
-        working_dir: "/"
-      }
-
-      # Should succeed — non-binary, non-struct variables are silently dropped
-      result = JidoInterop.dispatch("echo", ["test"], state)
-      assert {:ok, "test\n"} = result
-    end
-
-    test "invalid workspace variables return a normal interop error", %{workspace_id: _wid} do
-      # A non-struct, non-binary workspace id falls to the empty-string path.
-      state = %{variables: %{"JIDO_WORKSPACE_ID" => {:tuple, "x"}}, working_dir: "/"}
-
-      assert {:error, message} = JidoInterop.dispatch("echo", ["hi"], state)
-      assert message =~ "invalid session state"
     end
   end
 
@@ -286,7 +239,6 @@ defmodule Jido.Shell.Backend.Bash.JidoInteropTest do
 
   describe "function shims in bash session" do
     test "function shim for echo works through prelude-style definition", %{session: session} do
-      # Manually define the shim the way the prelude does it
       {:ok, _, ^session} = Bash.run("my_echo() { jido.echo \"$@\"; }", session)
       {0, stdout, _} = run!(session, "my_echo routed")
       assert stdout == "routed\n"
@@ -299,20 +251,11 @@ defmodule Jido.Shell.Backend.Bash.JidoInteropTest do
     end
   end
 
-  describe "variables_to_env with plain string values" do
-    test "accepts plain string variable values in env", %{workspace_id: wid} do
-      # This exercises the `{key, value} when is_binary(value)` branch
-      state = %{
-        variables: %{
-          "JIDO_WORKSPACE_ID" => Bash.Variable.new(wid),
-          "PLAIN_STRING" => "raw_string_value"
-        },
-        working_dir: "/"
-      }
-
-      assert {:ok, output} = JidoInterop.dispatch("env", [], state)
-      assert output =~ "PLAIN_STRING"
-      assert output =~ "raw_string_value"
-    end
+  defp interop_state(workspace_id, variables \\ %{}) do
+    %{
+      filesystem: {VfsAdapter, %{workspace_id: workspace_id}},
+      variables: variables,
+      working_dir: "/"
+    }
   end
 end

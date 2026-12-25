@@ -7,8 +7,8 @@ if Code.ensure_loaded?(Bash.Interop) do
     For each entry in `Jido.Shell.Command.Registry.commands/0` (minus `bash` and
     `help`), this module defines a `defbash` handler named after the command. When
     bash calls `jido.echo hello`, the handler reconstructs a transient
-    `Jido.Shell.ShellSession.State` from the current bash session state plus the
-    captured workspace id, invokes `Jido.Shell.CommandRunner.execute/3`, and
+    `Jido.Shell.ShellSession.State` from the current bash session state and the
+    workspace in its filesystem config, invokes `Jido.Shell.CommandRunner.execute/3`, and
     funnels the buffered output back through `Bash.puts/2`.
 
     The bash session's working directory and environment are kept in sync with
@@ -16,7 +16,10 @@ if Code.ensure_loaded?(Bash.Interop) do
     and the bridge forwards that via `Bash.update_state/1` so subsequent bash
     builtins (and the outer backend) see the new cwd.
 
-    The Bash backend sets the mount identity when it starts the session.
+    The interpreter sets the workspace in the session's filesystem config when
+    it starts the session, so scripts cannot change it. Network commands such
+    as `curl` reach `jido.network_command`, which applies the running
+    command's `execution_context.network` policy before dispatching.
 
     ## Security — interop trust boundary
 
@@ -35,6 +38,7 @@ if Code.ensure_loaded?(Bash.Interop) do
 
     use Bash.Interop, namespace: "jido"
 
+    alias Jido.Shell.Backend.Bash.Interpreter
     alias Jido.Shell.CommandRunner
     alias Jido.Shell.ShellSession.State
 
@@ -50,6 +54,24 @@ if Code.ensure_loaded?(Bash.Interop) do
     defbash(env(args, session_state), do: __MODULE__.dispatch("env", args, session_state))
     defbash(rm(args, session_state), do: __MODULE__.dispatch("rm", args, session_state))
     defbash(cp(args, session_state), do: __MODULE__.dispatch("cp", args, session_state))
+
+    defbash(network_command(args, session_state),
+      do: __MODULE__.network_command(args, session_state)
+    )
+
+    @doc false
+    @spec network_command([String.t()], map()) :: :ok | {:ok, binary()} | {:error, binary()}
+    def network_command([command | args], session_state) do
+      line = build_line(command, args)
+
+      case Interpreter.network_check(Map.get(session_state, :filesystem), line) do
+        :ok -> dispatch(command, args, session_state)
+        {:error, error} -> {:error, error.message <> "\n"}
+      end
+    end
+
+    def network_command([], _session_state),
+      do: {:error, "jido.network_command: missing command\n"}
 
     @doc false
     @spec dispatch(String.t(), [String.t()], map()) ::
@@ -68,30 +90,22 @@ if Code.ensure_loaded?(Bash.Interop) do
       end
     end
 
-    defp build_state(%{variables: variables} = session_state) do
-      case Map.get(variables, "JIDO_WORKSPACE_ID") do
-        nil ->
-          {:error, :missing_workspace}
-
-        var ->
-          workspace_id = variable_value(var)
-          cwd = Map.get(session_state, :working_dir, "/")
-          env = variables_to_env(variables)
-
-          State.new(%{
-            id: "bash-interop",
-            workspace_id: workspace_id,
-            cwd: cwd,
-            env: env
-          })
-      end
+    # The workspace comes from the session's filesystem config, which scripts
+    # cannot change. `JIDO_WORKSPACE_ID` is only informational.
+    defp build_state(
+           %{filesystem: {_adapter, %{workspace_id: workspace_id}}, variables: variables} =
+             session_state
+         )
+         when is_binary(workspace_id) and workspace_id != "" do
+      State.new(%{
+        id: "bash-interop",
+        workspace_id: workspace_id,
+        cwd: Map.get(session_state, :working_dir, "/"),
+        env: variables_to_env(variables)
+      })
     end
 
     defp build_state(_), do: {:error, :missing_workspace}
-
-    defp variable_value(%{value: value}) when is_binary(value), do: value
-    defp variable_value(value) when is_binary(value), do: value
-    defp variable_value(_), do: ""
 
     defp variables_to_env(variables) when is_map(variables) do
       variables

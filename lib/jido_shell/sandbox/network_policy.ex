@@ -24,6 +24,10 @@ defmodule Jido.Shell.Sandbox.NetworkPolicy do
 
   @type policy_context :: map() | keyword()
 
+  @doc "Returns the command names the policy treats as network access."
+  @spec network_commands() :: [String.t()]
+  def network_commands, do: @network_commands
+
   @doc """
   Enforces network policy for a script statement.
   """

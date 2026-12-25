@@ -122,14 +122,34 @@ defmodule Jido.Shell.Command.BashTest do
       assert {:error, %Jido.Shell.Error{code: {:vfs, :not_found}}} = result
     end
 
-    test "stops when script uses unsupported command", %{state: state} do
+    test "runs Bash loops and keeps quoted arguments intact", %{
+      state: state,
+      workspace_id: workspace_id
+    } do
+      script = ~S|for i in 1 2; do write "/f$i.txt" "v  $i"; done; cat /f2.txt|
+
+      {result, events} =
+        capture_events(fn emit -> Bash.run(state, %{args: ["-c", script]}, emit) end)
+
+      assert {:ok, nil} = result
+      assert {:output, "v  2"} in events
+      assert {:ok, "v  1"} = VFS.read_file(workspace_id, "/f1.txt")
+    end
+
+    test "blocks external commands, and the exit status decides the result", %{state: state} do
       {result, events} =
         capture_events(fn emit ->
           Bash.run(state, %{args: ["-c", "echo ok; uname -a"]}, emit)
         end)
 
       assert {:output, "ok\n"} in events
-      assert {:error, %Jido.Shell.Error{code: {:shell, :unknown_command}}} = result
+      assert {:output_stderr, "bash: uname: restricted\n"} in events
+      assert {:error, %Jido.Shell.Error{code: {:command, :exit_code}}} = result
+
+      assert {{:ok, nil}, _events} =
+               capture_events(fn emit ->
+                 Bash.run(state, %{args: ["-c", "uname -a || echo fallback"]}, emit)
+               end)
     end
 
     test "blocks network commands by default in sandbox mode", %{state: state} do
@@ -147,12 +167,43 @@ defmodule Jido.Shell.Command.BashTest do
     test "allows network command checks through per-execution context", %{state: state} do
       state = %{state | meta: %{execution_context: %{network: %{allow_domains: ["example.com"]}}}}
 
-      {result, _events} =
+      {result, events} =
         capture_events(fn emit ->
           Bash.run(state, %{args: ["-c", "curl https://example.com"]}, emit)
         end)
 
-      assert {:error, %Jido.Shell.Error{code: {:shell, :unknown_command}}} = result
+      # The policy allows the call; it then fails because no command implements curl.
+      assert {:output_stderr, "unknown_command\n"} in events
+      assert {:error, %Jido.Shell.Error{code: {:command, :exit_code}}} = result
+    end
+
+    test "enforces the network policy after expansion and stops the script", %{
+      state: state,
+      workspace_id: workspace_id
+    } do
+      for script <- [
+            ~S|c=curl; $c https://example.com; write /after.txt x|,
+            ~S|curl https://example.com \|\| true; write /after.txt x|,
+            ~S|(curl https://example.com); write /after.txt x|,
+            ~S|for h in example.com; do wget "https://$h"; done; write /after.txt x|
+          ] do
+        assert {:error, %Jido.Shell.Error{code: {:shell, :network_blocked}}} =
+                 Bash.run(state, %{args: ["-c", script]}, fn _event -> :ok end),
+               "expected #{script} to be blocked"
+
+        refute VFS.exists?(workspace_id, "/after.txt"), "#{script} kept running"
+      end
+    end
+
+    test "subshells use the command's network policy", %{state: state} do
+      state = %{state | meta: %{execution_context: %{network: %{allow_domains: ["example.com"]}}}}
+
+      {result, _events} =
+        capture_events(fn emit ->
+          Bash.run(state, %{args: ["-c", "(curl https://example.com)"]}, emit)
+        end)
+
+      assert {:error, %Jido.Shell.Error{code: {:command, :exit_code}}} = result
     end
 
     test "applies blocklists from execution context", %{state: state} do
@@ -214,7 +265,50 @@ defmodule Jido.Shell.Command.BashTest do
         )
 
       assert_receive {:jido_shell_session, ^session_id,
-                      {:error, %Jido.Shell.Error{code: {:shell, :unknown_command}}}}
+                      {:error, %Jido.Shell.Error{code: {:command, :exit_code}}}}
+    end
+
+    test "stops the interpreter when the runtime limit kills the command", %{
+      workspace_id: workspace_id
+    } do
+      {:ok, session_id} = ShellSession.start(workspace_id)
+      {:ok, :subscribed} = ShellSessionServer.subscribe(session_id, self())
+
+      {:ok, :accepted} =
+        ShellSessionServer.run_command(session_id, "bash -c \"sleep 5\"",
+          execution_context: %{limits: %{max_runtime_ms: 500}}
+        )
+
+      assert wait_until(fn -> interpreters(workspace_id) != [] end)
+
+      assert_receive {:jido_shell_session, ^session_id,
+                      {:error, %Jido.Shell.Error{code: {:command, :runtime_limit_exceeded}}}},
+                     2_000
+
+      assert wait_until(fn -> interpreters(workspace_id) == [] end)
+    end
+  end
+
+  defp interpreters(workspace_id) do
+    for {_id, pid} <- Elixir.Bash.Session.list(),
+        match?(
+          %{filesystem: {_, %{workspace_id: ^workspace_id}}},
+          safe_state(pid)
+        ),
+        do: pid
+  end
+
+  defp safe_state(pid) do
+    Elixir.Bash.Session.get_state(pid)
+  catch
+    :exit, _ -> nil
+  end
+
+  defp wait_until(fun, attempts \\ 50) do
+    cond do
+      fun.() -> true
+      attempts == 0 -> false
+      true -> Process.sleep(20) && wait_until(fun, attempts - 1)
     end
   end
 

@@ -1,8 +1,15 @@
 defmodule Jido.Shell.Command.Bash do
   @moduledoc """
-  Executes bash-like scripts in the Jido.Shell sandbox.
+  Runs a Bash script in the Jido.Shell sandbox.
 
-  Scripts are executed through Jido.Shell commands (not the host shell).
+  Each call starts a fresh interpreter, the same one `Jido.Shell.Backend.Bash`
+  uses, with the session's working directory and environment. Loops, pipes,
+  and variables work as in Bash. Registered Jido commands run against the
+  session's virtual filesystem, external binaries are blocked, and network
+  commands follow the command's `execution_context.network` policy.
+
+  A script's final working directory becomes the session's. Variables it sets
+  stay in the script, as with `bash -c`.
 
   ## Usage
 
@@ -12,13 +19,13 @@ defmodule Jido.Shell.Command.Bash do
 
   @behaviour Jido.Shell.Command
 
-  alias Jido.Shell.Sandbox.Bash, as: BashSandbox
+  alias Jido.Shell.Backend.Bash.Interpreter
 
   @impl true
   def name, do: "bash"
 
   @impl true
-  def summary, do: "Run a bash-like script in the shell sandbox"
+  def summary, do: "Run a Bash script in the shell sandbox"
 
   @impl true
   def schema do
@@ -30,10 +37,38 @@ defmodule Jido.Shell.Command.Bash do
   @impl true
   def run(state, args, emit) do
     with {:ok, script} <- load_script(state, args.args),
-         {:ok, final_state} <- BashSandbox.execute(state, script, emit) do
-      to_state_update(state, final_state)
+         {:ok, interpreter} <- Interpreter.start(state.workspace_id, state.cwd, state.env) do
+      watcher = stop_when_down(self(), interpreter)
+
+      try do
+        execution_context = Map.get(state.meta, :execution_context, %{})
+
+        with {:ok, nil} <-
+               Interpreter.run(interpreter, script, emit, execution_context: execution_context) do
+          cwd_update(state.cwd, Interpreter.cwd(interpreter))
+        end
+      after
+        Process.exit(watcher, :kill)
+        Interpreter.stop(interpreter)
+      end
     end
   end
+
+  # The command process can be killed at its runtime limit, which skips
+  # `after`, so a watcher stops the interpreter when the command goes down.
+  defp stop_when_down(owner, interpreter) do
+    spawn(fn ->
+      ref = Process.monitor(owner)
+
+      receive do
+        {:DOWN, ^ref, :process, ^owner, _reason} -> Interpreter.stop(interpreter)
+      end
+    end)
+  end
+
+  defp cwd_update(cwd, {:ok, cwd}), do: {:ok, nil}
+  defp cwd_update(_cwd, {:ok, new_cwd}), do: {:ok, {:state_update, %{cwd: new_cwd}}}
+  defp cwd_update(_cwd, :error), do: {:ok, nil}
 
   defp load_script(_state, []),
     do:
@@ -69,22 +104,6 @@ defmodule Jido.Shell.Command.Bash do
        Jido.Shell.Error.validation("bash", [
          %{message: "usage: bash -c \"<script>\" | bash <file>"}
        ])}
-
-  defp to_state_update(state, final_state) do
-    state_update =
-      %{}
-      |> maybe_put(:cwd, state.cwd, final_state.cwd)
-      |> maybe_put(:env, state.env, final_state.env)
-
-    if map_size(state_update) == 0 do
-      {:ok, nil}
-    else
-      {:ok, {:state_update, state_update}}
-    end
-  end
-
-  defp maybe_put(acc, _key, left, right) when left == right, do: acc
-  defp maybe_put(acc, key, _left, right), do: Map.put(acc, key, right)
 
   defp resolve_path(_cwd, "/" <> _ = path), do: Path.expand(path)
   defp resolve_path(cwd, path), do: Path.join(cwd, path) |> Path.expand()
