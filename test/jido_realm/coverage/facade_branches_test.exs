@@ -21,9 +21,53 @@ defmodule Jido.Realm.Coverage.FacadeBranchesTest do
     assert {:error, :snapshot_unavailable} = Realm.save(context, nil)
   end
 
-  test "exec with an unknown request tuple returns :invalid_run_options" do
+  test "exec with a malformed request returns :invalid_request" do
     context = session_context()
-    assert {:error, :invalid_run_options} = Realm.exec(context, nil, {:unknown, :bash, "x"}, [])
+
+    for request <- [{:unknown, :bash, "x"}, {:entrypoint, :lua}, {:script, :lua, "x"}] do
+      assert {:error, :invalid_request} = Realm.exec(context, nil, request, [])
+    end
+
+    assert {:error, :invalid_request} = Realm.exec(context, nil, :lua)
+    assert {:error, :invalid_run_options} = Realm.exec(context, nil, {:shell, :bash, "x"}, %{})
+  end
+
+  test "exec accepts every request kind in the request type" do
+    {:ok, types} = Code.Typespec.fetch_types(Realm)
+
+    kinds =
+      for {:type, {:request, {:type, _, :union, tuples}, []}} <- types,
+          {:type, _, :tuple, [{:atom, _, kind} | _]} <- tuples,
+          do: kind
+
+    assert Enum.sort(kinds) == [:command, :entrypoint, :shell]
+    context = context(%{binding: %{target: {Memory, start_supervised!(Memory)}, grants: :all}})
+
+    for kind <- kinds do
+      assert {:error, :managed_session_required} =
+               Realm.exec(context, nil, {kind, :name, "x"}, [])
+    end
+  end
+
+  test "expose_port rejects options that are not a keyword list" do
+    context = session_context()
+
+    assert {:error, :invalid_port_options} =
+             Realm.expose_port(context, nil, "service", :http, %{access: :private})
+
+    assert {:error, :invalid_port_options} =
+             Realm.expose_port(context, nil, "service", :http, bogus: true)
+  end
+
+  test "copy_stream rejects unknown or malformed options before streaming" do
+    {context, _source, target} = stream_context()
+
+    for opts <- [%{replace: true}, [bogus: true], [chunk_size: 0], [:replace]] do
+      assert {:error, :invalid_file_options} =
+               Realm.copy_stream(context, {:a, "in.txt"}, {:b, "out.txt"}, opts)
+    end
+
+    assert {:error, _} = Memory.run(target, :read, "out.txt", nil)
   end
 
   test "exec with a runtime and entry point uses default options" do
@@ -59,17 +103,7 @@ defmodule Jido.Realm.Coverage.FacadeBranchesTest do
   end
 
   test "copy_stream with default options copies a file between Realms" do
-    source = start_supervised!(Memory, id: :source)
-    target = start_supervised!(Memory, id: :target)
-    assert :ok = Memory.run(source, :create, "in.txt", "streamed")
-
-    context =
-      context(%{
-        bindings: %{
-          "a" => %{target: {Memory, source}, grants: :all},
-          "b" => %{target: {Memory, target}, grants: :all}
-        }
-      })
+    {context, source, target} = stream_context()
 
     assert {:ok, %{operation: :write_stream, path: "out.txt"}} =
              Realm.copy_stream(context, {:a, "in.txt"}, {:b, "out.txt"})
@@ -88,6 +122,22 @@ defmodule Jido.Realm.Coverage.FacadeBranchesTest do
 
     assert {:ok, _} = Session.open(session, profile)
     context(%{binding: %{target: {:session, session, profile}, grants: :all}})
+  end
+
+  defp stream_context do
+    source = start_supervised!(Memory, id: :source)
+    target = start_supervised!(Memory, id: :target)
+    assert :ok = Memory.run(source, :create, "in.txt", "streamed")
+
+    context =
+      context(%{
+        bindings: %{
+          "a" => %{target: {Memory, source}, grants: :all},
+          "b" => %{target: {Memory, target}, grants: :all}
+        }
+      })
+
+    {context, source, target}
   end
 
   defp context(runtime), do: %{plugin_inputs: %{Plugin => %{runtime: runtime}}}

@@ -71,3 +71,5 @@ Use `Jido.Realm.copy_stream/4` for binary files. Both Realms must supply
 
 The backend stages the stream before it publishes the destination.
 The default creates a new file. Set `replace: true` to permit replacement.
+Any other option returns `{:error, :invalid_file_options}` before the copy
+starts.
