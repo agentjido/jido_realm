@@ -123,21 +123,81 @@ defmodule Jido.VFS.CopyBetween do
          adapter_opts
        ) do
     chunks = label_source_failures(chunks)
+    target = destination_write_target(destination_filesystem, destination_path)
 
-    try do
-      write_chunks(destination_filesystem, destination_path, chunks, stream_opts, adapter_opts)
-    rescue
-      error -> copy_side_error(:destination, destination_path, error)
-    catch
-      :throw, {:copy_source_failure, kind, reason, stacktrace} ->
-        copy_side_error(:source, source_path, failure_reason(kind, reason, stacktrace))
+    result =
+      try do
+        with :ok <-
+               write_chunks(
+                 destination_filesystem,
+                 {target, destination_path},
+                 chunks,
+                 stream_opts,
+                 adapter_opts
+               ) do
+          publish_write_target(destination_filesystem, target, destination_path, adapter_opts)
+        end
+      rescue
+        error -> copy_side_error(:destination, destination_path, error)
+      catch
+        :throw, {:copy_source_failure, kind, reason, stacktrace} ->
+          copy_side_error(:source, source_path, failure_reason(kind, reason, stacktrace))
 
-      :throw, {:copy_destination_failure, kind, reason, stacktrace} ->
-        copy_side_error(:destination, destination_path, failure_reason(kind, reason, stacktrace))
+        :throw, {:copy_destination_failure, kind, reason, stacktrace} ->
+          copy_side_error(
+            :destination,
+            destination_path,
+            failure_reason(kind, reason, stacktrace)
+          )
 
-      kind, reason ->
-        copy_side_error(:destination, destination_path, %{kind: kind, reason: reason})
+        kind, reason ->
+          copy_side_error(:destination, destination_path, %{kind: kind, reason: reason})
+      end
+
+    if result != :ok, do: discard_write_target(destination_filesystem, target)
+    result
+  end
+
+  # A stream copy never writes to the destination until the source is fully read,
+  # so a failed copy leaves an existing destination unchanged. Incremental writes go
+  # to a staging file beside the destination that a move publishes; a destination
+  # that cannot move receives the buffered contents in one write.
+  defp destination_write_target(destination_filesystem, destination_path) do
+    if supports?(destination_filesystem, :move) and
+         (supports?(destination_filesystem, :write_stream) or
+            supports?(destination_filesystem, :append)) do
+      staging_name =
+        ".#{Path.basename(destination_path)}.jido_vfs_copy_" <>
+          Integer.to_string(System.unique_integer([:positive, :monotonic]))
+
+      {:staged, Path.join(Path.dirname(destination_path), staging_name)}
+    else
+      :buffered
     end
+  end
+
+  defp publish_write_target(_destination_filesystem, :buffered, _destination_path, _opts),
+    do: :ok
+
+  defp publish_write_target(
+         destination_filesystem,
+         {:staged, staging_path},
+         destination_path,
+         opts
+       ) do
+    case Jido.VFS.move(destination_filesystem, staging_path, destination_path, opts) do
+      :ok -> :ok
+      {:error, reason} -> copy_side_error(:destination, destination_path, reason)
+    end
+  end
+
+  defp discard_write_target(_destination_filesystem, :buffered), do: :ok
+
+  defp discard_write_target(destination_filesystem, {:staged, staging_path}) do
+    Jido.VFS.delete(destination_filesystem, staging_path)
+    :ok
+  rescue
+    _ -> :ok
   end
 
   # The destination consumes the lazy source, so a source failure would surface
@@ -165,35 +225,46 @@ defmodule Jido.VFS.CopyBetween do
 
   defp failure_reason(kind, reason, _stacktrace), do: %{kind: kind, reason: reason}
 
-  defp write_chunks(destination_filesystem, destination_path, chunks, stream_opts, adapter_opts) do
-    cond do
-      supports?(destination_filesystem, :write_stream) ->
-        with {:ok, write_stream} <-
-               open_destination_write_stream(
-                 destination_filesystem,
-                 destination_path,
-                 stream_opts,
-                 adapter_opts
-               ) do
-          Enum.into(chunks, write_stream)
-          :ok
+  # Errors name the destination path even when the bytes go to a staging path.
+  defp write_chunks(
+         destination_filesystem,
+         {target, destination_path},
+         chunks,
+         stream_opts,
+         adapter_opts
+       ) do
+    case target do
+      {:staged, staging_path} ->
+        if supports?(destination_filesystem, :write_stream) do
+          with {:ok, write_stream} <-
+                 open_destination_write_stream(
+                   destination_filesystem,
+                   staging_path,
+                   stream_opts,
+                   adapter_opts
+                 ) do
+            Enum.into(chunks, write_stream)
+            :ok
+          else
+            {:error, reason} -> copy_side_error(:destination, destination_path, reason)
+          end
         else
-          {:error, reason} -> copy_side_error(:destination, destination_path, reason)
+          with :ok <- Jido.VFS.write(destination_filesystem, staging_path, "", adapter_opts) do
+            Enum.reduce_while(chunks, :ok, fn chunk, :ok ->
+              case Jido.VFS.append(destination_filesystem, staging_path, chunk, adapter_opts) do
+                :ok ->
+                  {:cont, :ok}
+
+                {:error, reason} ->
+                  {:halt, copy_side_error(:destination, destination_path, reason)}
+              end
+            end)
+          else
+            {:error, reason} -> copy_side_error(:destination, destination_path, reason)
+          end
         end
 
-      supports?(destination_filesystem, :append) ->
-        with :ok <- Jido.VFS.write(destination_filesystem, destination_path, "", adapter_opts) do
-          Enum.reduce_while(chunks, :ok, fn chunk, :ok ->
-            case Jido.VFS.append(destination_filesystem, destination_path, chunk, adapter_opts) do
-              :ok -> {:cont, :ok}
-              {:error, reason} -> {:halt, copy_side_error(:destination, destination_path, reason)}
-            end
-          end)
-        else
-          {:error, reason} -> copy_side_error(:destination, destination_path, reason)
-        end
-
-      true ->
+      :buffered ->
         contents =
           chunks
           |> Enum.reduce([], fn chunk, acc -> [acc, chunk] end)

@@ -99,19 +99,14 @@ defmodule Jido.VFS.AdapterBoundaryTest do
     revisions = [
       existing,
       %{revision: 123, timestamp: 0},
-      %{sha: "sha", timestamp: ~U[2025-01-01 00:00:00Z]},
-      %{sha: "no-date"},
-      :legacy
+      %{sha: "sha", timestamp: ~U[2025-01-01 00:00:00Z]}
     ]
 
-    assert {:ok, [^existing, numeric, dated, missing_date, legacy]} =
-             VFS.revisions({Adapter, revisions})
+    assert {:ok, [^existing, numeric, dated]} = VFS.revisions({Adapter, revisions})
 
     assert numeric.sha == "123"
     assert numeric.timestamp == ~U[1970-01-01 00:00:00Z]
     assert dated.timestamp == ~U[2025-01-01 00:00:00Z]
-    assert %DateTime{} = missing_date.timestamp
-    assert legacy.sha == ":legacy"
     assert {:error, %Errors.PathTraversal{}} = VFS.revisions({Adapter, []}, "../escape")
 
     assert {:error, %Errors.PathTraversal{}} =
@@ -159,5 +154,23 @@ defmodule Jido.VFS.AdapterBoundaryTest do
 
     assert {:ok, [%VFS.Revision{sha: "iso", timestamp: ~U[2025-02-03 04:05:06Z]}]} =
              VFS.revisions({Adapter, revisions})
+  end
+
+  test "revisions refuse malformed entries instead of inventing a sha or a date" do
+    valid = %{sha: "valid", timestamp: 0}
+
+    for malformed <- [
+          :legacy,
+          %{id: "no-sha", timestamp: 0},
+          %{sha: nil, timestamp: 0},
+          %{sha: "no-date"},
+          %{sha: "bad-date", timestamp: "yesterday"}
+        ] do
+      assert {:error,
+              %Errors.AdapterError{
+                adapter: Adapter,
+                reason: %{operation: :revisions, reason: {:malformed_revision, ^malformed}}
+              }} = VFS.revisions({Adapter, [valid, malformed]})
+    end
   end
 end
