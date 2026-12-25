@@ -93,13 +93,10 @@ Sessions run with `Jido.Shell.Backend.Local` by default.
 
 The Bash backend hands entire command lines to a persistent `Bash.Session` process, so loops, conditionals, variables, pipes, and arithmetic expansion all work as in real Bash. State persists across calls within the same session.
 
-The Bash backend is included in the Hex package. Add the optional `:bash`
-dependency to your application to use this backend. Bash 0.6.0 includes the
-asynchronous execution and cancellation APIs that the backend requires.
-
-```elixir
-{:bash, "~> 0.6.0"}
-```
+The `bash` command uses the same interpreter and sandbox, with a fresh
+`Bash.Session` for each call; see [Bash Sandbox](#bash-sandbox). `jido_realm`
+depends on `:bash` 0.6, which provides the asynchronous execution and
+cancellation APIs the interpreter requires.
 
 **Starting a session:**
 
@@ -128,14 +125,15 @@ Jido.Shell.Transport.IEx.start("my_workspace",
   backend: {Jido.Shell.Backend.Bash, %{}})
 ```
 
-All registered Jido commands (`echo`, `ls`, `cat`, `cd`, `write`, etc.) are bridged into bash via function shims, so scripts can call them by name. Filesystem I/O routes through `Jido.Shell.VFS` — no host files are touched.
+Registered Jido commands (`echo`, `ls`, `cat`, `write`, etc.) are bridged into bash via function shims, so scripts can call them by name; `cd` and `pwd` are the bash builtins. Filesystem I/O routes through `Jido.Shell.VFS` — no host files are touched.
 
-**Isolation:** External binaries (`grep`, `sed`, `curl`, etc.) are blocked by command policy. The session environment is sanitised — `HOME`, `PATH`, and `MACHTYPE` are overridden with sandbox-safe values. See `Jido.Shell.Backend.Bash` moduledoc for the full isolation model.
+**Isolation:** External binaries (`grep`, `sed`, etc.) are blocked by command policy. Network commands (`curl`, `wget`, `ssh` and similar) follow each command's `execution_context.network` policy, as described in [Bash Sandbox](#bash-sandbox). The session environment is sanitised — `HOME`, `PATH`, and `MACHTYPE` are overridden with sandbox-safe values. See `Jido.Shell.Backend.Bash` moduledoc for the full isolation model.
 
 **Known limitations:**
 
 - Only bash builtins and bridged Jido commands are available — no host binaries.
 - Glob support covers simple `*`/`?` patterns only.
+- A shim forwards up to 16 arguments exactly; beyond that, arguments that contain spaces are split again.
 - Cancellation uses `Bash.Session.signal/3` with `:sigint`; scripts can run `INT`/`EXIT` traps before stopping.
 
 ### Lua Backend
@@ -210,19 +208,27 @@ mkdir /tmp && cd /tmp && pwd
 
 ## Bash Sandbox
 
-`bash -c "..."` executes scripts through registered Jido.Shell commands (not the host shell).
+`bash -c "..."` and `bash <file>` run a script in the same Bash interpreter as
+the [Bash backend](#bash-backend), not the host shell. Each call starts a fresh
+interpreter with the session's working directory and environment. Loops,
+pipes, and variables work as in Bash, external binaries are blocked, and a
+nonzero exit status from the script's last command fails the call with
+`{:command, :exit_code}`. The script's final working directory becomes the
+session's; variables it sets stay in the script.
 
-Network-style commands (`curl`, `wget`, `ssh` and similar) are denied by default:
+Network commands (`curl`, `wget`, `ssh` and similar) are denied by default.
+The check runs on the expanded command, so a name in a variable or a subshell
+is caught too, and a blocked command stops the script:
 
 ```elixir
 {:error, %Jido.Shell.Error{code: {:shell, :network_blocked}}} =
   Jido.Shell.Agent.run(session, "bash -c \"curl https://example.com:8443\"")
 ```
 
-Allow them per command with `execution_context.network`. The policy only
-permits the call; the command itself must still be registered. The built-in
-registry has no network commands, so without one this returns
-`{:error, %Jido.Shell.Error{code: {:shell, :unknown_command}}}`:
+Allow them per command with `execution_context.network`. The same policy
+applies to commands run by the Bash backend. The policy only permits the
+call; no built-in command implements network access, so an allowed `curl`
+still exits with status 1 and reports `unknown_command` on stderr:
 
 ```elixir
 Jido.Shell.Agent.run(

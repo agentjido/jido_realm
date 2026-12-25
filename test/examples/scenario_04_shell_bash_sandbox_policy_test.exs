@@ -33,16 +33,14 @@ defmodule Jido.Realm.Host.Integration.Scenario04ShellBashSandboxPolicyTest do
       assert :policy_denied = deny_error.code
       assert deny_error.details.cause == "{:shell, :network_blocked}"
 
-      {allow_error, workspace} =
-        run_expect_error(
-          workspace,
-          @command,
-          execution_context: %{network: %{allow_domains: ["example.com"]}}
-        )
+      # When allowlisted, network policy passes and bash then fails at command
+      # lookup in the sandbox, so the command exits with status 1.
+      assert {:ok, %{status: :exited, exit_status: 1, output: allow_output}} =
+               Host.run(workspace, @command,
+                 execution_context: %{network: %{allow_domains: ["example.com"]}}
+               )
 
-      # When allowlisted, network policy passes and bash then fails at command lookup in the sandbox.
-      assert :start_failed = allow_error.code
-      assert allow_error.details.cause == "{:shell, :unknown_command}"
+      assert allow_output =~ "unknown_command"
 
       :ok = Host.stop_session(workspace)
       ScenarioHelpers.put_workspace(workspace)
@@ -55,7 +53,7 @@ defmodule Jido.Realm.Host.Integration.Scenario04ShellBashSandboxPolicyTest do
           [
             {"command", @command},
             {"default_policy_error", deny_error.details.cause},
-            {"allowlist_policy_error", allow_error.details.cause},
+            {"allowlist_policy_output", String.trim(allow_output)},
             {"blocked_by_default", true},
             {"allowlist_reached_command_execution", true}
           ]

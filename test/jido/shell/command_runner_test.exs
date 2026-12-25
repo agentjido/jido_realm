@@ -134,9 +134,12 @@ defmodule Jido.Shell.CommandRunnerTest do
         )
       end)
 
+      # The policy allows the call; it then fails because no command implements curl.
+      assert_receive {:command_event, {:output_stderr, "unknown_command\n"}}, 2_000
+
       assert_receive {:command_finished,
-                      {:error, %Jido.Shell.Error{code: {:shell, :unknown_command}}}},
-                     1_000
+                      {:error, %Jido.Shell.Error{code: {:command, :exit_code}}}},
+                     2_000
     end
 
     test "enforces runtime limits from execution context", %{state: state} do

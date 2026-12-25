@@ -200,7 +200,7 @@ defmodule Jido.Shell.Backend.BashTest do
     test "stopping the shell session stops the bash session", %{workspace_id: wid} do
       session_id = start_session(wid)
       {:ok, state} = ShellSessionServer.get_state(session_id)
-      bash_pid = state.backend_state.bash_session
+      bash_pid = state.backend_state.interpreter.pid
       assert Process.alive?(bash_pid)
 
       :ok = ShellSession.stop(session_id)
@@ -283,7 +283,7 @@ defmodule Jido.Shell.Backend.BashTest do
       assert :ok = BashBackend.terminate(state)
     end
 
-    test "terminate/1 handles a state without bash_session" do
+    test "terminate/1 handles a state without an interpreter" do
       assert :ok = BashBackend.terminate(%{})
     end
   end
@@ -432,18 +432,37 @@ defmodule Jido.Shell.Backend.BashTest do
       assert {:ok, "ok\n", ""} = receive_output(session_id)
     end
 
-    test "mutating interop workspace state returns a command error", %{workspace_id: wid} do
+    test "reassigning JIDO_WORKSPACE_ID does not change the workspace", %{workspace_id: wid} do
+      :ok = Jido.Shell.VFS.write_file(wid, "/mine.txt", "mine")
       session_id = start_session(wid)
 
-      {:ok, :accepted} = ShellSessionServer.run_command(session_id, "JIDO_WORKSPACE_ID=; echo hi")
+      {:ok, :accepted} =
+        ShellSessionServer.run_command(session_id, "JIDO_WORKSPACE_ID=elsewhere; cat /mine.txt")
+
+      assert_receive {:jido_shell_session, ^session_id, {:command_started, _}}, @event_timeout
+      assert {:ok, "mine", ""} = receive_output(session_id)
+    end
+  end
+
+  describe "network policy" do
+    test "applies each command's execution_context.network", %{workspace_id: wid} do
+      session_id = start_session(wid)
+
+      {:ok, :accepted} = ShellSessionServer.run_command(session_id, "curl https://example.com")
       assert_receive {:jido_shell_session, ^session_id, {:command_started, _}}, @event_timeout
 
-      assert_receive {:jido_shell_session, ^session_id, {:output_stderr, stderr}}, @event_timeout
-      assert stderr =~ "invalid session state"
+      assert {:error, %Jido.Shell.Error{code: {:shell, :network_blocked}}, _} =
+               receive_output(session_id)
 
-      assert_receive {:jido_shell_session, ^session_id,
-                      {:error, %Jido.Shell.Error{code: {:command, :exit_code}}}},
-                     @event_timeout
+      {:ok, :accepted} =
+        ShellSessionServer.run_command(session_id, "curl https://example.com",
+          execution_context: %{network: %{allow_domains: ["example.com"]}}
+        )
+
+      assert_receive {:jido_shell_session, ^session_id, {:command_started, _}}, @event_timeout
+
+      assert {:error, %Jido.Shell.Error{code: {:command, :exit_code}}, _} =
+               receive_output(session_id)
     end
   end
 
@@ -459,7 +478,7 @@ defmodule Jido.Shell.Backend.BashTest do
         })
 
       # Kill the bash session to trigger the fallback path in cwd/1
-      Bash.Session.stop(state.bash_session)
+      Bash.Session.stop(state.interpreter.pid)
       Process.sleep(50)
 
       assert {:ok, "/fallback", _state} = BashBackend.cwd(state)

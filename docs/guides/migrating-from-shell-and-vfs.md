@@ -87,7 +87,14 @@ supervisors run under `Jido.Realm.Supervisor` instead of `Jido.Shell.Supervisor`
   `Mix.Tasks.JidoShell.Guardrails`, and `Jido.Shell.Guardrails.Rule` is now
   `Mix.Tasks.JidoShell.Guardrails.Rule`. The task name and the
   `:guardrail_rules` configuration are unchanged.
-- `Jido.Shell.Sandbox.Bash.execute/3` returns only `Jido.Shell.Error` errors.
+- The `bash` command runs scripts in the Bash backend's interpreter, and
+  `Jido.Shell.Sandbox.Bash` is gone. Scripts get real Bash semantics, so a
+  failing command no longer stops the script; the last command's exit status
+  decides the result, and an unregistered command such as `uname` fails with
+  `{:command, :exit_code}` instead of `{:shell, :unknown_command}`. Variables a
+  script sets no longer reach the session; its final working directory still
+  does. Network commands are checked against `execution_context.network` on
+  this path and in the Bash backend, which used to ignore it.
 
 ## Direct use stays independent
 

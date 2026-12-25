@@ -100,7 +100,8 @@ defmodule Jido.Shell.AgentTest do
           execution_context: %{network: %{allow_domains: ["example.com"]}}
         )
 
-      assert error.code == {:shell, :unknown_command}
+      # The policy allows the call; it then fails because no command implements curl.
+      assert error.code == {:command, :exit_code}
     end
 
     test "returns typed errors when session cannot be subscribed" do
