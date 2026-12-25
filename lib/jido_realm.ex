@@ -20,6 +20,9 @@ defmodule Jido.Realm do
   @type result :: {:ok, map()} | {:error, term()}
   @type route_result :: {:ok, %{id: String.t(), url: String.t()}} | {:error, term()}
 
+  # Grants each `t:request/0` kind requires. Keep in step with the `request` type.
+  @request_grants %{entrypoint: [:read, :run], shell: [:read, :run], command: [:read]}
+
   @doc "Opens the host-approved placement for a named Realm."
   @spec open(context(), realm()) :: {:ok, Session.info()} | {:error, term()}
   def open(context, realm), do: lifecycle(context, realm, :open)
@@ -59,19 +62,22 @@ defmodule Jido.Realm do
   def exec(context, realm, request) when is_tuple(request),
     do: exec(context, realm, request, [])
 
+  def exec(_context, _realm, _request), do: {:error, :invalid_request}
+
   @doc """
   Runs a request with options, or a runtime and entry point with default options.
-  An unknown request tuple returns `{:error, :invalid_run_options}`.
+  A malformed request returns `{:error, :invalid_request}`. Options that are not
+  a keyword list return `{:error, :invalid_run_options}`.
   """
   def exec(context, realm, {kind, _, _} = request, opts)
-      when kind in [:entrypoint, :shell, :command] do
+      when is_map_key(@request_grants, kind) do
     with {:ok, opts} <- exec_options(opts) do
-      execute(context, realm, request, opts)
+      execute(context, realm, request, opts, Map.fetch!(@request_grants, kind))
     end
   end
 
   def exec(_context, _realm, request, _opts) when is_tuple(request),
-    do: {:error, :invalid_run_options}
+    do: {:error, :invalid_request}
 
   def exec(context, realm, runtime, entrypoint),
     do: exec(context, realm, runtime, entrypoint, [])
@@ -100,7 +106,7 @@ defmodule Jido.Realm do
   @spec coding_run(context(), realm(), :bash | :check | :grep, map(), keyword()) :: result()
   def coding_run(context, realm, kind, params, opts \\ []) do
     with {:ok, opts} <- exec_options(opts) do
-      execute(context, realm, {:coding, kind, params}, opts)
+      execute(context, realm, {:coding, kind, params}, opts, [:read, :run])
     end
   end
 
@@ -119,9 +125,7 @@ defmodule Jido.Realm do
     end
   end
 
-  defp execute(context, realm, request, opts) do
-    required = if match?({:command, _, _}, request), do: [:read], else: [:read, :run]
-
+  defp execute(context, realm, request, opts, required) do
     with {:ok, pid, profile, grants} <- managed(context, realm, required) do
       Session.execute(pid, profile, request, opts, grants)
     end
@@ -161,8 +165,7 @@ defmodule Jido.Realm do
   @spec expose_port(context(), realm(), String.t(), atom()) :: route_result()
   @spec expose_port(context(), realm(), String.t(), atom(), keyword()) :: route_result()
   def expose_port(context, realm, service_id, name, opts \\ []) do
-    with {:ok, opts} <- exec_options(opts),
-         {:ok, opts} <- validate_port_options(opts),
+    with {:ok, opts} <- validate_port_options(opts),
          {:ok, pid, profile, _} <- managed(context, realm, port_grants(opts[:access])) do
       Session.service(pid, profile, {:expose, service_id, name, opts})
     end
@@ -177,7 +180,8 @@ defmodule Jido.Realm do
   end
 
   defp validate_port_options(opts) do
-    with {:ok, opts} <- Keyword.validate(opts, access: :private, ttl_ms: nil),
+    with true <- Keyword.keyword?(opts),
+         {:ok, opts} <- Keyword.validate(opts, access: :private, ttl_ms: nil),
          true <- opts[:access] in [:private, :public],
          true <- opts[:access] == :public or is_nil(opts[:ttl_ms]) do
       {:ok, opts}
@@ -205,16 +209,11 @@ defmodule Jido.Realm do
       do: start_checked_preview(context, realm, service, source_ref)
 
   def start_preview(context, realm, runtime, entrypoint, opts) do
-    with {:ok, binding} <- binding(context, realm),
-         :ok <- authorize(binding, :preview),
-         :ok <- authorize(binding, :run),
-         :ok <- authorize(binding, :read),
+    with {:ok, binding} <- authorized(context, realm, [:preview, :run, :read]),
          {:ok, request} <- Runner.preview_request(runtime, entrypoint, opts),
-         false <- Map.has_key?(request, :outputs) do
-      case binding.target do
-        {:session, pid, profile} -> Session.start_preview(pid, profile, request)
-        _ -> {:error, :managed_session_required}
-      end
+         false <- Map.has_key?(request, :outputs),
+         {:ok, pid, profile, _} <- session(binding) do
+      Session.start_preview(pid, profile, request)
     else
       true -> {:error, :invalid_run_options}
       {:error, _} = error -> error
@@ -228,26 +227,16 @@ defmodule Jido.Realm do
   @spec start_checked_preview(context(), realm(), atom() | String.t(), String.t()) ::
           route_result()
   def start_checked_preview(context, realm, name, source_ref) do
-    with {:ok, binding} <- binding(context, realm),
-         :ok <- authorize(binding, :preview),
-         :ok <- authorize(binding, :run),
-         :ok <- authorize(binding, :read) do
-      case binding.target do
-        {:session, pid, profile} -> Session.start_checked_preview(pid, profile, name, source_ref)
-        _ -> {:error, :managed_session_required}
-      end
+    with {:ok, pid, profile, _} <- managed(context, realm, [:preview, :run, :read]) do
+      Session.start_checked_preview(pid, profile, name, source_ref)
     end
   end
 
   @doc "Revokes the private route and stops its service."
   @spec stop_preview(context(), realm(), String.t()) :: :ok | {:error, term()}
   def stop_preview(context, realm, id) do
-    with {:ok, binding} <- binding(context, realm),
-         :ok <- authorize(binding, :preview) do
-      case binding.target do
-        {:session, pid, profile} -> Session.stop_preview(pid, profile, id)
-        _ -> {:error, :managed_session_required}
-      end
+    with {:ok, pid, profile, _} <- managed(context, realm, [:preview]) do
+      Session.stop_preview(pid, profile, id)
     end
   end
 
@@ -264,11 +253,8 @@ defmodule Jido.Realm do
   @spec commands(context(), realm()) ::
           {:ok, [%{name: atom(), schema: map()}]} | {:error, term()}
   def commands(context, realm) do
-    with {:ok, binding} <- binding(context, realm), :ok <- authorize(binding, :read) do
-      case binding.target do
-        {:session, pid, profile} -> Session.commands(pid, profile, binding.grants)
-        _ -> {:error, :managed_session_required}
-      end
+    with {:ok, pid, profile, grants} <- managed(context, realm, [:read]) do
+      Session.commands(pid, profile, grants)
     end
   end
 
@@ -307,7 +293,7 @@ defmodule Jido.Realm do
   @spec file(context(), realm(), atom(), String.t(), term()) :: result() | term()
   def file(context, realm, operation, path, input \\ nil) do
     with {:ok, binding} <- binding(context, realm),
-         :ok <- authorize(binding, operation),
+         :ok <- authorize(binding, Files.grant(operation)),
          do: dispatch(binding, operation, path, input)
   end
 
@@ -337,8 +323,8 @@ defmodule Jido.Realm do
           {:ok, %{path: String.t()}} | {:error, term()}
   def move(context, {source, path}, {target, to}) do
     with {:ok, from, into} <- transfer_bindings(context, source, target, :read_revision, :create),
-         :ok <- authorize(from, :delete_revision),
-         :ok <- authorize(into, :read),
+         :ok <- authorize(from, Files.grant(:delete_revision)),
+         :ok <- authorize(into, Files.grant(:read)),
          {:ok, %{content: content, revision: revision}} <-
            dispatch(from, :read_revision, path, nil),
          {:ok, _} <- dispatch(into, :create, to, content),
@@ -353,69 +339,74 @@ defmodule Jido.Realm do
     end
   end
 
-  @doc "Stages a binary copy before publication. Use `replace: true` to replace a destination."
+  @doc """
+  Stages a binary copy before publication. Use `replace: true` to replace a destination.
+  `:chunk_size` sets the read size, from 1 byte to 1 MiB. Other options return
+  `{:error, :invalid_file_options}`.
+  """
   @spec copy_stream(context(), {realm(), String.t()}, {realm(), String.t()}) :: result()
   @spec copy_stream(context(), {realm(), String.t()}, {realm(), String.t()}, keyword()) ::
           result()
   def copy_stream(context, {source, path}, {target, to}, opts \\ []) do
-    chunk_size = Keyword.get(opts, :chunk_size, 65_536)
-    replace = Keyword.get(opts, :replace, false)
-
-    with {:ok, from, into} <- transfer_bindings(context, source, target, :consume, :write_stream),
-         :ok <- Files.validate_stream_options(chunk_size, replace) do
+    with {:ok, opts} <- stream_options(opts),
+         {:ok, from, into} <- transfer_bindings(context, source, target, :consume, :write_stream) do
       dispatch(
         from,
         :consume,
         path,
-        {chunk_size,
+        {opts[:chunk_size],
          fn chunks ->
-           dispatch(into, :write_stream, to, {chunks, replace})
+           dispatch(into, :write_stream, to, {chunks, opts[:replace]})
          end}
       )
     end
   end
 
-  defp lifecycle(context, realm, operation) do
-    with {:ok, binding} <- binding(context, realm),
-         :ok <- authorize(binding, operation) do
-      case binding.target do
-        {:session, pid, profile} -> apply(Session, operation, [pid, profile])
-        _ -> {:error, :managed_session_required}
-      end
+  defp stream_options(opts) do
+    with true <- Keyword.keyword?(opts),
+         {:ok, opts} <- Keyword.validate(opts, chunk_size: 65_536, replace: false),
+         :ok <- Files.validate_stream_options(opts[:chunk_size], opts[:replace]) do
+      {:ok, opts}
+    else
+      _ -> {:error, :invalid_file_options}
     end
+  end
+
+  defp lifecycle(context, realm, operation) do
+    with {:ok, pid, profile, _} <- managed(context, realm, [operation]),
+         do: apply(Session, operation, [pid, profile])
   end
 
   defp artifact_presenter(%{presenter: presenter}), do: {:ok, presenter}
   defp artifact_presenter(_), do: {:error, :artifact_presenter_unavailable}
 
   defp preview_access(context, realm, operation) do
-    with {:ok, binding} <- binding(context, realm),
-         :ok <- authorize(binding, :preview),
-         :ok <- authorize(binding, :publish_preview) do
-      case binding.target do
-        {:session, pid, profile} -> Session.preview_access(pid, profile, operation)
-        _ -> {:error, :managed_session_required}
-      end
-    end
+    with {:ok, pid, profile, _} <- managed(context, realm, [:preview, :publish_preview]),
+         do: Session.preview_access(pid, profile, operation)
   end
 
   defp transfer_bindings(context, source, target, read, write) do
     with {:ok, from} <- binding(context, source),
          {:ok, into} <- binding(context, target),
-         :ok <- authorize(from, read),
-         :ok <- authorize(into, write),
+         :ok <- authorize(from, Files.grant(read)),
+         :ok <- authorize(into, Files.grant(write)),
          do: {:ok, from, into}
   end
 
   defp managed(context, realm, required) do
-    with {:ok, binding} <- binding(context, realm),
-         :ok <- Enum.reduce_while(required, :ok, &authorize_required(&1, &2, binding)) do
-      case binding.target do
-        {:session, pid, profile} -> {:ok, pid, profile, binding.grants}
-        _ -> {:error, :managed_session_required}
-      end
-    end
+    with {:ok, binding} <- authorized(context, realm, required), do: session(binding)
   end
+
+  defp authorized(context, realm, required) do
+    with {:ok, binding} <- binding(context, realm),
+         :ok <- Enum.reduce_while(required, :ok, &authorize_required(&1, &2, binding)),
+         do: {:ok, binding}
+  end
+
+  defp session(%{target: {:session, pid, profile}, grants: grants}),
+    do: {:ok, pid, profile, grants}
+
+  defp session(_binding), do: {:error, :managed_session_required}
 
   defp authorize_required(grant, :ok, binding) do
     case authorize(binding, grant) do
@@ -429,12 +420,11 @@ defmodule Jido.Realm do
 
   defp binding(_, _), do: {:error, :live_realm_required}
 
-  defp authorize(%{grants: :all}, _operation), do: :ok
+  # Takes a grant name. Map a file operation with `Files.grant/1` first.
+  defp authorize(%{grants: :all}, _grant), do: :ok
 
-  defp authorize(%{grants: grants}, operation) do
-    grant = Files.grant(operation)
-    if grant in grants, do: :ok, else: {:error, :permission_denied}
-  end
+  defp authorize(%{grants: grants}, grant),
+    do: if(grant in grants, do: :ok, else: {:error, :permission_denied})
 
   defp dispatch(%{target: {:session, pid, profile}}, operation, path, input),
     do: Session.file(pid, profile, operation, path, input)
