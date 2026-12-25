@@ -55,9 +55,11 @@ the source and `:write` on the destination.
 `Jido.Realm.copy/3` copies one UTF-8 file to a new destination.
 `Jido.Realm.move/3` also needs `:write` and `:revisions` on the source
 and `:read` on the destination. It verifies the destination before it
-deletes the captured source revision. If source deletion fails, it
-returns `{:error, {:incomplete_move, reason}}` and leaves the copy in
-place. Inspect both paths before retrying.
+deletes the captured source revision. If the destination does not read
+back with the source content, it returns
+`{:error, {:unverified_destination, reason}}`. If source deletion fails,
+it returns `{:error, {:incomplete_move, reason}}`. Both errors leave the
+source and the destination in place. Inspect both paths before retrying.
 
 Use `Jido.Realm.copy_stream/4` for binary files. Both Realms must supply
 `:streams`. Here `data.bin` is an existing file in `:work`.

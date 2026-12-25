@@ -88,12 +88,14 @@ defmodule Jido.Realm do
     do: legacy_entrypoint(context, realm, runtime, entrypoint, opts, [])
 
   @doc "Alias for `exec/5`."
+  @deprecated "Use exec/4 with {:entrypoint, runtime, path} or exec/5 instead"
   @spec run(context(), realm(), Runner.runtime_name(), String.t()) :: result()
   @spec run(context(), realm(), Runner.runtime_name(), String.t(), keyword()) :: result()
   def run(context, realm, runtime, entrypoint, opts \\ []),
     do: exec(context, realm, runtime, entrypoint, opts)
 
   @doc "Starts a run on a runner that reports progress and returns its run ID."
+  @deprecated "Use exec/4 with {:entrypoint, runtime, path} and mode: :background instead"
   @spec start_run(context(), realm(), Runner.runtime_name(), String.t()) ::
           {:ok, %{id: String.t()}} | {:error, term()}
   @spec start_run(context(), realm(), Runner.runtime_name(), String.t(), keyword()) ::
@@ -194,6 +196,7 @@ defmodule Jido.Realm do
   defp port_grants(:private), do: [:expose]
 
   @doc "Starts a service and returns its private URL after the adapter confirms readiness."
+  @deprecated "Use start_service/4 and expose_port/5 instead"
   @spec start_preview(context(), realm(), Runner.runtime_name(), String.t()) :: route_result()
   @spec start_preview(
           context(),
@@ -224,6 +227,7 @@ defmodule Jido.Realm do
   Starts a private service using the source and toolchain from a successful check.
   The host registers the service command in the session's coding configuration.
   """
+  @deprecated "Use start_service/4 with verified_by: and expose_port/5 instead"
   @spec start_checked_preview(context(), realm(), atom() | String.t(), String.t()) ::
           route_result()
   def start_checked_preview(context, realm, name, source_ref) do
@@ -233,6 +237,7 @@ defmodule Jido.Realm do
   end
 
   @doc "Revokes the private route and stops its service."
+  @deprecated "Use close_port/3 and stop_service/3 instead"
   @spec stop_preview(context(), realm(), String.t()) :: :ok | {:error, term()}
   def stop_preview(context, realm, id) do
     with {:ok, pid, profile, _} <- managed(context, realm, [:preview]) do
@@ -241,11 +246,13 @@ defmodule Jido.Realm do
   end
 
   @doc "Publishes an independent anonymous HTTPS route for a limited time."
+  @deprecated "Use expose_port/5 with access: :public and ttl_ms: instead"
   @spec share_preview(context(), realm(), String.t(), pos_integer()) :: route_result()
   def share_preview(context, realm, id, ttl_ms),
     do: preview_access(context, realm, {:share, id, ttl_ms})
 
   @doc "Revokes the public route and keeps the private service available."
+  @deprecated "Use close_port/3 instead"
   @spec unshare_preview(context(), realm(), String.t()) :: :ok | {:error, term()}
   def unshare_preview(context, realm, id), do: preview_access(context, realm, {:unshare, id})
 
@@ -258,14 +265,26 @@ defmodule Jido.Realm do
     end
   end
 
-  @doc "Invokes a registered command using its original return shape."
-  @spec invoke(context(), realm(), atom(), term()) :: term()
-  def invoke(context, realm, name, input) do
-    with {:ok, result} <- exec(context, realm, {:command, name, input}) do
-      case result do
-        %{value: value} -> value
-        _ -> {:ok, result}
+  @doc """
+  Invokes a registered command.
+
+  A host callback command returns `{:ok, {:value, value}}`, where `value` is
+  whatever the callback returned, including `{:error, reason}`. A command that
+  runs on a runner returns `{:ok, result}` with the run result. Every
+  `{:error, reason}` comes from Realm, for example `:permission_denied` when
+  the binding lacks the command's grant.
+
+      case Jido.Realm.invoke(context, :work, :render, %{path: "report.txt"}) do
+        {:ok, {:value, {:ok, report}}} -> {:ok, report}
+        {:ok, {:value, {:error, reason}}} -> {:error, {:command_failed, reason}}
+        {:error, reason} -> {:error, reason}
       end
+  """
+  @spec invoke(context(), realm(), atom(), term()) :: {:ok, {:value, term()}} | result()
+  def invoke(context, realm, name, input) do
+    case exec(context, realm, {:command, name, input}) do
+      {:ok, %{value: value}} -> {:ok, {:value, value}}
+      other -> other
     end
   end
 
@@ -318,24 +337,57 @@ defmodule Jido.Realm do
          do: dispatch(into, :create, to, content)
   end
 
-  @doc "Copies a file and removes its source only if the captured revision still matches."
+  @doc """
+  Copies a file and removes its source only if the captured revision still matches.
+
+  A failure before the destination is created leaves only the source. If the
+  source read returns no revision, the move returns
+  `{:error, :source_revision_unavailable}` and writes nothing.
+
+  After the destination is created, two errors leave both files in place:
+
+    * `{:error, {:unverified_destination, reason}}` when the destination does
+      not read back with the source content. `reason` is `:content_mismatch`
+      or the read error. The source is unchanged.
+    * `{:error, {:incomplete_move, reason}}` when the destination matched but
+      the source could not be removed.
+
+  Inspect both paths before retrying.
+  """
   @spec move(context(), {realm(), String.t()}, {realm(), String.t()}) ::
           {:ok, %{path: String.t()}} | {:error, term()}
   def move(context, {source, path}, {target, to}) do
     with {:ok, from, into} <- transfer_bindings(context, source, target, :read_revision, :create),
          :ok <- authorize(from, Files.grant(:delete_revision)),
          :ok <- authorize(into, Files.grant(:read)),
-         {:ok, %{content: content, revision: revision}} <-
-           dispatch(from, :read_revision, path, nil),
+         {:ok, content, revision} <- source_revision(from, path),
          {:ok, _} <- dispatch(into, :create, to, content),
-         {:ok, %{content: ^content}} <- dispatch(into, :read, to, nil) do
+         :ok <- verify_destination(into, to, content) do
       case dispatch(from, :delete_revision, path, revision) do
         {:ok, _} -> {:ok, %{path: to}}
         {:error, reason} -> {:error, {:incomplete_move, reason}}
       end
-    else
-      {:ok, %{content: _}} -> {:error, :transfer_verification_failed}
-      {:error, _} = error -> error
+    end
+  end
+
+  defp source_revision(binding, path) do
+    case dispatch(binding, :read_revision, path, nil) do
+      {:ok, %{content: content, revision: revision}} when is_binary(revision) ->
+        {:ok, content, revision}
+
+      {:ok, _} ->
+        {:error, :source_revision_unavailable}
+
+      {:error, _} = error ->
+        error
+    end
+  end
+
+  defp verify_destination(binding, path, content) do
+    case dispatch(binding, :read, path, nil) do
+      {:ok, %{content: ^content}} -> :ok
+      {:ok, _} -> {:error, {:unverified_destination, :content_mismatch}}
+      {:error, reason} -> {:error, {:unverified_destination, reason}}
     end
   end
 

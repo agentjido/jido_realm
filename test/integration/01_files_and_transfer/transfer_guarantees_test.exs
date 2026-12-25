@@ -28,7 +28,7 @@ defmodule Jido.Realm.Integration.TransferGuaranteesTest do
 
       move =
         Task.async(fn ->
-          AgentJobs.rejected(mover, :move, :transfer_verification_failed, %{
+          AgentJobs.rejected(mover, :move, {:unverified_destination, :content_mismatch}, %{
             path: "draft",
             to: "final"
           })

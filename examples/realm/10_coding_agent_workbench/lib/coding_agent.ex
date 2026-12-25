@@ -78,13 +78,16 @@ defmodule RealmWorkbench.BuildAction do
       Runs.log(job.id, "Starting #{job.recipe} on #{job.provider} through Realm.")
 
       case Realm.invoke(context, :work, :start_preview, %{}) do
-        {:ok, preview} ->
+        {:ok, {:value, {:ok, preview}}} ->
           Runs.log(job.id, "HTTP 200 confirmed. Hello, world! is visible.")
           {:ok, Map.put(preview, :files, current)}
 
-        {:error, reason} ->
+        {:ok, {:value, {:error, reason}}} ->
           Runs.log(job.id, "Preview failed. Sending the build output to Inkling.")
           build(job, context, current, reason, attempt + 1)
+
+        {:error, reason} ->
+          {:error, reason}
       end
     else
       {:error, reason} ->

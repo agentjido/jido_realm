@@ -16,6 +16,29 @@ defmodule Jido.Realm.Coverage.FacadeBranchesTest do
       do: {:ok, Runner.result(:succeeded, 0, "ran " <> request.entrypoint)}
   end
 
+  defmodule NoRevision do
+    @moduledoc false
+    def run(_handle, :read_revision, _path, _input), do: {:ok, %{content: "x", revision: nil}}
+    def run(_handle, _operation, _path, _input), do: {:error, :unexpected}
+  end
+
+  test "move without a source revision writes nothing" do
+    target = start_supervised!(Memory)
+
+    context =
+      context(%{
+        bindings: %{
+          "a" => %{target: {NoRevision, nil}, grants: :all},
+          "b" => %{target: {Memory, target}, grants: :all}
+        }
+      })
+
+    assert {:error, :source_revision_unavailable} =
+             Realm.move(context, {:a, "in.txt"}, {:b, "out.txt"})
+
+    assert {:error, _} = Memory.run(target, :read, "out.txt", nil)
+  end
+
   test "save on a managed session without snapshots returns :snapshot_unavailable" do
     context = session_context()
     assert {:error, :snapshot_unavailable} = Realm.save(context, nil)
@@ -102,6 +125,24 @@ defmodule Jido.Realm.Coverage.FacadeBranchesTest do
     assert is_binary(id)
   end
 
+  test "invoke wraps a host callback's value so it differs from a Realm error" do
+    commands = %{
+      denied: callback(fn -> {:error, :permission_denied} end),
+      done: callback(fn -> :done end)
+    }
+
+    context = session_context(commands: commands)
+
+    assert {:ok, {:value, {:error, :permission_denied}}} =
+             Realm.invoke(context, nil, :denied, %{})
+
+    assert {:ok, {:value, :done}} = Realm.invoke(context, nil, :done, %{})
+
+    %{plugin_inputs: %{Plugin => %{runtime: %{binding: binding}}}} = context
+    limited = context(%{binding: %{binding | grants: [:read]}})
+    assert {:error, :permission_denied} = Realm.invoke(limited, nil, :done, %{})
+  end
+
   test "copy_stream with default options copies a file between Realms" do
     {context, source, target} = stream_context()
 
@@ -139,6 +180,9 @@ defmodule Jido.Realm.Coverage.FacadeBranchesTest do
 
     {context, source, target}
   end
+
+  defp callback(result),
+    do: %{schema: Jido.Joi.object(%{}), grant: :call, read: [], run: fn _, _ -> result.() end}
 
   defp context(runtime), do: %{plugin_inputs: %{Plugin => %{runtime: runtime}}}
 end
