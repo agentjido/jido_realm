@@ -451,13 +451,21 @@ defmodule Jido.VFS.Adapter.Sprite do
 
   @impl Jido.VFS.Adapter
   def list_versions(%Config{} = config, _path) do
+    list_checkpoint_versions(config, 0)
+  end
+
+  # Keep the legacy zero fallback out of revision validation.
+  @doc false
+  def versions_for_revisions(config), do: list_checkpoint_versions(config, nil)
+
+  defp list_checkpoint_versions(config, fallback) do
     with {:ok, checkpoints} <- list_checkpoints(config) do
       versions =
         checkpoints
         |> Enum.map(fn checkpoint ->
           %{
             version_id: checkpoint_id(checkpoint),
-            timestamp: checkpoint_timestamp(checkpoint)
+            timestamp: checkpoint_timestamp(checkpoint) || fallback
           }
         end)
         |> Enum.reject(&is_nil(&1.version_id))
@@ -820,7 +828,7 @@ defmodule Jido.VFS.Adapter.Sprite do
       id = checkpoint_id(checkpoint)
       is_nil(id) or MapSet.member?(previous_ids, id)
     end)
-    |> Enum.sort_by(&checkpoint_timestamp/1, :desc)
+    |> Enum.sort_by(&(checkpoint_timestamp(&1) || 0), :desc)
     |> List.first()
     |> checkpoint_id()
   end
@@ -842,12 +850,12 @@ defmodule Jido.VFS.Adapter.Sprite do
 
   defp checkpoint_timestamp(%{timestamp: ts}) when is_integer(ts), do: ts
   defp checkpoint_timestamp(%{"timestamp" => ts}) when is_integer(ts), do: ts
-  defp checkpoint_timestamp(_), do: 0
+  defp checkpoint_timestamp(_), do: nil
 
   defp parse_checkpoint_time(value) do
     case DateTime.from_iso8601(value) do
       {:ok, datetime, _offset} -> DateTime.to_unix(datetime)
-      _ -> 0
+      _ -> nil
     end
   end
 

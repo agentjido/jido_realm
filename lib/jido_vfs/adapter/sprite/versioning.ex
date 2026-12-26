@@ -9,6 +9,7 @@ defmodule Jido.VFS.Adapter.Sprite.Versioning do
   @behaviour Jido.VFS.Adapter.Versioning
 
   alias Jido.VFS.Adapter.Sprite
+  alias Jido.VFS.Errors.AdapterError
   alias Jido.VFS.Revision
 
   @impl Jido.VFS.Adapter.Versioning
@@ -22,23 +23,16 @@ defmodule Jido.VFS.Adapter.Sprite.Versioning do
   end
 
   @impl Jido.VFS.Adapter.Versioning
-  def revisions(config, path \\ ".", opts \\ []) do
-    case Sprite.list_versions(config, path) do
-      {:ok, versions} ->
-        limit = Keyword.get(opts, :limit)
-        since = Keyword.get(opts, :since)
-        until = Keyword.get(opts, :until)
+  def revisions(config, _path \\ ".", opts \\ []) do
+    with {:ok, versions} <- Sprite.versions_for_revisions(config),
+         {:ok, revisions} <- to_revisions(versions, []) do
+      filtered =
+        revisions
+        |> filter_since(opts[:since])
+        |> filter_until(opts[:until])
+        |> apply_limit(opts[:limit])
 
-        revisions =
-          versions
-          |> filter_by_time_range(since, until)
-          |> apply_limit(limit)
-          |> Enum.map(&to_revision/1)
-
-        {:ok, revisions}
-
-      error ->
-        error
+      {:ok, filtered}
     end
   end
 
@@ -61,42 +55,40 @@ defmodule Jido.VFS.Adapter.Sprite.Versioning do
     end
   end
 
-  defp filter_by_time_range(versions, since, until) do
-    versions
-    |> filter_since(since)
-    |> filter_until(until)
-  end
+  defp filter_since(revisions, nil), do: revisions
 
-  defp filter_since(versions, nil), do: versions
+  defp filter_since(revisions, since),
+    do: Enum.reject(revisions, &(DateTime.compare(&1.timestamp, since) == :lt))
 
-  defp filter_since(versions, since) do
-    since_timestamp = DateTime.to_unix(since)
-    Enum.filter(versions, fn version -> version.timestamp >= since_timestamp end)
-  end
+  defp filter_until(revisions, nil), do: revisions
 
-  defp filter_until(versions, nil), do: versions
+  defp filter_until(revisions, until),
+    do: Enum.reject(revisions, &(DateTime.compare(&1.timestamp, until) == :gt))
 
-  defp filter_until(versions, until) do
-    until_timestamp = DateTime.to_unix(until)
-    Enum.filter(versions, fn version -> version.timestamp <= until_timestamp end)
-  end
+  defp apply_limit(revisions, nil), do: revisions
+  defp apply_limit(revisions, limit), do: Enum.take(revisions, limit)
 
-  defp apply_limit(versions, nil), do: versions
-  defp apply_limit(versions, limit), do: Enum.take(versions, limit)
+  defp to_revisions([], acc), do: {:ok, Enum.reverse(acc)}
 
-  defp to_revision(%{version_id: version_id, timestamp: timestamp}) do
-    datetime =
-      case DateTime.from_unix(timestamp) do
-        {:ok, dt} -> dt
-        {:error, _} -> DateTime.utc_now()
-      end
+  defp to_revisions([%{version_id: version_id, timestamp: timestamp} = entry | rest], acc) do
+    with true <- is_integer(timestamp),
+         {:ok, datetime} <- DateTime.from_unix(timestamp) do
+      revision = %Revision{
+        sha: version_id,
+        author_name: "Sprite Checkpoint",
+        author_email: "sprites@jido.vfs.local",
+        message: "Sprite checkpoint #{version_id}",
+        timestamp: datetime
+      }
 
-    %Revision{
-      sha: version_id,
-      author_name: "Sprite Checkpoint",
-      author_email: "sprites@jido.vfs.local",
-      message: "Sprite checkpoint #{version_id}",
-      timestamp: datetime
-    }
+      to_revisions(rest, [revision | acc])
+    else
+      _ ->
+        {:error,
+         AdapterError.exception(
+           adapter: Sprite,
+           reason: %{operation: :revisions, reason: {:malformed_revision, entry}}
+         )}
+    end
   end
 end

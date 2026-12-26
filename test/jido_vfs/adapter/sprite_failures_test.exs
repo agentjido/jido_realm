@@ -81,6 +81,43 @@ defmodule Jido.VFS.Adapter.SpriteFailuresTest do
              )
   end
 
+  test "revisions reject malformed checkpoint dates before filtering or limiting" do
+    for bad <- [
+          %{id: "bad", timestamp: 253_402_300_800},
+          %{"id" => "bad", "timestamp" => "invalid"},
+          %{id: "bad", create_time: "invalid"},
+          %{id: "bad"}
+        ],
+        opts <- [[], [until: DateTime.from_unix!(1)], [since: DateTime.from_unix!(1)], [limit: 0]] do
+      checkpoints = [%{id: "valid", timestamp: 1}, bad]
+      config = %Sprite.Config{client: Client, sprite: %{list: {:ok, checkpoints}}}
+
+      assert {:error,
+              %Errors.AdapterError{
+                adapter: Sprite,
+                reason: %{
+                  operation: :revisions,
+                  reason: {:malformed_revision, %{version_id: "bad"}}
+                }
+              }} = Jido.VFS.revisions({Sprite, config}, ".", opts)
+    end
+  end
+
+  test "revision filters compare exact instants and accept Unix time zero" do
+    checkpoints = [
+      %{id: "epoch", timestamp: 0},
+      %{"id" => "later", "create_time" => "1970-01-01T00:00:01Z"}
+    ]
+
+    config = %Sprite.Config{client: Client, sprite: %{list: {:ok, checkpoints}}}
+
+    assert {:ok, [%{sha: "epoch", timestamp: ~U[1970-01-01 00:00:00Z]}]} =
+             Jido.VFS.revisions({Sprite, config}, ".", until: ~U[1970-01-01 00:00:00Z])
+
+    assert {:ok, [%{sha: "later"}]} =
+             Jido.VFS.revisions({Sprite, config}, ".", since: ~U[1970-01-01 00:00:00.500Z])
+  end
+
   test "versioning filters checkpoint dates before it applies the result limit" do
     alias Jido.VFS.Adapter.Sprite.Versioning
 
