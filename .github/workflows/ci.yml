@@ -21,6 +21,22 @@ jobs:
     uses: agentjido/github-actions/.github/workflows/jido-ci.yml@v5
     secrets: inherit
     with:
+      audit_command: |
+        workbench=examples/realm/10_coding_agent_workbench
+        fixture=test/integration/09_model_driven_files/apple_edit_fixture
+        tmp=$(mktemp -d)
+        trap 'rm -rf "$tmp"' EXIT
+        cp "$fixture/mix.exs.seed" "$tmp/mix.exs"
+        cp "$fixture/mix.lock.seed" "$tmp/mix.lock"
+
+        status=0
+        echo "Auditing mix.lock"
+        mix hex.audit || status=1
+        echo "Auditing $workbench/mix.lock"
+        (cd "$workbench" && mix deps.get --check-locked && mix hex.audit) || status=1
+        echo "Auditing $fixture/mix.lock.seed"
+        (cd "$tmp" && mix deps.get --check-locked && mix hex.audit) || status=1
+        exit "$status"
       credo_command: mix credo --strict
       changelog_guard_mode: no_unreleased
       # Hex refuses the erlexec system_env and the Cowlib override. Both are

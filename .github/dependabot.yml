@@ -1,7 +1,9 @@
 version: 2
 updates:
   - package-ecosystem: "mix"
-    directory: "/"
+    directories:
+      - "/"
+      - "/examples/realm/10_coding_agent_workbench"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 10
