@@ -36,6 +36,18 @@ Use a matching Elixir and OTP build for Dialyzer. The shared CI quality job uses
 Elixir 1.20 and OTP 29. A build compiled for a different OTP version can cause
 errors when Dialyzer reads protocol debug data.
 
+## Dependency updates
+
+Dependabot checks the root and the coding agent workbench weekly. CI runs
+`mix hex.audit` on both locks and on the Apple edit fixture.
+
+When Audit flags `test/integration/09_model_driven_files/apple_edit_fixture/mix.lock.seed`,
+update the fixture by hand. Dependabot does not read `.seed` files. Copy the
+seed pair to a temporary directory as `mix.exs` and `mix.lock`, as the Docker
+build does. Adjust any affected exact pins, update the affected packages with
+`mix deps.update`, then run `mix deps.get --check-locked` and `mix hex.audit`.
+Copy both files back under their `.seed` names.
+
 ## Commit Messages
 
 We use conventional commits:
