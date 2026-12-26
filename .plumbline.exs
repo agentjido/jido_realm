@@ -12,6 +12,13 @@ Code.require_file("checks/shell_guardrails.exs", __DIR__)
 
 [
   :jido,
+  {:examples,
+   skip: %{
+     "examples/04_sandboxes_toolchains_and_services/04_07_run_on_apple_container" => [
+       on: [:linux, :windows],
+       reason: "Needs macOS on Apple silicon with the container CLI"
+     ]
+   }},
   :plumbline_credo,
   Jido.Shell.Plumbline.Guardrails,
   {:test_suite,
