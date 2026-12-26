@@ -94,7 +94,7 @@ defmodule Jido.Realm.MixProject do
       # Build the locked exec-port against the host libc. The default download
       # uses the latest release and can require a newer glibc than the runner.
       {:erlexec, "~> 2.7.0", system_env: [{"REBUILD_ERLEXEC", "1"}]},
-      {:lua, "~> 1.0.2"},
+      {:lua, "~> 1.1.0"},
       {:jido, "~> 3.0.0-beta.3"},
       {:sprites, "~> 0.3.0"},
       # Sprites 0.2.4 caps Cowlib at 2.19. Keep the override for security fixes.
