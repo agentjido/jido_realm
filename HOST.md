@@ -78,6 +78,28 @@ Use `replace(ws, capture, expected: revision)` for checked replacement.
 `run` returns an Execution record. Keep the same handle; it has no cached
 session or command fields. `new`, `snapshot`, `restore`, and `execute` are removed.
 
+### Recover from a capture
+
+A capture keeps its bytes and file modes after the workspace closes or its
+storage stops. To recover, open a new workspace, capture it for its revision,
+and call `replace` with the retained capture. The workspace changes only on
+success.
+
+| Case | Result |
+| --- | --- |
+| Retained capture and the current revision | `{:ok, revision}`; a new capture returns the same content and revision |
+| Expected revision is stale | `:stale_revision`; newer files stay in place |
+| Handle closed, even when a new workspace reuses its ID | `:closed` |
+| Raw VFS handle after its storage stops | `{:error, %Jido.VFS.Errors.AdapterError{reason: :closed}}` |
+| Capture with invalid entries | `:operation_failed` |
+| Value that is not a capture | `:invalid_input` |
+
+A capture with no entries is valid and empties the workspace. The host cannot
+tell it apart from lost data, so keep the capture that you intend to restore.
+Saved profile references fail with `:not_found`, `:invalid_snapshot`, or
+`:snapshot_store_unavailable` when their stored bundle is missing, changed, or
+unreadable.
+
 `test/examples/workspace_file_api_test.exs` and `workspace_contract_test.exs`
 run file, capture, command, session, and policy checks directly, through
 `Jido.Exec`, and through a real AgentServer with
