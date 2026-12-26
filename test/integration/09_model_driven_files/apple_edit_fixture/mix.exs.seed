@@ -6,7 +6,7 @@ defmodule RealmDemo.MixProject do
       app: :realm_edit_demo,
       version: "0.1.0",
       elixir: "~> 1.20",
-      deps: [{:phoenix, "1.8.17"}, {:phoenix_html, "4.4.0"}, {:bandit, "1.15.0"}]
+      deps: [{:phoenix, "1.8.18"}, {:phoenix_html, "4.4.0"}, {:bandit, "1.15.0"}]
     ]
   end
 
