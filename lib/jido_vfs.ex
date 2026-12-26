@@ -194,6 +194,10 @@ defmodule Jido.VFS do
     else
       unsupported(adapter, operation)
     end
+  catch
+    # Process-backed storage that has stopped is closed, not a caller crash.
+    :exit, {reason, {GenServer, :call, _}} when reason in [:noproc, :normal] ->
+      {:error, Errors.AdapterError.exception(adapter: adapter, reason: :closed)}
   end
 
   defp normalize_adapter_result(result) do

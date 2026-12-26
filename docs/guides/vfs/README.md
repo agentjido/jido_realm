@@ -19,6 +19,7 @@ Jido.VFS is a filesystem abstraction for Elixir providing a unified interface ov
 ## Contract Guarantees (V1)
 
 - Public API return shape is deterministic: `:ok`, `{:ok, value}`, or `{:error, %Jido.VFS.Errors.*{}}`. `capture/1` returns `{:ok, capture, token}`
+- Calls to process-backed storage, such as `InMemory`, after the storage stops return `%Jido.VFS.Errors.AdapterError{reason: :closed}`. Captures taken earlier stay readable
 - Unsupported operations always return `%Jido.VFS.Errors.UnsupportedOperation{operation, adapter}`
 - Paths are normalized before adapter calls and traversal/absolute paths are rejected with typed errors
 - Cross-filesystem copy uses the strategy you choose (`:tempfile` by default) and stays memory-bounded when both adapters stream
