@@ -63,6 +63,78 @@ defmodule Jido.Realm.Host.OwnedWorkspaceTest do
     assert Jido.Shell.VFS.list_mounts(ws.id) == []
   end
 
+  test "retained captures recover after owner exit; stale and invalid sources change nothing" do
+    parent = self()
+
+    owner =
+      spawn(fn ->
+        {:ok, ws} = Host.open(id: "recovered-workspace")
+        {:ok, fs} = Host.filesystem(ws)
+        :ok = Jido.VFS.write(fs, "bin/run", <<0, 255>>, mode: :executable)
+        :ok = Jido.VFS.write(fs, "notes.txt", "saved\n")
+        {:ok, saved, _} = Host.capture(ws)
+        send(parent, {:saved, ws, fs, saved})
+
+        receive do
+          :stop -> :ok
+        end
+      end)
+
+    assert_receive {:saved, old, old_fs, saved}
+    ref = Process.monitor(old.lifetime)
+    send(owner, :stop)
+    assert_receive {:DOWN, ^ref, :process, _, _}, 2_000
+
+    assert {:error, %Jido.Realm.Host.Error{code: :closed}} = Host.capture(old)
+
+    assert {:error, %Jido.VFS.Errors.AdapterError{reason: :closed}} =
+             Jido.VFS.capture(old_fs)
+
+    assert {:ok, "saved\n"} = Jido.VFS.read(saved, "notes.txt")
+    {:ok, fresh} = Host.open(id: "recovered-workspace")
+
+    try do
+      :ok = Host.write(fresh, "/newer.txt", "newer")
+      {:ok, _, stale} = Host.capture(fresh)
+      :ok = Host.write(fresh, "/newer.txt", "newest")
+
+      assert {:error, %Jido.Realm.Host.Error{code: :stale_revision}} =
+               Host.replace(fresh, saved, expected: stale)
+
+      assert {:error, %Jido.Realm.Host.Error{code: :closed}} =
+               Host.replace(old, saved, expected: stale)
+
+      {:ok, current, revision} = Host.capture(fresh)
+      file = %{type: :file, content: "bad", metadata: %{mode: :regular}}
+
+      for {source, code} <- [
+            {%Jido.VFS.Capture{entries: %{"../escape" => file}}, :operation_failed},
+            {%Jido.VFS.Capture{entries: nil}, :operation_failed},
+            {:missing_capture, :invalid_input}
+          ] do
+        assert {:error, %Jido.Realm.Host.Error{code: ^code}} =
+                 Host.replace(fresh, source, expected: revision)
+      end
+
+      assert {:ok, ^current, ^revision} = Host.capture(fresh)
+      assert {:ok, "newest"} = Host.read(fresh, "/newer.txt")
+
+      assert {:ok, restored} = Host.replace(fresh, saved, expected: revision)
+      assert {:ok, ^saved, ^restored} = Host.capture(fresh)
+      assert {:ok, <<0, 255>>} = Host.read(fresh, "/bin/run")
+      assert {:ok, "saved\n"} = Host.read(fresh, "/notes.txt")
+      assert {:error, %Jido.Realm.Host.Error{code: :not_found}} = Host.read(fresh, "/newer.txt")
+
+      assert {:ok,
+              %{
+                "bin/run" => %{metadata: %{mode: :executable}},
+                "notes.txt" => %{metadata: %{mode: :regular}}
+              }} = Jido.VFS.entries(saved)
+    after
+      Host.close(fresh)
+    end
+  end
+
   test "failed session startup releases storage and routes" do
     name = make_ref()
 

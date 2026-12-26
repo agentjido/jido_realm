@@ -32,6 +32,28 @@ defmodule Jido.VFS.Adapter.InMemoryTest do
     end
   end
 
+  describe "stopped storage" do
+    test "returns closed errors while retained captures stay readable", %{test: test} do
+      filesystem = InMemory.configure(name: test)
+      {:ok, storage} = InMemory.start_link(filesystem)
+      :ok = Jido.VFS.write(filesystem, "file", "saved")
+      {:ok, capture, revision} = Jido.VFS.capture(filesystem)
+      GenServer.stop(storage)
+
+      for result <- [
+            Jido.VFS.capture(filesystem),
+            Jido.VFS.replace(filesystem, revision, capture),
+            Jido.VFS.read(filesystem, "file"),
+            Jido.VFS.write(filesystem, "file", "lost")
+          ] do
+        assert {:error, %Jido.VFS.Errors.AdapterError{adapter: InMemory, reason: :closed}} =
+                 result
+      end
+
+      assert {:ok, "saved"} = Jido.VFS.read(capture, "file")
+    end
+  end
+
   describe "working_file/3" do
     test "serializes conditional writes against the current file", %{test: test} do
       {_, config} = filesystem = InMemory.configure(name: test)
