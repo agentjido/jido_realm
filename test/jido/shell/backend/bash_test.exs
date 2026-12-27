@@ -505,6 +505,16 @@ defmodule Jido.Shell.Backend.BashTest do
   end
 
   describe "cancellation" do
+    # The loop can emit more output before the session handles the cancel.
+    defp await_cancellation(session_id) do
+      receive do
+        {:jido_shell_session, ^session_id, {:output, _}} -> await_cancellation(session_id)
+        {:jido_shell_session, ^session_id, :command_cancelled} -> :ok
+      after
+        @event_timeout -> flunk("Timed out waiting for :command_cancelled")
+      end
+    end
+
     test "cancel interrupts a long-running bash loop", %{workspace_id: wid} do
       session_id = start_session(wid)
 
@@ -522,7 +532,7 @@ defmodule Jido.Shell.Backend.BashTest do
 
       # Cancel
       {:ok, :cancelled} = ShellSessionServer.cancel(session_id)
-      assert_receive {:jido_shell_session, ^session_id, :command_cancelled}, @event_timeout
+      await_cancellation(session_id)
 
       # Session should be reusable after cancellation
       {:ok, :accepted} = ShellSessionServer.run_command(session_id, "echo alive")
@@ -553,7 +563,7 @@ defmodule Jido.Shell.Backend.BashTest do
       assert_receive {:jido_shell_session, ^session_id, {:command_started, _}}, @event_timeout
       assert_receive {:jido_shell_session, ^session_id, {:output, _}}, @event_timeout
       {:ok, :cancelled} = ShellSessionServer.cancel(session_id)
-      assert_receive {:jido_shell_session, ^session_id, :command_cancelled}, @event_timeout
+      await_cancellation(session_id)
 
       # Variable should be preserved
       {:ok, :accepted} = ShellSessionServer.run_command(session_id, ~s/echo "$x"/)
