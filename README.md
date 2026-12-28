@@ -221,15 +221,23 @@ sign in to Sprites or check which model LM Studio has loaded.
 ## Examples
 
 Each example runs against the pinned commit with no API key. They share a
-small helper that starts an agent with bindings and sends it Signals. Save it
-as `lib/realm_examples.ex`, then run each script with `mix run <file>`.
+small helper: an agent with one `:program` Realm named `:work`, a function
+that starts an agent with bindings, and functions that send it Signals. Save
+it as `lib/realm_examples.ex`, then run each script with `mix run <file>`.
 
 ```elixir
 defmodule RealmExamples do
-  def start(agent_module, bindings) do
+  defmodule Worker do
+    use Jido.Agent, name: "realm_worker", plugins: [Jido.Realm.Plugin]
+
+    realms do
+      realm :work, profile: :program
+    end
+  end
+
+  def start(bindings, agent_module \\ Worker) do
     instance = Module.concat(agent_module, Jido)
     {:ok, _} = Jido.start(name: instance)
-
     {:ok, agent} =
       Jido.start_agent(instance, agent_module,
         id: "example",
@@ -245,6 +253,8 @@ defmodule RealmExamples do
     {:ok, result} = Jido.AgentServer.call(agent, signal, timeout: 30_000)
     result
   end
+
+  def work(agent, type, data \\ %{}), do: call(agent, type, Map.put(data, :realm, :work))
 end
 ```
 
@@ -255,45 +265,35 @@ agent opens the Realm, saves a program, and runs it. Close removes the store
 and its files. Nothing is written to disk. Save it as `lua.exs`.
 
 ```elixir
-defmodule Notes.Agent do
-  use Jido.Agent, name: "notes_agent", plugins: [Jido.Realm.Plugin]
+import RealmExamples, only: [work: 2, work: 3]
+alias Jido.Realm.{Placement, Runner, Session}
 
-  realms do
-    realm :work, profile: :program
-  end
-end
-
-{:ok, session} =
-  Jido.Realm.Session.start_link(
-    provider: {Jido.Realm.Placement, :memory},
-    runners: %{lua: {Jido.Realm.Runner.Lua, []}}
-  )
-
+runners = %{lua: {Runner.Lua, []}}
+{:ok, session} = Session.start_link(provider: {Placement, :memory}, runners: runners)
 grants = [:open, :close, :read, :write, :run]
-agent = RealmExamples.start(Notes.Agent, %{work: [session: session, grants: grants]})
-call = fn type, data -> RealmExamples.call(agent, type, Map.put(data, :realm, :work)) end
+agent = RealmExamples.start(%{work: [session: session, grants: grants]})
 
-%{reply: %{data: %{capabilities: capabilities}}} = call.("realm.open", %{})
+%{reply: %{data: %{capabilities: capabilities}}} = work(agent, "realm.open")
 IO.inspect(:lua in capabilities)
 #=> true
 
-call.("realm.file.create", %{path: "notes.txt", content: "buy milk\nship docs\n"})
+work(agent, "realm.file.create", %{path: "notes.txt", content: "buy milk\nship docs\n"})
 
-call.("realm.file.create", %{path: "count.lua", content: ~S"""
+work(agent, "realm.file.create", %{path: "count.lua", content: ~S"""
 local _, lines = string.gsub(realm.read("notes.txt"), "\n", "")
 realm.write("summary.txt", lines .. " notes")
 print("counted " .. lines)
 """})
 
-%{reply: %{data: run}} = call.("realm.program.run", %{runtime: "lua", entrypoint: "count.lua"})
+run = work(agent, "realm.program.run", %{runtime: "lua", entrypoint: "count.lua"}).reply.data
 IO.inspect({run.status, run.output, run.published})
 #=> {:succeeded, "counted 2\n", ["summary.txt"]}
 
-%{status: :failed, error: error} = call.("realm.file.read", %{path: "../notes.txt"})
+%{status: :failed, error: error} = work(agent, "realm.file.read", %{path: "../notes.txt"})
 IO.inspect(error.details.reason)
 #=> :invalid_path
 
-call.("realm.close", %{})
+work(agent, "realm.close")
 ```
 
 The Lua program read and wrote only through the Realm, and Realm saved
@@ -339,11 +339,12 @@ File.mkdir_p!(drafts)
 File.write!(Path.join(drafts, "post.md"), "# Release notes\n")
 {:ok, store} = Jido.Realm.Memory.start_link()
 
-agent =
-  RealmExamples.start(Review.Agent, %{
-    drafts: [root: drafts, grants: [:read]],
-    review: [backend: {Jido.Realm.Memory, store}, grants: [:read, :write]]
-  })
+bindings = %{
+  drafts: [root: drafts, grants: [:read]],
+  review: [backend: {Jido.Realm.Memory, store}, grants: [:read, :write]]
+}
+
+agent = RealmExamples.start(bindings, Review.Agent)
 
 %{status: :committed} = RealmExamples.call(agent, "review.submit", %{path: "post.md"})
 
@@ -372,56 +373,39 @@ disabled. Realm saves only the declared outputs back to the Memory Realm.
 Save it as `python.exs`.
 
 ```elixir
-defmodule Sales.Agent do
-  use Jido.Agent, name: "sales_agent", plugins: [Jido.Realm.Plugin]
+import RealmExamples, only: [work: 2, work: 3]
+alias Jido.Realm.{Placement, Runner, Session}
 
-  realms do
-    realm :work, profile: :program
-  end
-end
-
-python = {Jido.Realm.Runner.Docker, image: "python:3.13-alpine", workspace: :memory}
-
-{:ok, session} =
-  Jido.Realm.Session.start_link(
-    provider: {Jido.Realm.Placement, :memory},
-    runners: %{python: python}
-  )
-
+python = {Runner.Docker, image: "python:3.13-alpine", workspace: :memory}
+{:ok, session} = Session.start_link(provider: {Placement, :memory}, runners: %{python: python})
 grants = [:open, :close, :read, :write, :run]
-agent = RealmExamples.start(Sales.Agent, %{work: [session: session, grants: grants]})
-call = fn type, data -> RealmExamples.call(agent, type, Map.put(data, :realm, :work)) end
+agent = RealmExamples.start(%{work: [session: session, grants: grants]})
+work(agent, "realm.open")
+csv = "region,sales\nnorth,120\nsouth,80\n"
+work(agent, "realm.file.create", %{path: "sales.csv", content: csv})
 
-call.("realm.open", %{})
-call.("realm.file.create", %{path: "sales.csv", content: "region,sales\nnorth,120\nsouth,80\n"})
-
-call.("realm.file.create", %{path: "total.py", content: ~S"""
+work(agent, "realm.file.create", %{path: "total.py", content: ~S"""
 import csv, socket
 total = sum(int(row["sales"]) for row in csv.DictReader(open("sales.csv")))
 open("total.txt", "w").write(str(total))
 try:
     socket.create_connection(("1.1.1.1", 53), timeout=2)
-    print("network: open")
+    print(total, "network: open")
 except OSError:
-    print("network: blocked")
+    print(total, "network: blocked")
 """})
 
-run = %{runtime: "python", entrypoint: "total.py", inputs: ["sales.csv"],
-        outputs: ["total.txt"], timeout_ms: 15_000}
-%{reply: %{data: result}} = call.("realm.program.run", run)
+run = %{runtime: "python", entrypoint: "total.py", inputs: ["sales.csv"], outputs: ["total.txt"]}
+%{reply: %{data: result}} = work(agent, "realm.program.run", Map.put(run, :timeout_ms, 15_000))
 IO.inspect({result.status, result.output, result.published})
-#=> {:succeeded, "network: blocked\n", ["total.txt"]}
+#=> {:succeeded, "200 network: blocked\n", ["total.txt"]}
 
-%{reply: %{data: %{content: total}}} = call.("realm.file.read", %{path: "total.txt"})
-IO.inspect(total)
-#=> "200"
-
-call.("realm.close", %{})
+work(agent, "realm.close")
 ```
 
-The container could not open a network connection, and only `total.txt` came
-back. Set `:private_network` on the runner to use a host-approved internal
-network instead. The
+The container could not open a network connection, and Realm saved
+`total.txt`, the only declared output, into the Realm. Set `:private_network`
+on the runner to use a host-approved internal network instead. The
 [Exec guide](https://github.com/agentjido/jido_realm/blob/main/docs/guides/exec.md#run-programs-in-docker-memory-workspaces)
 lists the tmpfs and file size limits.
 
@@ -433,14 +417,7 @@ authenticated viewer. The presenter keeps the page in memory for one hour.
 Save it as `artifact.exs`.
 
 ```elixir
-defmodule Report.Agent do
-  use Jido.Agent, name: "report_agent", plugins: [Jido.Realm.Plugin]
-
-  realms do
-    realm :work, profile: :files
-  end
-end
-
+import RealmExamples, only: [work: 2, work: 3]
 alias Jido.Realm.Artifacts
 
 {:ok, session} = Jido.Realm.Session.start_link(provider: {Jido.Realm.Placement, :memory})
@@ -448,22 +425,23 @@ alias Jido.Realm.Artifacts
 
 grants = [:open, :close, :read, :write, :publish]
 binding = [session: session, presenter: {Artifacts, store}, grants: grants]
-agent = RealmExamples.start(Report.Agent, %{work: binding})
-call = fn type, data -> RealmExamples.call(agent, type, Map.put(data, :realm, :work)) end
+agent = RealmExamples.start(%{work: binding})
 
-call.("realm.open", %{})
+work(agent, "realm.open")
 html = ~S(<link rel="stylesheet" href="report.css"><h1>Q4 report</h1>)
-call.("realm.file.create", %{path: "index.html", content: html})
-call.("realm.file.create", %{path: "report.css", content: "h1 { color: navy; }"})
+work(agent, "realm.file.create", %{path: "index.html", content: html})
+work(agent, "realm.file.create", %{path: "report.css", content: "h1 { color: navy; }"})
 
-paths = ["index.html", "report.css"]
-%{reply: %{data: artifact}} = call.("realm.artifact.publish", %{entrypoint: "index.html", paths: paths})
-call.("realm.close", %{})
+publish = %{entrypoint: "index.html", paths: ["index.html", "report.css"]}
+%{reply: %{data: artifact}} = work(agent, "realm.artifact.publish", publish)
+work(agent, "realm.close")
 
 {:ok, %{content: page, headers: headers}} = Artifacts.read(store, :reviewer, artifact.id)
-IO.inspect({page, headers["content-security-policy"]})
-#=> {"<link rel=\"stylesheet\" href=\"report.css\"><h1>Q4 report</h1>",
-#=>  "sandbox allow-scripts; default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"}
+IO.inspect(page)
+#=> "<link rel=\"stylesheet\" href=\"report.css\"><h1>Q4 report</h1>"
+
+IO.inspect(headers["content-security-policy"] |> String.split("; ") |> Enum.take(2))
+#=> ["sandbox allow-scripts", "default-src 'none'"]
 
 IO.inspect(Artifacts.read(store, :someone_else, artifact.id))
 #=> {:error, :not_found}
