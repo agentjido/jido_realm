@@ -85,3 +85,71 @@ host-approved executable with the host user's privileges. Keep the
 executable and its configuration outside agent-writable paths. See
 [Providers](providers.md) for host prerequisites. To share saved HTML
 after the Realm closes, use an [artifact](artifacts.md).
+
+## Trusted native services
+
+Realm depends on [erlexec](https://hexdocs.pm/erlexec/readme.html) for native
+service supervision. Its helper requires a C++ toolchain at build time. Run the
+host application as a non-root user with `SHELL` set, for example to `/bin/sh`.
+
+Pass these options to `Jido.Realm.Session.start_link/1` with the provider
+configuration.
+
+```elixir
+preview_options = [
+  preview: {:native,
+    name: "report",
+    command: ["/opt/report/bin/server"],
+    cwd: "/opt/report",
+    port: 18_080},
+  preview_base_url: "https://review.example.org/preview",
+  preview_viewers: [:reviewer]
+]
+
+# In an agent action with the Realm open
+{:ok, preview} = Jido.Realm.start_preview(context, :work, :native, "report")
+```
+
+Starting a preview requires the `:preview`, `:run`, and `:read` grants.
+
+Reserve the port for this service. The executable, its scripts, and its
+configuration must come from a trusted host location outside agent-writable
+directories. The command runs with the host user's privileges. It receives
+`HOST=127.0.0.1` and the configured `PORT` in a clean environment. The
+executable must honor those values and keep its children in its process group.
+The agent selects the configured name and can set a startup timeout.
+
+Realm waits for an HTTP success response at `/` before it returns the URL.
+It denies route lookups when the managed process exits. A stop or close checks
+that the process group has gone before Realm releases the placement. If cleanup
+is unconfirmed, Realm keeps the lease and blocks new work. After the group
+stops, retry close.
+
+## Sandboxed preview applications
+
+For Docker, the host selects a cached image, a runtime, and a network.
+
+```elixir
+preview_options = [
+  preview: {Jido.Realm.Runner.Docker,
+    runtime: :python, runner: [image: "python:3.13-alpine"], network: "bridge"},
+  preview_base_url: "https://review.example.org/preview",
+  preview_viewers: [:reviewer]
+]
+```
+
+Use `Jido.Realm.start_preview/5` with the language runtime and entry point.
+The Docker adapter supplies `PORT` and waits for a successful HTTP response at
+`/`.
+
+## Deprecated preview calls
+
+The preview calls (`start_preview`, `start_checked_preview`, `stop_preview`,
+`share_preview`, and `unshare_preview`) still start a service and return its
+route in one step. They are deprecated in favor of `start_service/4`,
+`expose_port/5`, `close_port/3`, and `stop_service/3`, and will be removed in
+a later release. `Jido.Realm.stop_preview/3` or Realm close revokes access and
+stops the service. With the `:publish_preview` grant,
+`Jido.Realm.share_preview/4` and `Jido.Realm.unshare_preview/3` open and close
+the public route configured with `:preview_public_base_url` and
+`:preview_max_public_ms`.

@@ -1,16 +1,77 @@
 # Jido Realm
 
-Jido Realm gives an agent a place to work. The host binds a file backend when
-it starts the agent. The agent uses the same file Signals for each binding.
+[![CI](https://github.com/agentjido/jido_realm/actions/workflows/ci.yml/badge.svg)](https://github.com/agentjido/jido_realm/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/agentjido/jido_realm.svg)](https://github.com/agentjido/jido_realm/blob/main/LICENSE)
+[![Ecosystem](https://img.shields.io/badge/ecosystem-jido.run-0ea5e9.svg)](https://jido.run/ecosystem)
+[![Discord](https://img.shields.io/badge/discord-join-5865F2.svg?logo=discord&logoColor=white)](https://jido.run/discord)
 
-Use the [host API](HOST.md) to provision a Realm, recover commands, and deploy
-a saved result. The package also contains [Jido.Shell](docs/guides/shell/README.md)
-for shell sessions and [Jido.VFS](docs/guides/vfs/README.md) for filesystems,
-which you can call directly without an agent. One OTP application, `:jido_realm`,
-starts all three. Users of the former standalone packages should read
-[the migration guide](docs/guides/migrating-from-shell-and-vfs.md).
-See [local installation](HOST.md#use-from-another-project) and the
-[example commands](examples/README.md#run-the-example-suites).
+Jido Realm is an Elixir library for developers whose agents edit files and run
+programs. Your application decides where an agent works, such as a directory,
+an in-memory store or a container, and which operations it may perform. The
+agent then gets a bounded workspace instead of your machine's file system and
+shell.
+
+Jido Realm extends Jido agents and requires Jido 3.0.0-beta.3, which it
+installs for you. [Guides](https://github.com/agentjido/jido_realm/blob/main/docs/guides/table_of_contents.md) · [Jido ecosystem](https://jido.run/ecosystem)
+
+> **Status:** Not yet published on Hex. Install it from GitHub pinned to a
+> commit. It is pre-1.0 and built on the Jido 3.0 beta, so APIs can change at
+> any commit: evaluate it, but don't depend on it in production yet. See
+> [Versions and support](#versions-and-support).
+
+## Why Jido Realm?
+
+An agent that calls `File` and `System.cmd` directly runs with your
+application's full rights: any path, any program, the network, and no record
+of what it may touch. Jido Realm puts a boundary the host controls between the
+agent and the machine, and keeps the agent's code the same when you move it.
+
+- **One interface for every place to work.** The same `realm.*` Signals edit a
+  local directory or an in-memory store. See the [Quick start](#quick-start)
+  and [Run a Lua program in a Memory Realm](#run-a-lua-program-in-a-memory-realm).
+- **Access the host grants, per Realm.** Paths stay inside the Realm, and each
+  binding lists its operations. See [Combine two Realms in your own Action](#combine-two-realms-in-your-own-action).
+- **Programs in isolation.** Lua runs in a fresh VM inside the BEAM; Python,
+  Bash and JavaScript run in Docker with networking off. See
+  [Run Python in a Docker container](#run-python-in-a-docker-container).
+- **Results a reviewer can open.** An HTML page outlives the Realm. See
+  [Publish an HTML page for a reviewer](#publish-an-html-page-for-a-reviewer).
+- **Work that survives a restart.** Save a tree from host code and reopen it in
+  a new BEAM. See [Save a working tree and reopen it](#save-a-working-tree-and-reopen-it).
+
+## Requirements
+
+- Elixir 1.18 or later.
+- A C++ compiler and `make` to build the `erlexec` port program, for example
+  `build-essential` on Debian or the Xcode command line tools on macOS.
+- Docker, only for container runners. Realm never pulls images; pull them first.
+
+## Installation
+
+Jido Realm is not on Hex yet. Add it to `deps/0` in `mix.exs`, pinned to the
+commit this README was tested against:
+
+```elixir
+def deps do
+  [
+    {:jido_realm,
+     github: "agentjido/jido_realm", ref: "b540c0bb183e9998534c68254a1b0d630a9afdd6"}
+  ]
+end
+```
+
+Run `mix deps.get`. Realm starts its own OTP application. It contains
+`Jido.Shell` and `Jido.VFS`, so don't also add `jido_shell`, `jido_vfs` or
+`jido_workspace`; see the
+[migration guide](https://github.com/agentjido/jido_realm/blob/main/docs/guides/migrating-from-shell-and-vfs.md).
+
+## Quick start
+
+This script gives an agent one Realm backed by a local directory, creates a
+file through it, and tries to create the same file again. It needs no external
+service. Save it as `quickstart.exs` in your project and run
+`mix run quickstart.exs`. It writes `realm-demo/notes.txt` in the current
+directory; delete `realm-demo` before running it again.
 
 ```elixir
 defmodule MyFileAgent do
@@ -23,535 +84,522 @@ end
 
 root = Path.expand("realm-demo")
 File.mkdir_p!(root)
-{:ok, _} = Jido.start(name: RealmDemo)
+
+{:ok, _} = Jido.start(name: QuickStart.Jido)
 
 {:ok, server} =
-  Jido.start_agent(RealmDemo, MyFileAgent,
+  Jido.start_agent(QuickStart.Jido, MyFileAgent,
     id: "files",
     plugin_runtime_options: [{Jido.Realm.Plugin, bindings: %{work: [root: root]}}]
   )
 
 :ok = Jido.AgentServer.await_ready(server)
 
-signal =
-  Jido.Signal.new!(
-    "realm.file.create",
-    %{realm: :work, path: "notes.txt", content: "Hello"},
+create =
+  Jido.Signal.new!("realm.file.create", %{realm: :work, path: "notes.txt", content: "Hello"},
     source: "/demo"
   )
 
-{:ok, %{status: :committed, reply: %{data: %{operation: :create, path: "notes.txt"}}}} =
-  Jido.AgentServer.call(server, signal)
+{:ok, %{status: :committed, reply: reply}} = Jido.AgentServer.call(server, create)
+IO.inspect({reply.type, reply.data})
+#=> {"realm.file.result", %{path: "notes.txt", operation: :create}}
+
+IO.inspect(File.read!(Path.join(root, "notes.txt")))
+#=> "Hello"
+
+{:ok, %{status: :failed, error: error}} = Jido.AgentServer.call(server, create)
+IO.inspect({error.details.code, error.details.reason})
+#=> {:realm_file_error, :already_exists}
 ```
 
-| Signal | Data | Behavior |
+The host bound `:work` to a directory when it started the agent, and the agent
+only named the Realm. A failed file operation fails that Jido turn with
+`:realm_file_error` and a `reason`, and the agent keeps running.
+
+## How an agent reaches its files
+
+An agent declares the Realms it needs. The host decides what backs each one
+and what the agent may do there. A request takes this path:
+
+```text
+realm.* Signal, or Jido.Realm call in an Action
+  -> the agent's Realm declaration (name and Profile)
+  -> the host's binding for that Realm (grants checked here)
+  -> a directory, a store, or a managed session
+  -> the session's provider and runners (Memory, Local, VFS, Sprite, Docker, Lua)
+  -> reply Signal, or a failed turn with a reason
+```
+
+The pieces:
+
+- **Realm**: a named place to work, declared in the agent's `realms` block
+  with `realm :work, profile: :files`.
+- **Profile**: the capabilities the agent needs. `:files` asks for file
+  operations, `:program` adds runtimes and services, and a module that
+  implements `c:Jido.Realm.Profile.requirements/0` can require a specific
+  runtime or isolation control.
+- **Binding**: what the host passes for each Realm in `plugin_runtime_options`
+  when it starts the agent. Use `root:` for a directory, `backend:` for a
+  store such as `{Jido.Realm.Memory, store}`, or `session:` for a managed
+  session. Add `grants:` to list allowed operations.
+- **Session and provider**: a managed session owns a placement and its
+  runners. `realm.open` returns the capabilities the Profile asks for, the host
+  permits, and the provider can supply. With `owner: pid`, the session closes
+  when that process exits.
+- **Grants**: the operations a binding allows, such as `:read`, `:write`,
+  `:run` and `:publish`. Managed sessions also use `:open` and `:close`, and
+  services use `:service` and `:expose`.
+
+Agents use these Signals, each with `realm` in its data, or the matching
+`Jido.Realm` functions (`open/2`, `file/5`, `exec/4`, `copy/3`,
+`publish_artifact/4`, `close/2`) from an Action's `context`:
+
+| Signals | Data | Reply |
 | --- | --- | --- |
-| `realm.file.create` | `path`, `content` | Creates a new file. Fails if the path exists. |
-| `realm.file.read` | `path` | Returns the file text in `content`. |
-| `realm.file.edit` | `path`, `content` | Replaces an existing file's text. |
-| `realm.file.delete` | `path` | Removes an existing file. |
+| `realm.open`, `realm.close` | None | `realm.opened` with `capabilities`, `realm.closed` |
+| `realm.file.create`, `realm.file.edit` | `path`, `content` | `realm.file.result` |
+| `realm.file.read`, `realm.file.delete` | `path` | `realm.file.result`; a read adds `content` |
+| `realm.file.mkdir`, `list`, `rename`, `search`, and the `*_revision` forms | See the [Files guide](https://github.com/agentjido/jido_realm/blob/main/docs/guides/files.md) | `realm.file.result` |
+| `realm.program.run` | `runtime`, `entrypoint`, optional `cwd`, `args`, `inputs`, `outputs`, `timeout_ms` | `realm.program.result` |
+| `realm.artifact.publish` | `entrypoint`, `paths` | `realm.artifact.published` |
 
-For a named Realm, include `realm` in the Signal data. An agent action can
-also call `Jido.Realm.file(context, :work, :read, "notes.txt")`. Agents with
-one unnamed Realm can still bind `root:` or `backend:` directly and omit
-`realm` from their Signals.
+Paths are relative to the Realm root, and text is UTF-8. Realm rejects empty
+path components, `.`, `..`, and names that start with `.jido-realm-`; the Local
+backend also rejects symlinks. A file change happens inside the Jido Action,
+so it stays in place if a later step in the same turn fails.
 
-For managed work, the host can bind `session: pid` to a
-`Jido.Realm.Session` and grant operations. The agent opens and closes
-that session through `Jido.Realm.open/2` and `Jido.Realm.close/2`.
-The session checks the requirements named by the agent. Use the built-in
-`:files` Profile or a module that implements `c:Jido.Realm.Profile.requirements/0`.
-The host selects the provider and sets the permitted capabilities.
-An optional session `owner: pid` starts the close process when that
-owner exits.
+Your application owns the bindings, sessions, grants, images and any gateway
+that serves previews. Realm owns path checks, grant checks, capability
+admission, runner limits and cleanup on close. Trusted host code that needs no
+agent uses `Jido.Realm.Host` instead; see
+[Save a working tree and reopen it](#save-a-working-tree-and-reopen-it).
 
-Use relative paths, existing parent directories, and UTF-8 file contents.
-Realm rejects empty path components, `.`, `..`, and names that start with
-`.jido-realm-`. Local also rejects symlinks. Use a host-controlled Local tree
-on a POSIX filesystem. Keep other processes from changing directories or
-links during a Realm operation.
+## Providers, runtimes and host prerequisites
 
-A committed file operation returns `realm.file.result`. Its data includes
-`operation` and `path`. A read also returns `content`. A file failure returns
-a failed Jido turn with `error.details.code` set to `:realm_file_error`.
-Its `reason` describes the failure, for example `:already_exists`, `:not_found`,
-or `:invalid_path`.
+Pick a placement for files, then add runners for programs. The
+[Providers guide](https://github.com/agentjido/jido_realm/blob/main/docs/guides/providers.md)
+has the options for each.
 
-For Memory, start a store with `Jido.Realm.Memory.start_link/1` and use
-`[backend: {Jido.Realm.Memory, store}]` as the binding for `:work`.
-A Memory store starts with one empty root directory.
-Its contents last for the life of the store process. File changes occur inside
-the Jido action and can survive a later turn failure.
+| Placement | How to bind it | Files | On close |
+| --- | --- | --- | --- |
+| Local directory | `root: dir`, or session provider `{Jido.Realm.Placement, {:local, root}}` | Text, tree, revisions, search, streams | An owned directory is deleted |
+| Memory | `backend: {Jido.Realm.Memory, store}`, or `{Jido.Realm.Placement, :memory}` | Text, tree, revisions, search, streams | An owned store is stopped |
+| VFS store | `{Jido.Realm.Provider.VFS, filesystem}` | Create, read, edit, delete | The host's store is kept |
+| Fly.io Sprite | `{Jido.Realm.Provider.Sprite, options}` | Reads approved UTF-8 files | A borrowed Sprite is kept; an owned one is deleted |
+| Shared Docker checkout | `{Jido.Realm.Provider.SharedCheckout, options}` | Text, tree, revisions on the command mount | The host checkout is kept |
 
-## Check host and test prerequisites
+| Runtime | Runner | What the program can see | Needs |
+| --- | --- | --- | --- |
+| Lua | `Jido.Realm.Runner.Lua` | Reads and writes through `realm.read` and `realm.write`; writes are saved with revision checks after a successful run | Nothing beyond Realm |
+| Bash, Python, JavaScript | `Jido.Realm.Runner.Docker` | The entry point and declared inputs, read-only or in a private tmpfs; only declared outputs are saved; networking off by default | Docker and a cached image |
+| Bash, Python, JavaScript | `Jido.Realm.Runner.AppleContainer` | A read-only snapshot of a staged Local workspace and private scratch space | The `container` CLI on Apple silicon and a cached arm64 image |
+| Native services | `preview: {:native, ...}` | Host-approved executable with the host user's rights | A C++ toolchain and a non-root host |
 
-After `mix deps.get` and `mix compile`, run the doctor from the package root.
+Run times default to 2 seconds per program, up to 20 seconds, and a session
+caps them with `:max_run_ms`. The default test suite covers Sprites through a
+controlled transport; the live Sprite test needs a dedicated Sprites account.
+[Exec guide](https://github.com/agentjido/jido_realm/blob/main/docs/guides/exec.md) ·
+[Services guide](https://github.com/agentjido/jido_realm/blob/main/docs/guides/services.md)
+
+### Check host and test prerequisites
+
+After `mix deps.get`, run the doctor from your project root to see which
+runtimes this machine can supply:
 
 ```sh
-mix jido_realm.doctor
-mix jido_realm.doctor --lane docker --format json --strict
+mix jido_realm.doctor --lane docker --strict
 ```
 
-Select `core`, `native`, `docker`, `browser`, `apple_container`, `sprites`,
-`live_sprite`, or `lmstudio` with `--lane`. The default report includes all
-lanes. Use `--strict` in CI to fail when a selected lane needs attention.
+It reports each lane as `ready` or `attention`, with a line per check such as
+`python_image | ok` or `bash_image | missing`, and `--strict` exits nonzero
+when a selected lane needs attention. The lanes are `core`, `native`,
+`docker`, `browser`, `apple_container`, `sprites`, `live_sprite` and
+`lmstudio`; without `--lane` it checks them all, and `--format json` prints
+the report as JSON. The doctor checks local prerequisites only. It doesn't
+sign in to Sprites or check which model LM Studio has loaded.
 
-The doctor checks local prerequisites. For example, it checks Docker Engine
-and the cached test images, and checks whether the Sprite test token is set
-without printing its value. It does not authenticate with Sprites or verify
-which model is loaded in LM Studio. Run the matching integration lane for
-provider evidence. [Integration ladder](test/integration/README.md) ·
-[Production delivery plan](docs/plans/realm-production-delivery.md)
+## Examples
 
-## Attach a VFS store
-
-Pass a running Jido VFS filesystem to the session. The VFS Memory adapter
-supports atomic captures and checked edits. Realm uses them to check each
-create, edit, and delete against the current file tree. The host owns the
-store and can use it again after the Realm closes.
+Each example runs against the pinned commit with no API key. They share a
+small helper: an agent with one `:program` Realm named `:work`, a function
+that starts an agent with bindings, and functions that send it Signals. Save
+it as `lib/realm_examples.ex`, then run each script with `mix run <file>`.
 
 ```elixir
-alias Jido.Realm.{Provider, Session}
-alias Jido.VFS.Adapter.InMemory
+defmodule RealmExamples do
+  defmodule Worker do
+    use Jido.Agent, name: "realm_worker", plugins: [Jido.Realm.Plugin]
 
-filesystem = InMemory.configure(name: :realm_files)
-{:ok, _store} = InMemory.start_link(filesystem)
-{:ok, session} = Session.start_link(provider: {Provider.VFS, filesystem})
+    realms do
+      realm :work, profile: :program
+    end
+  end
+
+  def start(bindings, agent_module \\ Worker) do
+    instance = Module.concat(agent_module, Jido)
+    {:ok, _} = Jido.start(name: instance)
+    {:ok, agent} =
+      Jido.start_agent(instance, agent_module,
+        id: "example",
+        plugin_runtime_options: [{Jido.Realm.Plugin, bindings: bindings}]
+      )
+
+    :ok = Jido.AgentServer.await_ready(agent)
+    agent
+  end
+
+  def call(agent, type, data) do
+    signal = Jido.Signal.new!(type, data, source: "/examples")
+    {:ok, result} = Jido.AgentServer.call(agent, signal, timeout: 30_000)
+    result
+  end
+
+  def work(agent, type, data \\ %{}), do: call(agent, type, Map.put(data, :realm, :work))
+end
 ```
 
-Bind `[session: session]` to the agent's Realm. The VFS provider offers
-the basic file capability. It requires `capture/1` and `apply_edits/3`,
-which require a VFS revision with atomic capture support.
+### Run a Lua program in a Memory Realm
 
-## Use a Fly.io Sprite
-
-Create a client with the [Fly.io Elixir SDK](https://hex.pm/packages/sprites)
-and pass it to the Sprite provider. Use `:borrowed` to keep an existing
-Sprite after close. Use `:owned` with an unused name to create a Sprite and
-delete it on close.
+A managed session gives the agent an in-memory file tree and a Lua runner. The
+agent opens the Realm, saves a program, and runs it. Close removes the store
+and its files. Nothing is written to disk. Save it as `lua.exs`.
 
 ```elixir
-alias Jido.Realm.{Provider, Session}
+import RealmExamples, only: [work: 2, work: 3]
+alias Jido.Realm.{Placement, Runner, Session}
 
-{:ok, session} =
-  Session.start_link(
-    provider: {Provider.Sprite,
-      %{
-        mode: :borrowed,
-        client: Sprites.new(System.fetch_env!("SPRITES_TOKEN")),
-        name: "report-review",
-        root: "/home/sprite",
-        readable: ["report.html"]
-      }}
-  )
+runners = %{lua: {Runner.Lua, []}}
+{:ok, session} = Session.start_link(provider: {Placement, :memory}, runners: runners)
+grants = [:open, :close, :read, :write, :run]
+agent = RealmExamples.start(%{work: [session: session, grants: grants]})
+
+%{reply: %{data: %{capabilities: capabilities}}} = work(agent, "realm.open")
+IO.inspect(:lua in capabilities)
+#=> true
+
+work(agent, "realm.file.create", %{path: "notes.txt", content: "buy milk\nship docs\n"})
+
+work(agent, "realm.file.create", %{path: "count.lua", content: ~S"""
+local _, lines = string.gsub(realm.read("notes.txt"), "\n", "")
+realm.write("summary.txt", lines .. " notes")
+print("counted " .. lines)
+"""})
+
+run = work(agent, "realm.program.run", %{runtime: "lua", entrypoint: "count.lua"}).reply.data
+IO.inspect({run.status, run.output, run.published})
+#=> {:succeeded, "counted 2\n", ["summary.txt"]}
+
+%{status: :failed, error: error} = work(agent, "realm.file.read", %{path: "../notes.txt"})
+IO.inspect(error.details.reason)
+#=> :invalid_path
+
+work(agent, "realm.close")
 ```
 
-The host selects a trusted Sprite and an absolute root. The agent can read
-only the exact relative paths in `readable`. Keep those paths on the trusted
-tree, including any symlink targets. The default suite uses a controlled
-transport. The [Sprite lifecycle case](test/integration/06_provider_lifecycle/06_04_allocate_or_reuse_a_sprite/README.md)
-also has a live test for a dedicated test account.
+The Lua program read and wrote only through the Realm, and Realm saved
+`summary.txt` after the run succeeded. A path outside the root failed before
+reaching storage. [Exec guide](https://github.com/agentjido/jido_realm/blob/main/docs/guides/exec.md)
+covers arguments, background runs and named checks.
 
-## Run a program
+### Combine two Realms in your own Action
 
-Declare a managed Realm with the `:program` Profile. The host chooses the
-runners available in the session. A custom Profile can require a specific
-runtime, such as `:lua`, to make open fail if that runtime is unavailable.
+An Action reads from one Realm and writes to another with `Jido.Realm.file/5`.
+The host binds `:drafts` read-only to a new directory under `System.tmp_dir!()`
+and `:review` to a Memory store. The script leaves the temporary directory in
+place. Save it as `review.exs`.
 
 ```elixir
-realms do
-  realm :work, profile: :program
+defmodule Review.Submit do
+  use Jido.Action, name: "review_submit", schema: Jido.Joi.object(%{path: Jido.Joi.string()})
+
+  @impl true
+  def run(%{path: path}, context) do
+    with {:ok, %{content: draft}} <- Jido.Realm.file(context, :drafts, :read, path),
+         {:ok, _} <- Jido.Realm.file(context, :review, :create, path, draft <> "-- submitted\n"),
+         do: {:ok, context.agent_state}
+  end
 end
 
-# Host configuration. Bind the session to :work when starting the agent.
-{:ok, session} =
-  Jido.Realm.Session.start_link(
-    provider: {Jido.Realm.Placement, :memory},
-    runners: %{lua: {Jido.Realm.Runner.Lua, []}},
-    max_run_ms: 2_000
-  )
+defmodule Review.Agent do
+  use Jido.Agent, name: "review_agent", plugins: [Jido.Realm.Plugin]
 
-bindings = %{work: [session: session, grants: [:open, :close, :read, :write, :run]]}
-```
+  realms do
+    realm :drafts, profile: :files
+    realm :review, profile: :files
+  end
 
-In a live Jido action, open the Realm, save the entry point through the file
-API, then run it. An agent can also send `realm.program.run` with the same
-fields.
+  routes do
+    signal_source "/review"
+    route "review.submit", Review.Submit
+  end
+end
 
-```elixir
-Jido.Realm.exec(context, :work, {:entrypoint, :lua, "main.lua"},
-  cwd: "project",
-  inputs: ["helper.lua", "data.txt"],
-  args: ["a literal argument"],
-  timeout_ms: 1_000
-)
-```
-
-To require specific controls, declare them for the runtime in a custom
-Profile. For example, this Profile requires JavaScript with read-only
-inputs, private scratch space, loopback-only networking, and a non-root
-user.
-
-```elixir
-%Jido.Realm.Profile{
-  required: [:files, :javascript],
-  execution_controls: %{
-    javascript: [:read_only_inputs, :private_scratch, :loopback_only, :non_root]
-  }
-}
-```
-
-Open fails if the host binding cannot supply a JavaScript runner with
-those controls. A Local file tree can supply the inputs to that runner.
-
-A terminal result contains `id`, `runtime`, `status`, `exit_code`, combined
-`output`, `truncated`, and `published`. A program that exits with a
-nonzero status returns `:failed` with its diagnostics. An unconfirmed run
-returns `{:error, {:unknown, id}}`. The session denies further work and
-requires host recovery before it can release that lease.
-
-| Runtime | File visibility | Execution |
-| --- | --- | --- |
-| Lua | Mediated reads. Writes publish per file after evaluation succeeds, with revision checks. | A fresh Lua VM in a bounded BEAM process. |
-| Bash, Python, JavaScript | The entry point and declared inputs are read-only in the container. The program can use private scratch space. The agent can save returned output through the file API. | A fresh Docker container with networking disabled by default and a host-selected cached image. |
-
-Use `{Jido.Realm.Runner.Docker, image: image, context: context}` for Docker
-runners. The host approves the image and Docker context. Each run executes
-a fixed interpreter with literal arguments. Use images with the expected
-interpreter path or set the host option `:binary`. See
-[Program execution](test/integration/03_program_execution/README.md) for
-the tested images, limits, and commands.
-
-### Run a coding agent in Memory
-
-Declare `realm :work, profile: :program` in the agent's `realms` block. The
-host can bind it to one Memory session for all four runtimes.
-
-```elixir
-alias Jido.Realm.{Artifacts, Placement, Runner, Session}
-
-{:ok, session} =
-  Session.start_link(
-    provider: {Placement, :memory},
-    runners: %{
-      lua: {Runner.Lua, []},
-      bash: {Runner.Docker, image: "bash:5.2", workspace: :memory},
-      python: {Runner.Docker, image: "python:3.13-alpine", workspace: :memory},
-      javascript: {Runner.Docker, image: "node:22-alpine", workspace: :memory}
-    }
-  )
-
-{:ok, store} = Artifacts.start_link(viewers: [:reviewer])
+drafts = Path.join(System.tmp_dir!(), "realm-drafts-#{System.os_time()}")
+File.mkdir_p!(drafts)
+File.write!(Path.join(drafts, "post.md"), "# Release notes\n")
+{:ok, store} = Jido.Realm.Memory.start_link()
 
 bindings = %{
-  work: [session: session, presenter: {Artifacts, store},
-         grants: [:open, :close, :read, :write, :run, :publish]]
+  drafts: [root: drafts, grants: [:read]],
+  review: [backend: {Jido.Realm.Memory, store}, grants: [:read, :write]]
 }
 
-# Pass [bindings: bindings] as the runtime options for Jido.Realm.Plugin.
+agent = RealmExamples.start(bindings, Review.Agent)
+
+%{status: :committed} = RealmExamples.call(agent, "review.submit", %{path: "post.md"})
+
+%{reply: %{data: %{content: content}}} =
+  RealmExamples.call(agent, "realm.file.read", %{realm: :review, path: "post.md"})
+
+IO.inspect(content)
+#=> "# Release notes\n-- submitted\n"
+
+edit = %{realm: :drafts, path: "post.md", content: "replaced"}
+%{status: :failed, error: error} = RealmExamples.call(agent, "realm.file.edit", edit)
+IO.inspect(error.details.reason)
+#=> :permission_denied
 ```
 
-| Signal | Data in addition to `realm: :work` | Reply |
-| --- | --- | --- |
-| `realm.open` | None | `realm.opened` with the effective capabilities |
-| `realm.file.create` | `path` and `content` | `realm.file.result` |
-| `realm.program.run` | `runtime`, `entrypoint`, optional `cwd`, `inputs`, `outputs`, `args`, and `timeout_ms` | `realm.program.result` |
-| `realm.artifact.publish` | `entrypoint` and `paths` | `realm.artifact.published` with the saved version |
-| `realm.close` | None | `realm.closed` |
+The Action used Realm names only; the host chose the directory and the store.
+`Jido.Realm.copy/3`, `move/3` and `copy_stream/4` transfer files between Realms
+in one call. [Files guide](https://github.com/agentjido/jido_realm/blob/main/docs/guides/files.md)
 
-The Docker Memory mode needs a trusted Docker context and a cached Linux
-image with `/bin/sh`, `mkdir`, `base64` and `realpath`. It streams the
-entry point and declared inputs into a fresh 16 MiB tmpfs at `/workspace`.
-The input limit is 1 MiB per run. The program can read and write that tree.
-Declare the UTF-8 output paths that Realm must save, up to 1 MiB of output
-files per run. Interpret paths relative to the run's `cwd`. Create their
-parent directories in Realm first. Include an existing file in both
-`inputs` and `outputs` to update its contents.
+### Run Python in a Docker container
 
-Realm checks all returned files before it saves them. It checks the original
-revision at each write. A failed write returns `:publication_failed` and
-lists the paths that Realm already saved. A failed program saves no outputs.
-Lua uses `realm.read` and `realm.write` inside the BEAM. An owned Memory
-placement lasts until its session closes. The published bundles have their
-own retention period in the presenter. Docker keeps its normal image and
-container metadata on the engine.
-
-Set `:private_network` on the Docker runner to select a host-approved
-internal bridge network. Realm verifies the network and pins its ID. The
-runner reports `:private_network` for that configuration and
-`:loopback_only` for the default configuration.
-
-Use `mode: :background` with a runner that reports bounded progress.
-`Realm.run_status/3` returns the current progress or terminal result.
+This example needs a running Docker engine and the image cached with
+`docker pull python:3.13-alpine`. Each run starts a fresh container that gets
+the entry point and declared inputs in a private tmpfs, with networking
+disabled. Realm saves only the declared outputs back to the Memory Realm.
+Save it as `python.exs`.
 
 ```elixir
-{:ok, %{id: id}} =
-  Jido.Realm.exec(context, :work, {:entrypoint, :lua, "check.lua"}, mode: :background)
+import RealmExamples, only: [work: 2, work: 3]
+alias Jido.Realm.{Placement, Runner, Session}
 
-Jido.Realm.run_status(context, :work, id)
+python = {Runner.Docker, image: "python:3.13-alpine", workspace: :memory}
+{:ok, session} = Session.start_link(provider: {Placement, :memory}, runners: %{python: python})
+grants = [:open, :close, :read, :write, :run]
+agent = RealmExamples.start(%{work: [session: session, grants: grants]})
+work(agent, "realm.open")
+csv = "region,sales\nnorth,120\nsouth,80\n"
+work(agent, "realm.file.create", %{path: "sales.csv", content: csv})
+
+work(agent, "realm.file.create", %{path: "total.py", content: ~S"""
+import csv, socket
+total = sum(int(row["sales"]) for row in csv.DictReader(open("sales.csv")))
+open("total.txt", "w").write(str(total))
+try:
+    socket.create_connection(("1.1.1.1", 53), timeout=2)
+    print(total, "network: open")
+except OSError:
+    print(total, "network: blocked")
+"""})
+
+run = %{runtime: "python", entrypoint: "total.py", inputs: ["sales.csv"], outputs: ["total.txt"]}
+%{reply: %{data: result}} = work(agent, "realm.program.run", Map.put(run, :timeout_ms, 15_000))
+IO.inspect({result.status, result.output, result.published})
+#=> {:succeeded, "200 network: blocked\n", ["total.txt"]}
+
+work(agent, "realm.close")
 ```
 
-The host registers named commands with a schema and a grant in the
-`:commands` option of `Jido.Realm.Session.start_link/1`. `Realm.commands/2` lists commands for the caller's grants. A guest command
-runs a host-configured script or entry point. A trusted host callback receives
-the input and a reader limited to its approved paths. Its return value is
-in the result's `:value` field.
+The container could not open a network connection, and Realm saved
+`total.txt`, the only declared output, into the Realm. Set `:private_network`
+on the runner to use a host-approved internal network instead. The
+[Exec guide](https://github.com/agentjido/jido_realm/blob/main/docs/guides/exec.md#run-programs-in-docker-memory-workspaces)
+lists the tmpfs and file size limits.
 
-Call `Realm.exec/4` with `:request_id` to recover a lost reply. Reuse the
-same request and mode. A different request with the same ID returns
-`:request_conflict`. A session retains explicit IDs and check results
-until close, subject to the host's `:max_requests` limit (default 128).
-On an `:unknown` result, the session owner can use
-`Jido.Realm.Session.reconcile_run/2` where the runner can confirm cleanup.
+### Publish an HTML page for a reviewer
 
-### Run a coding agent in a container
-
-Register the actions from `Jido.Realm.Coding.file_actions/0` for a Local or
-Memory Realm. Use `read` to get a revision for `edit`. The same action can
-read a group of files. `write` creates a file and returns its revision.
-Use `glob` for file names and `grep` for matching lines.
-
-For a staged Local workspace, select
-`{Jido.Realm.Runner.Docker, staged: options}` or
-`{Jido.Realm.Runner.AppleContainer, options}`. Set `:image` and the
-`:files` or `:directories` to stage. Each guest gets a read-only snapshot
-and private scratch space. The host can configure the runtime binary,
-flags, environment, toolchain probe, and check exit codes. Set `grep: true`
-to check for native ripgrep and make it available in the Bash guest.
-
-Set the session option `coding: [bash: true]` to allow
-`Realm.exec(context, :work, {:shell, :bash, "rg TODO lib"})` or the
-`Jido.Realm.Coding.Bash` action. Grant `:read` and `:run` to that binding.
-A host-approved check can use a Bash command or a program entry point.
+A presenter keeps a published version of selected files after the Realm
+closes. The agent publishes a page, and the host reads it back for an
+authenticated viewer. The presenter keeps the page in memory for one hour.
+Save it as `artifact.exs`.
 
 ```elixir
-commands = %{
-  verify: %{
-    grant: :run,
-    schema: Jido.Joi.object(%{}),
-    exec: {:check, :bash, "mix test"}
-  }
-}
-
-{:ok, %{status: :succeeded, id: check_id}} =
-  Jido.Realm.exec(context, :work, {:command, :verify, %{}}, request_id: "check-1")
-```
-
-See the [Phoenix and LM Studio example](test/integration/09_model_driven_files/README.md)
-for a host configuration that supplies the Mix dependencies offline.
-The `invoke` and `coding_run` calls use the same execution path. The
-deprecated `run/4,5` and `start_run/4,5` forms also do. Use `exec` with
-`{:entrypoint, runtime, path}`, adding `mode: :background` in place of
-`start_run`. `invoke` returns a host callback's result as
-`{:ok, {:value, value}}`, so an `{:error, reason}` from `invoke` always comes
-from Realm.
-
-## Publish a saved HTML artifact
-
-The host can give a named Realm a presenter. This example uses a bounded
-in-memory presenter with a one-hour retention period. Set viewer identities
-when you start the presenter. An agent needs `:read` and `:publish` grants.
-
-```elixir
+import RealmExamples, only: [work: 2, work: 3]
 alias Jido.Realm.Artifacts
 
+{:ok, session} = Jido.Realm.Session.start_link(provider: {Jido.Realm.Placement, :memory})
 {:ok, store} = Artifacts.start_link(viewers: [:reviewer], retention_ms: 3_600_000)
 
-bindings = %{
-  work: [session: session, presenter: {Artifacts, store},
-         grants: [:open, :close, :read, :write, :publish]]
-}
+grants = [:open, :close, :read, :write, :publish]
+binding = [session: session, presenter: {Artifacts, store}, grants: grants]
+agent = RealmExamples.start(%{work: binding})
 
-# In an agent action with the Realm open:
-{:ok, artifact} =
-  Jido.Realm.publish_artifact(context, :work, "index.html", ["index.html", "report.js"])
+work(agent, "realm.open")
+html = ~S(<link rel="stylesheet" href="report.css"><h1>Q4 report</h1>)
+work(agent, "realm.file.create", %{path: "index.html", content: html})
+work(agent, "realm.file.create", %{path: "report.css", content: "h1 { color: navy; }"})
 
-# In the host, after authenticating the reviewer:
-{:ok, %{content: html, headers: headers}} = Artifacts.read(store, :reviewer, artifact.id)
+publish = %{entrypoint: "index.html", paths: ["index.html", "report.css"]}
+%{reply: %{data: artifact}} = work(agent, "realm.artifact.publish", publish)
+work(agent, "realm.close")
+
+{:ok, %{content: page, headers: headers}} = Artifacts.read(store, :reviewer, artifact.id)
+IO.inspect(page)
+#=> "<link rel=\"stylesheet\" href=\"report.css\"><h1>Q4 report</h1>"
+
+IO.inspect(headers["content-security-policy"] |> String.split("; ") |> Enum.take(2))
+#=> ["sandbox allow-scripts", "default-src 'none'"]
+
+IO.inspect(Artifacts.read(store, :someone_else, artifact.id))
+#=> {:error, :not_found}
 ```
 
-Serve the selected files at relative paths on a dedicated artifact origin.
-Apply the returned headers. Authorize each request, including requests for
-styles and scripts. The published version survives Realm close for the
-retention period while its presenter is running. Use `Artifacts.revoke/2`
-to end access sooner. A host can implement `Artifacts.publish/3` as a
-behavior callback for another store. Each bundle can contain up to 32 UTF-8
-HTML, CSS, JavaScript, JSON, and text files with a total size of 1 MiB.
+The page outlived the Realm, and only the configured viewer could read it.
+Serve it from a dedicated origin with the returned headers. A bundle holds up
+to 32 UTF-8 files and 1 MiB. [Artifacts guide](https://github.com/agentjido/jido_realm/blob/main/docs/guides/artifacts.md)
 
-## Run a service and expose a port
+### Save a working tree and reopen it
 
-Register the service and its HTTP port on the session. Configure the adapter
-with `:preview`, the gateway URL with `:preview_base_url`, and the viewer
-identities with `:preview_viewers`. The `:program` Profile can admit
-`:services` and `:ports`.
+`Jido.Realm.Host` is the API for trusted host code; it needs no agent. Named
+profiles choose a provider, a policy and a snapshot store. Add this to
+`config/config.exs` (create the file if your project has none):
 
 ```elixir
-services = %{
-  app: %{
-    exec: {:shell, :bash, "mix run --no-halt"},
-    ports: %{http: 8080},
-    require_check: :verify
-  }
-}
+import Config
 
-# In the agent action, after :verify succeeds:
-{:ok, service} = Jido.Realm.start_service(context, :work, :app, verified_by: check_id)
-{:ok, endpoint} = Jido.Realm.expose_port(context, :work, service.id, :http)
-:ok = Jido.Realm.close_port(context, :work, endpoint.id)
-:ok = Jido.Realm.stop_service(context, :work, service.id)
+config :jido_realm,
+  profiles: %{
+    build: %{provider: :memory, policy: [:read, :write, :execute, :save],
+             tools: ["cp"], store: "reports"},
+    review: %{provider: :memory, policy: [:read, :import], store: "reports"}
+  },
+  stores: %{"reports" => Path.expand("../tmp/realm-snapshots", __DIR__)}
 ```
 
-Starting a service requires `:read`, `:run`, and `:service`. Stopping it
-requires `:service`. Opening or closing a route requires `:expose`. With the
-`:publish_preview` grant, pass `access: :public` and a bounded `:ttl_ms` to
-`expose_port/5` for a public route. The gateway uses `Preview.target/3` or
-`Preview.public_target/2` to resolve each request.
-
-The adapter checks HTTP readiness before returning a service ID. A staged
-adapter checks that the source and toolchain still match the successful
-check. The service starts without a gateway route. It can keep running
-after a route closes. Stopping the service or closing the Realm revokes all
-its routes. The current adapters support one running service and one
-configured HTTP port per session. A container adapter can reserve loopback
-transport at startup. The gateway controls access to that transport.
-
-The preview calls (`start_preview`, `start_checked_preview`, `stop_preview`,
-`share_preview`, and `unshare_preview`) still start a service and return its
-route in one step. They are deprecated in favor of `start_service/4`,
-`expose_port/5`, `close_port/3`, and `stop_service/3`, and will be removed in
-a later release.
-
-### Trusted native services
-
-Realm depends on [erlexec](https://hexdocs.pm/erlexec/readme.html) for native
-service supervision. Its helper requires a C++ toolchain at build time. Run the
-host application as a non-root user with `SHELL` set, for example to `/bin/sh`.
-
-Pass these options to `Jido.Realm.Session.start_link/1` with the provider
-configuration.
+This script writes a file, runs a command, and saves the tree to
+`tmp/realm-snapshots` in your project, where it stays until you delete it. It
+also writes the snapshot reference to `snapshot.json`. Save it as `save.exs`.
 
 ```elixir
-preview_options = [
-  preview: {:native,
-    name: "report",
-    command: ["/opt/report/bin/server"],
-    cwd: "/opt/report",
-    port: 18_080},
-  preview_base_url: "https://review.example.org/preview",
-  preview_viewers: [:reviewer]
-]
+alias Jido.Realm.Host
 
-# In an agent action with the Realm open
-{:ok, preview} = Jido.Realm.start_preview(context, :work, :native, "report")
+{:ok, workspace} = Host.open(profile: :build)
+:ok = Host.write(workspace, "reports/draft.txt", "hello\n")
+{:ok, run} = Host.run(workspace, ["cp", "draft.txt", "final.txt"], cwd: "reports")
+IO.inspect({run.status, run.exit_status})
+#=> {:exited, 0}
+
+{:ok, saved} = Host.save(workspace)
+:ok = Host.close(workspace)
+File.write!("snapshot.json", Jason.encode!(saved))
 ```
 
-Starting a preview requires the `:preview`, `:run`, and `:read` grants.
-
-Reserve the port for this service. The executable, its scripts, and its
-configuration must come from a trusted host location outside agent-writable
-directories. The command runs with the host user's privileges. It receives
-`HOST=127.0.0.1` and the configured `PORT` in a clean environment. The
-executable must honor those values and keep its children in its process group.
-The agent selects the configured name and can set a startup timeout.
-
-Realm waits for an HTTP success response at `/` before it returns the URL.
-It denies route lookups when the managed process exits. A stop or close checks
-that the process group has gone before Realm releases the placement. If cleanup
-is unconfirmed, Realm keeps the lease and blocks new work. After the group
-stops, retry close.
-
-### Sandboxed applications
-
-For Docker, the host selects a cached image, a runtime, and a network.
+Run `mix run save.exs`, then reopen the tree in a new BEAM with the read-only
+`review` profile. Save this as `reopen.exs` and run `mix run reopen.exs`:
 
 ```elixir
-preview_options = [
-  preview: {Jido.Realm.Runner.Docker,
-    runtime: :python, runner: [image: "python:3.13-alpine"], network: "bridge"},
-  preview_base_url: "https://review.example.org/preview",
-  preview_viewers: [:reviewer]
-]
+alias Jido.Realm.Host
+
+saved = "snapshot.json" |> File.read!() |> Jason.decode!()
+{:ok, review} = Host.open(profile: :review, from: saved)
+
+IO.inspect(Host.read(review, "reports/final.txt"))
+#=> {:ok, "hello\n"}
+
+{:error, error} = Host.write(review, "reports/final.txt", "changed\n")
+IO.inspect(error.code)
+#=> :policy_denied
+
+:ok = Host.close(review)
 ```
 
-Use `Realm.start_preview/5` with the language runtime and entry point. The
-Docker adapter supplies `PORT` and waits for a successful HTTP response at
-`/`.
+The snapshot reference is plain JSON, so you can store it anywhere and reopen
+the tree after a restart as long as the store directory survives. The
+[host guide](https://github.com/agentjido/jido_realm/blob/main/HOST.md) covers
+revision-checked edits, command recovery and deployment.
 
-### Gateway access
+## Configuration essentials
 
-The gateway authenticates each viewer before it calls
-`Jido.Realm.Preview.target/3`. Forward the request only when Realm returns a
-target. `Realm.stop_preview/3` or Realm close revokes access and stops the
-service.
+Realm configuration lives under `:jido_realm`: host profiles and snapshot
+stores (as in the last example), Shell guardrails, and GitHub adapter
+credentials. Sessions and grants are runtime values that your application
+passes when it starts an agent. Three defaults matter before you expose Realm
+to an agent:
 
-For temporary anonymous access, set `:preview_public_base_url` to a separate
-HTTPS route and set `:preview_max_public_ms`. An agent with the additional
-`:publish_preview` grant can call `Realm.share_preview/4` and
-`Realm.unshare_preview/3`. The gateway uses `Jido.Realm.Preview.public_target/2`
-for the public HTTPS route. That lookup checks the expiry on every request.
+- A file-only binding without `grants:` allows every operation (`grants: :all`).
+  List grants explicitly.
+- `Jido.Realm.Host.open/1` without a profile or `policy:` uses `:full_access`,
+  which allows OS execution. Pick `:read_only` or `:workspace_write` for code
+  that serves an agent.
+- The local Sandbox provider runs commands as the current OS user, with that
+  user's access to files and the network. Use a container runner for untrusted
+  code.
 
-## Run the integration ladder
-
-```sh
-mix test test/integration
-```
-
-The [integration ladder](test/integration/README.md) covers named Realms,
-file and transfer contracts, and policy checks. Its `realm_case` macro runs
-each agent job using the named bindings for that case.
-
-## Code layout
-
-| Code | Responsibility |
-| --- | --- |
-| [Realm](lib/jido_realm.ex) | Agent calls, grants, and transfer between Realms. |
-| [Plugin](lib/jido_realm/plugin.ex) and [FileAction](lib/jido_realm/file_action.ex) | Agent declarations, host binding, and Jido Signal input and replies. |
-| [Profile](lib/jido_realm/profile.ex), [Session](lib/jido_realm/session.ex), and [Provider](lib/jido_realm/provider.ex) | Required capabilities, open and close, and provider leases. |
-| [VFS and Sprite providers](lib/jido_realm/provider) | Borrow a VFS store, or attach to or allocate a Sprite. |
-| [Files](lib/jido_realm/files.ex) and [file backends](lib/jido_realm/files) | File operation validation, normalized results, and storage. |
-| [Runner](lib/jido_realm/runner.ex), [RunAction](lib/jido_realm/run_action.ex), and [execution adapters](lib/jido_realm/runner) | Program requests, limits, diagnostics, and runtime bindings. |
-| [Artifacts](lib/jido_realm/artifacts.ex) | Bundle validation, saved versions, viewer access, and retention. |
-| [Preview](lib/jido_realm/preview.ex) | Adapter contract and route lookup for the host gateway. |
-| [Conformance support](test/support/conformance) | Test agents, host bindings, fault controls, and direct observers. |
-
-See the [conformance hardening scope](docs/plans/realm-case-hardening.md)
-for the file contracts tested before program execution.
-
-## Run the basic file conformance suite
-
-```sh
-mix test --only realm_file_contract --trace
-```
-
-Both bindings run the same exercises through a live Jido agent. To add a
-binding, register a fixture in the test module.
+A session for one job, closed when the process that started it exits, with a
+shorter run cap and no write grant:
 
 ```elixir
-use Jido.Realm.Conformance.Files,
-  bindings: [local: LocalFixture, memory: MemoryFixture]
+root = Path.join(System.tmp_dir!(), "realm-job-#{System.os_time()}")
+
+{:ok, session} =
+  Jido.Realm.Session.start_link(
+    provider: {Jido.Realm.Placement, {:local, root}},
+    runners: %{lua: {Jido.Realm.Runner.Lua, []}},
+    max_run_ms: 5_000,
+    owner: self()
+  )
+
+bindings = %{work: [session: session, grants: [:open, :close, :read, :run]]}
 ```
 
-A fixture implements `prepare(context)` and supplies four things.
+`root` must not exist yet; the session creates it on open and deletes it on
+close. The `Jido.VFS` S3 adapter also needs the optional `{:ex_aws, "~> 2.8"}`,
+`{:ex_aws_s3, "~> 2.6"}` and `{:sweet_xml, "~> 0.6"}` dependencies.
+[Migration guide: configuration](https://github.com/agentjido/jido_realm/blob/main/docs/guides/migrating-from-shell-and-vfs.md#move-the-configuration-to-jido_realm)
 
-| Responsibility | Local | Memory |
-| --- | --- | --- |
-| Provision an isolated store | Create a temp directory. | Start a fresh supervised store process. |
-| Bind the agent to that store | Return `runtime_options: [root: root]`. | Return `runtime_options: [backend: {Memory, store}]`. |
-| Observe the store directly | Return an `observe` function that reads with `File.read/1`. | Return an `observe` function that reads the store state. |
-| Release the store | Register temp directory removal with `on_exit/1`. | Let ExUnit stop the supervised store. |
+## When to use something else
 
-The observer returns `{:ok, bytes}` or `{:error, :not_found}` for a missing
-file. The shared tests use Realm Signals to make all changes and use the
-observer to check where those changes landed. The harness starts the same
-agent for every binding.
+- Use Jido without Realm when your agents don't touch files or run programs.
+- Use `Jido.VFS` or `Jido.Shell` directly, from this package, when trusted
+  code needs a filesystem abstraction or shell session and no agent is
+  involved.
+- Replace the standalone `jido_vfs`, `jido_shell` and `jido_workspace`
+  packages with Realm. They are in maintenance mode, and installing them next
+  to Realm defines the same modules twice.
 
-## Run the example suite
+## Documentation
 
-```sh
-mix test.realm --trace
-```
+Start here:
 
-The [example suite](examples/realm/README.md) starts with agent jobs for saving a
-note and copying it between Realms. The Lua and Apple Container examples
-provide runnable references for execution and service previews. The
-[conformance map](docs/conformance-map.md) describes the underlying contracts.
+- [First Realm](https://github.com/agentjido/jido_realm/blob/main/docs/guides/first-realm.md): open a managed Realm, write a note and close it, step by step.
+- [`Jido.Realm`](https://github.com/agentjido/jido_realm/blob/main/lib/jido_realm.ex) and [`Jido.Realm.Plugin`](https://github.com/agentjido/jido_realm/blob/main/lib/jido_realm/plugin.ex): the agent API and its declarations.
+- [Realm host API](https://github.com/agentjido/jido_realm/blob/main/HOST.md): working trees, policy, commands and snapshots from host code.
+
+Give agents more to do:
+
+- [Files](https://github.com/agentjido/jido_realm/blob/main/docs/guides/files.md), [Exec](https://github.com/agentjido/jido_realm/blob/main/docs/guides/exec.md), [Services](https://github.com/agentjido/jido_realm/blob/main/docs/guides/services.md) and [Artifacts](https://github.com/agentjido/jido_realm/blob/main/docs/guides/artifacts.md): each agent-facing operation in depth.
+- [Providers](https://github.com/agentjido/jido_realm/blob/main/docs/guides/providers.md): Memory, Local, VFS, Sprite and shared Docker checkouts.
+- [Examples](https://github.com/agentjido/jido_realm/blob/main/examples/README.md): tested workflows on memory, Docker and Apple Container.
+
+Run and ship work from the host:
+
+- [Sandbox](https://github.com/agentjido/jido_realm/blob/main/SANDBOX.md) and [Deploy](https://github.com/agentjido/jido_realm/blob/main/DEPLOY.md): execution environments, retained services, and deploying a saved tree.
+- [Shell](https://github.com/agentjido/jido_realm/blob/main/docs/guides/shell/README.md) and [VFS](https://github.com/agentjido/jido_realm/blob/main/docs/guides/vfs/README.md): the bundled libraries on their own.
+
+## Versions and support
+
+- Current release: none on Hex. The `main` branch is version 0.1.0, installed
+  from GitHub with a pinned `ref:`. The project follows Semantic Versioning;
+  before 1.0, any commit can change the API.
+- Supported: Elixir 1.18 or later on OTP 27 to 29. CI tests Elixir 1.18 on
+  OTP 27 and 28, 1.19 on OTP 28, and 1.20 on OTP 29.
+- Maintenance: only `main` receives features, fixes and security fixes. There
+  are no older release lines.
+- Security: report vulnerabilities privately through
+  [GitHub private vulnerability reporting](https://github.com/agentjido/jido_realm/security/advisories/new),
+  not in public issues. The [security policy](https://github.com/agentjido/jido_realm/blob/main/SECURITY.md)
+  says what to include and what to expect. Changes are recorded in the
+  [changelog](https://github.com/agentjido/jido_realm/blob/main/CHANGELOG.md).
+
+## Community and contributing
+
+- [Join the Jido Discord](https://jido.run/discord)
+- [Report an issue](https://github.com/agentjido/jido_realm/issues)
+- [Contributing](https://github.com/agentjido/jido_realm/blob/main/CONTRIBUTING.md): development setup, quality checks, test suites and code layout
+
+## License
+
+[Apache-2.0](https://github.com/agentjido/jido_realm/blob/main/LICENSE)

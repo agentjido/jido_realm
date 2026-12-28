@@ -75,3 +75,21 @@ The backend stages the stream before it publishes the destination.
 The default creates a new file. Set `replace: true` to permit replacement.
 Any other option returns `{:error, :invalid_file_options}` before the copy
 starts.
+
+## Bind a directory or store
+
+An agent with one unnamed Realm can take `root:` or `backend:` directly in
+its plugin runtime options and omit `realm` from its Signals. For a named
+Realm, pass the same options in the Realm's binding.
+
+For Memory, start a store with `Jido.Realm.Memory.start_link/1` and use
+`[backend: {Jido.Realm.Memory, store}]` as the binding. A Memory store starts
+with one empty root directory. Its contents last for the life of the store
+process.
+
+Use a host-controlled Local tree on a POSIX filesystem. Keep other processes
+from changing directories or links during a Realm operation.
+
+A file failure returns a failed Jido turn with `error.details.code` set to
+`:realm_file_error`. Its `reason` describes the failure, for example
+`:already_exists`, `:not_found`, `:invalid_path`, or `:permission_denied`.

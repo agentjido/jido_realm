@@ -34,6 +34,6 @@ cleans up both when the test ends.
 mix test --only live_sprite
 ```
 
-[Sprite provider configuration](../../../../README.md#use-a-flyio-sprite)
+[Sprite provider configuration](../../../../docs/guides/providers.md#select-file-storage)
 
 [Chapter index](../README.md)

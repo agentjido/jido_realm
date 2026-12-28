@@ -200,4 +200,4 @@ root. A modified handle cannot select a different root for those operations.
 Use `file_view(sandbox, relative)` to observe a command directory. Pass the view
 as `files:` to `exec` or in a service specification. A stale view is refused
 before process creation. A successful service status includes its input `files`
-view. See [Command file views](README.md#command-file-views) for the limits.
+view. See [Command file views](HOST.md#command-file-views) for the limits.
