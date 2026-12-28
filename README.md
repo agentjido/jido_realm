@@ -588,10 +588,11 @@ Run and ship work from the host:
   OTP 27 and 28, 1.19 on OTP 28, and 1.20 on OTP 29.
 - Maintenance: only `main` receives features, fixes and security fixes. There
   are no older release lines.
-- Security: the repository has no private reporting channel yet. Don't report
-  vulnerabilities in public issues; ask a maintainer on the
-  [Jido Discord](https://jido.run/discord) for a private contact. Changes are
-  recorded in the [changelog](https://github.com/agentjido/jido_realm/blob/main/CHANGELOG.md).
+- Security: report vulnerabilities privately through
+  [GitHub private vulnerability reporting](https://github.com/agentjido/jido_realm/security/advisories/new),
+  not in public issues. The [security policy](https://github.com/agentjido/jido_realm/blob/main/SECURITY.md)
+  says what to include and what to expect. Changes are recorded in the
+  [changelog](https://github.com/agentjido/jido_realm/blob/main/CHANGELOG.md).
 
 ## Community and contributing
 
