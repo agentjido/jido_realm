@@ -16,10 +16,8 @@ Then add Realm:
 ```elixir
 def deps do
   [
-    # Hex
-    {:jido_realm, "~> 0.1"}
-    # or Git
-    # {:jido_realm, github: "agentjido/jido_realm", ref: "<commit>"}
+    # Not yet on Hex. Pin a commit from GitHub.
+    {:jido_realm, github: "agentjido/jido_realm", ref: "<commit>"}
   ]
 end
 ```
