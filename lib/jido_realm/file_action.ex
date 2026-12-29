@@ -17,11 +17,14 @@ defmodule Jido.Realm.FileAction do
           request_id: Joi.string() |> Joi.optional(),
           query: Joi.string() |> Joi.optional(),
           limit: Joi.integer() |> Joi.optional(),
-          realm: Joi.union([Joi.atom(), Joi.string()]) |> Joi.optional()
+          realm: Joi.string() |> Joi.nullable() |> Joi.optional()
         },
         coerce: true,
         unrecognized_keys: :error
       )
+
+  @impl true
+  def on_before_validate_params(params), do: Plugin.name_params(params, [:realm])
 
   @impl true
   def run(
