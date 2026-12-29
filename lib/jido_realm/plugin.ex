@@ -193,6 +193,25 @@ defmodule Jido.Realm.Plugin do
 
   def binding(_runtime, _name), do: {:error, :unknown_realm}
 
+  # Realm actions declare names as JSON strings. BEAM callers may still pass
+  # atoms, so convert them before the action validates its params.
+  @doc false
+  @spec name_params(term(), [atom()]) :: {:ok, term()}
+  def name_params(params, keys) when is_map(params) do
+    {:ok,
+     Enum.reduce(keys, params, fn key, params ->
+       case params do
+         %{^key => name} when is_atom(name) and not is_nil(name) ->
+           %{params | key => Atom.to_string(name)}
+
+         _ ->
+           params
+       end
+     end)}
+  end
+
+  def name_params(params, _keys), do: {:ok, params}
+
   defp bind_realms(realms, opts) do
     names = Enum.map(realms, & &1.name)
 

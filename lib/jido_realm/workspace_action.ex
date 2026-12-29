@@ -11,12 +11,15 @@ defmodule Jido.Realm.WorkspaceAction do
     schema:
       Joi.object(
         %{
-          realm: Joi.union([Joi.atom(), Joi.string()]),
+          realm: Joi.string() |> Joi.nullable(),
           entrypoint: Joi.string() |> Joi.optional(),
           paths: Joi.list(Joi.string()) |> Joi.optional()
         },
         unrecognized_keys: :error
       )
+
+  @impl true
+  def on_before_validate_params(params), do: Plugin.name_params(params, [:realm])
 
   @impl true
   def run(params, %{plugin_inputs: %{Plugin => %{runtime: %{operation: operation}}}} = context) do

@@ -2,6 +2,7 @@ defmodule Jido.Realm.RunAction do
   @moduledoc false
 
   alias Jido.Joi
+  alias Jido.Realm.Plugin
 
   use Jido.Action,
     name: "realm_program_run",
@@ -9,8 +10,8 @@ defmodule Jido.Realm.RunAction do
     schema:
       Joi.object(
         %{
-          realm: Joi.union([Joi.atom(), Joi.string()]),
-          runtime: Joi.union([Joi.atom(), Joi.string()]),
+          realm: Joi.string() |> Joi.nullable(),
+          runtime: Joi.string(),
           entrypoint: Joi.string(),
           cwd: Joi.string() |> Joi.optional(),
           args: Joi.list(Joi.string()) |> Joi.optional(),
@@ -20,6 +21,9 @@ defmodule Jido.Realm.RunAction do
         },
         unrecognized_keys: :error
       )
+
+  @impl true
+  def on_before_validate_params(params), do: Plugin.name_params(params, [:realm, :runtime])
 
   @impl true
   def run(params, context) do

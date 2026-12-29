@@ -14,6 +14,22 @@ defmodule Jido.Realm.NamedRealmsTest do
     end
   end
 
+  test "Realm actions publish JSON contracts that name Realms with strings" do
+    for action <- [Jido.Realm.FileAction, Jido.Realm.RunAction, Jido.Realm.WorkspaceAction] do
+      assert %{"input_schema" => %{"properties" => %{"realm" => realm}}} =
+               action.authoring_contract()
+
+      assert %{"type" => "string"} in realm["anyOf"]
+    end
+
+    assert {:ok, %{realm: "work", runtime: "bash"}} =
+             Jido.Realm.RunAction.validate_params(%{
+               realm: :work,
+               runtime: :bash,
+               entrypoint: "main.sh"
+             })
+  end
+
   realm_case "file Signals select a declared Realm",
     agent: TwoRealmAgent,
     cases: [local_and_memory: [source: LocalFixture, target: MemoryFixture]] do
