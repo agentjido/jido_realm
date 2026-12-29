@@ -104,7 +104,10 @@ defmodule Jido.Realm.Integration.NativePreviewTest do
     end
   end
 
-  setup context do
+  setup :prepare
+
+  @doc false
+  def prepare(context) do
     {:ok, socket} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
     {:ok, port} = :inet.port(socket)
 
@@ -285,14 +288,83 @@ defmodule Jido.Realm.Integration.NativePreviewTest do
     AgentJobs.succeeded(ctx.agent, :close, %{realm: :work})
   end
 
-  @tag service: :stubborn
+  @doc false
+  def job(ctx, data \\ %{}) do
+    defaults = %{mode: :start, name: "report", args: [], cwd: ".", timeout_ms: 4_000}
+    signal = Jido.Signal.new!("native.preview", Map.merge(defaults, data), source: "/test")
+    Jido.AgentServer.call(ctx.agent, signal, timeout: 8_000)
+  end
+
+  @doc false
+  def started(ctx) do
+    assert {:ok, %{status: :committed, reply: %{data: route}}} = job(ctx)
+    route
+  end
+
+  @doc false
+  def reason({:ok, %{status: :failed, reply: nil, error: %{details: %{reason: reason}}}}),
+    do: reason
+
+  @doc false
+  def read_pids(ctx) do
+    [_, _, _] = pids = ctx.pids |> File.read!() |> String.split()
+    pids
+  end
+
+  defp assert_stopped(ctx, id, pids) do
+    refute Enum.any?(pids, &process_alive?/1)
+    assert {:error, :not_found} = Preview.target(ctx.session, id, :reviewer)
+    assert {:error, :econnrefused} = :gen_tcp.connect({127, 0, 0, 1}, ctx.port, [], 100)
+  end
+
+  @doc false
+  def process_alive?(pid),
+    do: match?({_, 0}, System.cmd("/bin/kill", ["-0", pid], stderr_to_stdout: true))
+
+  defp http_response(port) do
+    url = ~c"http://127.0.0.1:#{port}/"
+    assert {:ok, {{_, 200, _}, _, body}} = :httpc.request(url)
+    List.to_string(body)
+  end
+
+  # The OS reports no exit or reaping of processes this test does not parent,
+  # so liveness checks of the fixture's processes poll `kill -0`.
+  @doc false
+  def eventually(fun, attempts \\ 120)
+  def eventually(fun, 0), do: fun.()
+
+  def eventually(fun, attempts) do
+    if fun.() do
+      true
+    else
+      Process.sleep(20)
+      eventually(fun, attempts - 1)
+    end
+  end
+end
+
+defmodule Jido.Realm.Integration.NativePreviewChildTest do
+  # erlexec kills the TERM-ignoring child about 1 s after cleanup starts, and
+  # these tests must see it alive first, so they run without other tests.
+  use ExUnit.Case, async: false
+
+  import Jido.Realm.Integration.NativePreviewTest,
+    only: [job: 2, started: 1, reason: 1, read_pids: 1, process_alive?: 1, eventually: 1]
+
+  alias Jido.Realm.Conformance.{AgentJobs, Files}
+  alias Jido.Realm.Preview
+
+  @moduletag :tmp_dir
+  @moduletag service: :stubborn
+
+  setup {Jido.Realm.Integration.NativePreviewTest, :prepare}
+
   test "05.02 stop reports unconfirmed cleanup while a native child remains", ctx do
     with_surviving_child(ctx, fn id ->
       assert :cleanup_unconfirmed = reason(job(ctx, %{mode: :stop, name: id}))
     end)
   end
 
-  @tag service: :stubborn
   test "05.02 close keeps the lease while a native child remains", ctx do
     with_surviving_child(ctx, fn _id ->
       AgentJobs.rejected(ctx.agent, :close, :cleanup_unconfirmed, %{realm: :work})
@@ -328,53 +400,5 @@ defmodule Jido.Realm.Integration.NativePreviewTest do
     assert eventually(fn -> not process_alive?(child) end)
     AgentJobs.succeeded(ctx.agent, :close, %{realm: :work})
     assert_receive {:placement_released, :work, :owned}
-  end
-
-  defp job(ctx, data \\ %{}) do
-    defaults = %{mode: :start, name: "report", args: [], cwd: ".", timeout_ms: 4_000}
-    signal = Jido.Signal.new!("native.preview", Map.merge(defaults, data), source: "/test")
-    Jido.AgentServer.call(ctx.agent, signal, timeout: 8_000)
-  end
-
-  defp started(ctx) do
-    assert {:ok, %{status: :committed, reply: %{data: route}}} = job(ctx)
-    route
-  end
-
-  defp reason({:ok, %{status: :failed, reply: nil, error: %{details: %{reason: reason}}}}),
-    do: reason
-
-  defp read_pids(ctx) do
-    [_, _, _] = pids = ctx.pids |> File.read!() |> String.split()
-    pids
-  end
-
-  defp assert_stopped(ctx, id, pids) do
-    refute Enum.any?(pids, &process_alive?/1)
-    assert {:error, :not_found} = Preview.target(ctx.session, id, :reviewer)
-    assert {:error, :econnrefused} = :gen_tcp.connect({127, 0, 0, 1}, ctx.port, [], 100)
-  end
-
-  defp process_alive?(pid),
-    do: match?({_, 0}, System.cmd("/bin/kill", ["-0", pid], stderr_to_stdout: true))
-
-  defp http_response(port) do
-    url = ~c"http://127.0.0.1:#{port}/"
-    assert {:ok, {{_, 200, _}, _, body}} = :httpc.request(url)
-    List.to_string(body)
-  end
-
-  # The OS reports no exit or reaping of processes this test does not parent,
-  # so liveness checks of the fixture's processes poll `kill -0`.
-  defp eventually(fun, attempts \\ 120)
-  defp eventually(fun, 0), do: fun.()
-
-  defp eventually(fun, attempts) do
-    if fun.() do
-      true
-    else
-      Process.sleep(20)
-      eventually(fun, attempts - 1)
-    end
   end
 end
