@@ -3,6 +3,13 @@ defmodule Jido.VFS.Adapter.SpriteFailuresTest do
   alias Jido.VFS.Adapter.Sprite
   alias Jido.VFS.Errors
 
+  # Jido.VFS finds versioning callbacks with function_exported?/3, which needs
+  # the adapter loaded even when this module's first test only builds a config.
+  setup_all do
+    Code.ensure_loaded!(Sprite)
+    :ok
+  end
+
   defmodule Client do
     def cmd(response, _, _, _), do: response
     def list_checkpoints(responses, _), do: responses.list
