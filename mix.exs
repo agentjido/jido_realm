@@ -120,7 +120,7 @@ defmodule Jido.Realm.MixProject do
 
   defp aliases do
     [
-      setup: ["deps.get", "git_hooks.install"],
+      setup: ["deps.get", &install_git_hooks/1],
       "test.examples": &examples/1,
       "test.realm": &realm_examples/1,
       "test.integration": &integration/1,
@@ -135,6 +135,17 @@ defmodule Jido.Realm.MixProject do
         "doctor --raise"
       ]
     ]
+  end
+
+  # config/config.exs turns off auto_install when core.hooksPath is set.
+  defp install_git_hooks(_) do
+    if Application.get_env(:git_hooks, :auto_install) do
+      Mix.Task.run("git_hooks.install")
+    else
+      Mix.shell().info(
+        "Skipping git hooks: core.hooksPath is set and is shared with other repositories."
+      )
+    end
   end
 
   defp package do
