@@ -1,5 +1,5 @@
 defmodule Jido.Shell.Command.LsTest do
-  use Jido.Shell.Case, async: false
+  use Jido.Shell.Case, async: true
 
   alias Jido.Shell.Command.Ls
   alias Jido.Shell.ShellSession.State
@@ -95,7 +95,7 @@ defmodule Jido.Shell.Command.LsTest do
       {:ok, entries} = Ls.run(state, %{args: ["/empty"]}, emit)
 
       assert entries == []
-      refute_receive {:emit, _}
+      refute_received {:emit, _}
     end
 
     test "shows directories with trailing slash", %{state: state, workspace_id: workspace_id} do

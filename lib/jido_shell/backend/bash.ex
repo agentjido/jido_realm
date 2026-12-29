@@ -128,7 +128,7 @@ defmodule Jido.Shell.Backend.Bash do
   def cancel(state, command_ref) when is_pid(command_ref) do
     # Interrupt the foreground bash execution cooperatively so traps can run.
     :ok = Interpreter.interrupt(state.interpreter)
-    _ = await_process_exit(command_ref, @cancel_wait_ms)
+    _ = await_process_exit(command_ref, Map.get(state, :cancel_wait_ms, @cancel_wait_ms))
 
     # Kill the Task wrapper (may already be finishing after the signal).
     if Process.alive?(command_ref) do

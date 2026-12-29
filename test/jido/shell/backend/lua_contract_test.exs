@@ -1,5 +1,5 @@
 defmodule Jido.Shell.Backend.LuaContractTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   alias Jido.Shell.Backend.Lua, as: Backend
   alias Jido.Shell.Backend.Lua.{JidoApi, Session}
   alias Jido.Shell.Error

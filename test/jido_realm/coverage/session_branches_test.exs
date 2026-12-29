@@ -353,8 +353,8 @@ defmodule Jido.Realm.Coverage.SessionBranchesTest do
       test = self()
 
       execute = fn request ->
-        send(test, {:started, request.id})
-        {:ok, Runner.result(:succeeded, 0)}
+        send(test, {:started, self(), request.id})
+        receive do: (:finish -> {:ok, Runner.result(:succeeded, 0)})
       end
 
       session =
@@ -363,9 +363,12 @@ defmodule Jido.Realm.Coverage.SessionBranchesTest do
       spec = {:entrypoint, :bash, "run.sh"}
       opts = [mode: :background, request_id: "bg"]
       assert {:ok, %{id: "bg"}} = Session.execute(session, :configured, spec, opts, :all)
-      assert_receive {:started, "bg"}
+      assert_receive {:started, worker, "bg"}
+      links = Process.info(session, :links)
       assert {:ok, %{id: "bg"}} = Session.execute(session, :configured, spec, opts, :all)
-      refute_receive {:started, "bg"}, 50
+      # A second run would link its worker to the session before the reply.
+      assert Process.info(session, :links) == links
+      send(worker, :finish)
     end
 
     test "commands drops an invalid command definition" do
@@ -382,37 +385,32 @@ defmodule Jido.Realm.Coverage.SessionBranchesTest do
 
   describe "shutdown" do
     test "shutdown waits for a run that finishes and then releases the placement" do
-      test = self()
-
-      execute = fn request ->
-        send(test, {:started, self(), request.id})
-        Process.sleep(200)
-        {:ok, Runner.result(:succeeded, 0, "late")}
-      end
-
-      session = open_session(runners: runner(%{execute: execute}))
+      session = open_session(runners: gated_runner())
       task = Task.async(fn -> run(session, "late") end)
-      assert_receive {:started, _, "late"}
-      assert :ok = GenServer.stop(session)
+      assert_receive {:started, worker, "late"}
+      finish = fn -> {:ok, Runner.result(:succeeded, 0, "late")} end
+      assert :ok = stop_while_running(session, worker, finish)
       assert {:ok, %{id: "late", status: :succeeded, output: "late"}} = Task.await(task)
       assert_received {:provider_closed, _}
     end
 
     test "shutdown keeps the placement when an active run crashes" do
-      test = self()
-
-      execute = fn request ->
-        send(test, {:started, self(), request.id})
-        Process.sleep(200)
-        exit(:boom)
-      end
-
-      session = open_session(runners: runner(%{execute: execute}))
+      session = open_session(runners: gated_runner())
       task = Task.async(fn -> run(session, "doomed") end)
-      assert_receive {:started, _, "doomed"}
-      assert :ok = GenServer.stop(session)
+      assert_receive {:started, worker, "doomed"}
+      assert :ok = stop_while_running(session, worker, fn -> exit(:boom) end)
       assert {:error, {:unknown, "doomed"}} = Task.await(task)
       refute_received {:provider_closed, _}
+    end
+
+    # Releases the gated run only after the stop request reaches the session,
+    # so shutdown starts while the run is still active.
+    defp stop_while_running(session, worker, reply) do
+      :erlang.trace(session, true, [:receive])
+      stopper = Task.async(fn -> GenServer.stop(session) end)
+      assert_receive {:trace, ^session, :receive, {:system, _, {:terminate, _}}}
+      send(worker, {:respond, reply})
+      Task.await(stopper)
     end
   end
 

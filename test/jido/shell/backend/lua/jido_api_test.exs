@@ -1,5 +1,5 @@
 defmodule Jido.Shell.Backend.Lua.JidoApiTest do
-  use Jido.Shell.Case, async: false
+  use Jido.Shell.Case, async: true
 
   alias Jido.Shell.Backend.Lua.JidoApi
   alias Jido.Shell.VFS

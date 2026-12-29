@@ -1,5 +1,5 @@
 defmodule Jido.Realm.Coverage.NativePreviewBranchesTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Jido.Realm.Preview.Native
   alias Jido.Realm.Runner
@@ -37,13 +37,6 @@ defmodule Jido.Realm.Coverage.NativePreviewBranchesTest do
     pid
   end
 
-  defp wait_for_file(path) do
-    unless File.exists?(path) do
-      Process.sleep(10)
-      wait_for_file(path)
-    end
-  end
-
   test "start refuses a request for a different port", %{config: config} do
     assert Native.start(config, Map.put(request(), :port, config.port + 1)) ==
              {:error, :native_service_unavailable}
@@ -63,17 +56,21 @@ defmodule Jido.Realm.Coverage.NativePreviewBranchesTest do
   end
 
   test "start stops the service and reports its exit when the owner leaves during readiness",
-       %{config: config, tmp_dir: dir} do
+       %{config: config} do
     test = self()
     owner = spawn(fn -> receive do: (:stop -> :ok) end)
     request = request()
-    command = ["/bin/sh", "-c", "printf started > started; exec /bin/sleep 30"]
 
-    spawn(fn ->
-      send(test, {:started, Native.start(%{config | owner: owner, command: command}, request)})
-    end)
+    starter =
+      spawn(fn ->
+        receive do: (:go -> :ok)
+        send(test, {:started, Native.start(%{config | owner: owner}, request)})
+      end)
 
-    wait_for_file(Path.join(dir, "started"))
+    # Readiness begins once the starter receives the guardian's handle.
+    :erlang.trace(starter, true, [:receive])
+    send(starter, :go)
+    assert_receive {:trace, ^starter, :receive, {_, %{guardian: _, process: _}}}, 5_000
     send(owner, :stop)
 
     assert_receive {:started, result}, 5_000

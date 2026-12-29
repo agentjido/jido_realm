@@ -1,5 +1,5 @@
 defmodule Jido.Shell.Command.EnvTest do
-  use Jido.Shell.Case, async: false
+  use Jido.Shell.Case, async: true
 
   alias Jido.Shell.Command.Env
   alias Jido.Shell.ShellSession.State

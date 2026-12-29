@@ -1,26 +1,19 @@
 defmodule Jido.Realm.Coverage.SnapshotStoreBranchesTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Jido.Realm.Host.{Snapshot, SnapshotStore}
+  alias Jido.Realm.TestSupport.AppConfig
   alias Jido.VFS.Capture
 
   @moduletag :tmp_dir
 
   setup %{tmp_dir: tmp_dir} do
-    previous = Application.fetch_env(:jido_realm, :stores)
+    name = AppConfig.unique("coverage")
     store = Path.join(tmp_dir, "store")
-    Application.put_env(:jido_realm, :stores, %{"coverage" => store})
+    AppConfig.put(:stores, %{name => store})
+    on_exit(fn -> File.chmod(store, 0o700) end)
 
-    on_exit(fn ->
-      File.chmod(store, 0o700)
-
-      case previous do
-        {:ok, value} -> Application.put_env(:jido_realm, :stores, value)
-        :error -> Application.delete_env(:jido_realm, :stores)
-      end
-    end)
-
-    %{store: store, profile: %{policy: :full_access, store: "coverage"}}
+    %{name: name, store: store, profile: %{policy: :full_access, store: name}}
   end
 
   defp file(bytes), do: %{type: :file, content: bytes, metadata: %{mode: :regular}}
@@ -38,50 +31,55 @@ defmodule Jido.Realm.Coverage.SnapshotStoreBranchesTest do
   end
 
   test "fetch reports an unconfigured store when the reference store has no root" do
-    {:ok, reference} = Snapshot.new("absent", String.duplicate("a", 64))
-    profile = %{policy: :full_access, store: "absent"}
+    absent = AppConfig.unique("absent")
+    {:ok, reference} = Snapshot.new(absent, String.duplicate("a", 64))
+    profile = %{policy: :full_access, store: absent}
 
     assert {:error, :snapshot_store_unconfigured} = SnapshotStore.fetch(profile, reference)
   end
 
-  test "fetch refuses a bundle with a row of unknown shape", %{store: store, profile: profile} do
+  test "fetch refuses a bundle with a row of unknown shape", %{
+    name: name,
+    store: store,
+    profile: profile
+  } do
     bundle = Jason.encode!([["a.txt", "weird"]])
     File.mkdir_p!(store)
     File.write!(Path.join(store, digest(bundle)), bundle)
-    {:ok, reference} = Snapshot.new("coverage", digest(bundle))
+    {:ok, reference} = Snapshot.new(name, digest(bundle))
 
     assert {:error, :invalid_snapshot} = SnapshotStore.fetch(profile, reference)
   end
 
-  test "put refuses a path outside the root and writes no bundle", %{store: store} do
+  test "put refuses a path outside the root and writes no bundle", %{name: name, store: store} do
     assert {:error, :invalid_snapshot} =
-             SnapshotStore.put("coverage", %Capture{entries: %{"../escape.txt" => file("x")}})
+             SnapshotStore.put(name, %Capture{entries: %{"../escape.txt" => file("x")}})
 
     refute File.exists?(store)
   end
 
-  test "put refuses an entry of unsupported type", %{store: store} do
+  test "put refuses an entry of unsupported type", %{name: name, store: store} do
     entries = %{"link" => %{type: :symlink, target: "a.txt", metadata: %{}}}
 
-    assert {:error, :invalid_snapshot} = SnapshotStore.put("coverage", %Capture{entries: entries})
+    assert {:error, :invalid_snapshot} = SnapshotStore.put(name, %Capture{entries: entries})
     refute File.exists?(store)
   end
 
-  test "put refuses more than 10,000 entries as too large", %{store: store} do
+  test "put refuses more than 10,000 entries as too large", %{name: name, store: store} do
     entries = Map.new(1..10_001, fn index -> {"f#{index}", file("")} end)
 
     assert {:error, :snapshot_too_large} =
-             SnapshotStore.put("coverage", %Capture{entries: entries})
+             SnapshotStore.put(name, %Capture{entries: entries})
 
     refute File.exists?(store)
   end
 
-  test "put refuses an encoded bundle over 24 MiB as too large", %{store: store} do
+  test "put refuses an encoded bundle over 24 MiB as too large", %{name: name, store: store} do
     # Long paths make the bundle large while file content stays under the 16 MiB limit.
     directories =
       Enum.scan(1..15, "", fn index, parent ->
-        name = String.duplicate(<<?a + index>>, 250)
-        if parent == "", do: name, else: parent <> "/" <> name
+        segment = String.duplicate(<<?a + index>>, 250)
+        if parent == "", do: segment, else: parent <> "/" <> segment
       end)
 
     deepest = List.last(directories)
@@ -95,18 +93,18 @@ defmodule Jido.Realm.Coverage.SnapshotStoreBranchesTest do
     entries = Map.merge(files, Map.new(directories, &{&1, directory()}))
 
     assert {:error, :snapshot_too_large} =
-             SnapshotStore.put("coverage", %Capture{entries: entries})
+             SnapshotStore.put(name, %Capture{entries: entries})
 
     refute File.exists?(store)
   end
 
   test "put reports an unavailable store when the store directory is read-only",
-       %{store: store} do
+       %{name: name, store: store} do
     File.mkdir_p!(store)
     File.chmod!(store, 0o500)
 
     assert {:error, {:snapshot_store_unavailable, :eacces}} =
-             SnapshotStore.put("coverage", %Capture{entries: %{"a.txt" => file("a")}})
+             SnapshotStore.put(name, %Capture{entries: %{"a.txt" => file("a")}})
 
     assert {:ok, []} = File.ls(store)
   end

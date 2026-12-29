@@ -1,5 +1,5 @@
 defmodule Jido.Shell.AttachedFilesystemTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   alias Jido.Shell.{Agent, ShellSession, ShellSessionServer, VFS}
 
   setup do
@@ -44,9 +44,8 @@ defmodule Jido.Shell.AttachedFilesystemTest do
   end
 
   test "failed session startup releases only routing state", %{fs: fs, storage: storage} do
-    before = :ets.tab2list(:jido_shell_vfs_mounts) |> Enum.sort()
     assert {:error, _} = ShellSession.start_with_filesystem(fs, backend: {NotABackend, %{}})
-    assert :ets.tab2list(:jido_shell_vfs_mounts) |> Enum.sort() == before
+    assert mounts_of(fs) == []
     assert Process.alive?(storage)
   end
 
@@ -81,9 +80,8 @@ defmodule Jido.Shell.AttachedFilesystemTest do
   end
 
   test "invalid metadata does not attach storage", %{fs: fs} do
-    before = :ets.tab2list(:jido_shell_vfs_mounts) |> Enum.sort()
     assert {:error, _} = ShellSession.start_with_filesystem(fs, meta: nil)
-    assert :ets.tab2list(:jido_shell_vfs_mounts) |> Enum.sort() == before
+    assert mounts_of(fs) == []
   end
 
   test "start_with_filesystem_pid returns the attached session's process", %{
@@ -106,9 +104,8 @@ defmodule Jido.Shell.AttachedFilesystemTest do
   end
 
   test "start_with_filesystem_pid returns the startup error", %{fs: fs} do
-    before = :ets.tab2list(:jido_shell_vfs_mounts) |> Enum.sort()
     assert {:error, _} = ShellSession.start_with_filesystem_pid(fs, backend: {NotABackend, %{}})
-    assert :ets.tab2list(:jido_shell_vfs_mounts) |> Enum.sort() == before
+    assert mounts_of(fs) == []
   end
 
   test "a retired namespace monitor cannot remove a new mount", %{fs: fs} do
@@ -139,6 +136,15 @@ defmodule Jido.Shell.AttachedFilesystemTest do
     assert {:ok, "yes\n"} = Agent.run(fresh, "echo yes")
     :ok = ShellSession.stop(fresh)
   end
+
+  # Other tests mount concurrently, so look only for mounts of this storage.
+  defp mounts_of(fs), do: :ets.match_object(:jido_shell_vfs_mounts, {:_, %{filesystem: fs}})
+end
+
+defmodule Jido.Shell.SessionLookupTest do
+  # Suspends the shared session registry, so other tests must not run alongside.
+  use ExUnit.Case, async: false
+  alias Jido.Shell.ShellSession
 
   test "lookup rejects a dead session before registry cleanup" do
     parent = self()

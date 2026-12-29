@@ -46,18 +46,24 @@ defmodule Jido.Realm.Integration.PrivatePreviewTest do
            do: start(context)
     end
 
-    defp perform(%{job: :stop, id: id}, context), do: Realm.stop_preview(context, :work, id)
+    # apply/3 calls the deprecated API without a compile-time deprecation warning.
+    defp perform(%{job: :stop, id: id}, context),
+      do: apply(Realm, :stop_preview, [context, :work, id])
 
     defp perform(%{job: :share, id: id, ttl: ttl}, context),
-      do: Realm.share_preview(context, :work, id, ttl)
+      do: apply(Realm, :share_preview, [context, :work, id, ttl])
 
-    defp perform(%{job: :unshare, id: id}, context), do: Realm.unshare_preview(context, :work, id)
+    defp perform(%{job: :unshare, id: id}, context),
+      do: apply(Realm, :unshare_preview, [context, :work, id])
 
     defp start(context) do
-      Realm.start_preview(context, :work, :python, "app.py",
-        inputs: ["index.html"],
-        timeout_ms: 1_500
-      )
+      apply(Realm, :start_preview, [
+        context,
+        :work,
+        :python,
+        "app.py",
+        [inputs: ["index.html"], timeout_ms: 1_500]
+      ])
     end
 
     defp reply(context, result) do

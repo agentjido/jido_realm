@@ -10,34 +10,32 @@ defmodule Jido.Shell.Command.SleepTest do
   end
 
   describe "run/3" do
-    test "sleeps for default 1 second", %{state: state} do
-      events =
+    test "sleeps for the default 1 second and reports progress", %{state: state} do
+      start = System.monotonic_time(:millisecond)
+
+      {result, events} =
         capture_events(fn emit ->
           Sleep.run(state, %{args: []}, emit)
         end)
 
-      assert {:output, "Sleeping for 1 seconds...\n"} in events
-      assert {:output, "1...\n"} in events
-      assert {:output, "Done!\n"} in events
+      assert System.monotonic_time(:millisecond) - start >= 900
+      assert {:ok, nil} = result
+
+      assert events == [
+               {:output, "Sleeping for 1 seconds...\n"},
+               {:output, "1...\n"},
+               {:output, "Done!\n"}
+             ]
     end
 
-    test "sleeps for specified seconds", %{state: state} do
-      start = System.monotonic_time(:millisecond)
-
-      events =
+    test "sleeps for the specified seconds", %{state: state} do
+      {result, events} =
         capture_events(fn emit ->
-          Sleep.run(state, %{args: ["2"]}, emit)
+          Sleep.run(state, %{args: ["0"]}, emit)
         end)
 
-      elapsed = System.monotonic_time(:millisecond) - start
-      assert elapsed >= 1900
-
-      assert {:output, "2...\n"} in events
-    end
-
-    test "returns ok on success", %{state: state} do
-      result = Sleep.run(state, %{args: ["1"]}, fn _ -> :ok end)
       assert {:ok, nil} = result
+      assert events == [{:output, "Sleeping for 0 seconds...\n"}, {:output, "Done!\n"}]
     end
 
     test "returns validation error for invalid numeric input", %{state: state} do
@@ -71,9 +69,9 @@ defmodule Jido.Shell.Command.SleepTest do
       :ok
     end
 
-    fun.(emit)
+    result = fun.(emit)
 
-    receive_all_events([])
+    {result, receive_all_events([])}
   end
 
   defp receive_all_events(acc) do

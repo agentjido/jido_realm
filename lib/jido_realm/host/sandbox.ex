@@ -170,8 +170,10 @@ defmodule Jido.Realm.Host.Sandbox do
       connector: control[:connector]
     }
 
+    wait_ms = Map.get(control, :wait_ms, timeout + 2_000)
+
     with {:ok, id} <- request(sandbox, {:start_service, spec, control[:io_buffer]}) do
-      await(sandbox, id, System.monotonic_time(:millisecond) + timeout + 2_000, control[:stop])
+      await(sandbox, id, System.monotonic_time(:millisecond) + wait_ms, control[:stop])
     end
   end
 

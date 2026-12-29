@@ -1,5 +1,5 @@
 defmodule Jido.Realm.Integration.MemoryCodingTest do
-  use ExUnit.Case
+  use ExUnit.Case, async: true
 
   alias Jido.Realm.{Artifacts, Placement, Runner, Session}
   alias Jido.Realm.Conformance.{ArtifactBrowser, BindingFixture, Files, Scenarios}

@@ -1,5 +1,5 @@
 defmodule Jido.Realm.Integration.CommandTest do
-  use ExUnit.Case, parameterize: [%{kind: :local}, %{kind: :memory}]
+  use ExUnit.Case, async: true, parameterize: [%{kind: :local}, %{kind: :memory}]
 
   alias Jido.Joi
   alias Jido.Realm.Conformance.{AgentJobs, BindingFixture, Scenarios}

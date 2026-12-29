@@ -1,5 +1,5 @@
 defmodule Jido.Realm.Integration.CodingTest do
-  use ExUnit.Case
+  use ExUnit.Case, async: true
 
   alias Jido.Realm.{Artifacts, Runner, Tree}
   alias Jido.Realm.Conformance.{BindingFixture, Scenarios}

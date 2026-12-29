@@ -255,7 +255,7 @@ defmodule Jido.Shell.StreamJsonTest do
                fallback_eligible?: fallback_eligible?
              )
 
-    refute_receive {:shell_run, _, _, _}, 20
+    refute_received {:shell_run, _, _, _}
   end
 
   test "handles fallback eligibility callback failures safely" do

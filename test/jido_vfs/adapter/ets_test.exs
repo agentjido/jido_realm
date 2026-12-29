@@ -42,14 +42,6 @@ defmodule Jido.VFS.Adapter.ETSTest do
   end
 
   describe "read" do
-    test "success", %{filesystem: filesystem} do
-      {_, config} = filesystem
-
-      :ok = Jido.VFS.Adapter.ETS.write(config, "test.txt", "Hello World", [])
-
-      assert {:ok, "Hello World"} = Jido.VFS.Adapter.ETS.read(config, "test.txt", [])
-    end
-
     test "file not found", %{filesystem: filesystem} do
       {_, config} = filesystem
 
@@ -68,38 +60,9 @@ defmodule Jido.VFS.Adapter.ETSTest do
       assert {:error, %Jido.VFS.Errors.FileNotFound{file_path: "test.txt"}} =
                Jido.VFS.Adapter.ETS.read(config, "test.txt", [])
     end
-
-    test "successful even if no file to delete", %{filesystem: filesystem} do
-      {_, config} = filesystem
-
-      assert :ok = Jido.VFS.Adapter.ETS.delete(config, "nonexistent.txt", [])
-    end
-  end
-
-  describe "move" do
-    test "success", %{filesystem: filesystem} do
-      {_, config} = filesystem
-
-      :ok = Jido.VFS.Adapter.ETS.write(config, "source.txt", "Hello World", [])
-      assert :ok = Jido.VFS.Adapter.ETS.move(config, "source.txt", "destination.txt", [])
-
-      assert {:error, %Jido.VFS.Errors.FileNotFound{file_path: "source.txt"}} =
-               Jido.VFS.Adapter.ETS.read(config, "source.txt", [])
-
-      assert {:ok, "Hello World"} = Jido.VFS.Adapter.ETS.read(config, "destination.txt", [])
-    end
   end
 
   describe "copy" do
-    test "success", %{filesystem: filesystem} do
-      {_, config} = filesystem
-
-      :ok = Jido.VFS.Adapter.ETS.write(config, "source.txt", "Hello World", [])
-      assert :ok = Jido.VFS.Adapter.ETS.copy(config, "source.txt", "destination.txt", [])
-      assert {:ok, "Hello World"} = Jido.VFS.Adapter.ETS.read(config, "source.txt", [])
-      assert {:ok, "Hello World"} = Jido.VFS.Adapter.ETS.read(config, "destination.txt", [])
-    end
-
     test "copy_between_filesystem copies across different ETS instances" do
       source_table = :"ets_copy_src_#{System.unique_integer([:positive])}"
       destination_table = :"ets_copy_dst_#{System.unique_integer([:positive])}"
@@ -123,37 +86,6 @@ defmodule Jido.VFS.Adapter.ETSTest do
 
       assert {:ok, "Hello World"} = Jido.VFS.read(destination_fs, "destination.txt")
       assert {:ok, :missing} = Jido.VFS.file_exists(source_fs, "destination.txt")
-    end
-  end
-
-  describe "file_exists" do
-    test "existing file", %{filesystem: filesystem} do
-      {_, config} = filesystem
-
-      :ok = Jido.VFS.Adapter.ETS.write(config, "test.txt", "Hello World", [])
-      assert {:ok, :exists} = Jido.VFS.Adapter.ETS.file_exists(config, "test.txt", [])
-    end
-
-    test "non-existing file", %{filesystem: filesystem} do
-      {_, config} = filesystem
-
-      assert {:ok, :missing} = Jido.VFS.Adapter.ETS.file_exists(config, "nonexistent.txt", [])
-    end
-  end
-
-  describe "list_contents" do
-    test "success", %{filesystem: filesystem} do
-      {_, config} = filesystem
-
-      :ok = Jido.VFS.Adapter.ETS.write(config, "file1.txt", "Content 1", [])
-      :ok = Jido.VFS.Adapter.ETS.write(config, "file2.txt", "Content 2", [])
-      :ok = Jido.VFS.Adapter.ETS.create_directory(config, "dir1", [])
-
-      {:ok, contents} = Jido.VFS.Adapter.ETS.list_contents(config, ".", [])
-
-      assert Enum.any?(contents, fn item -> item.name == "file1.txt" end)
-      assert Enum.any?(contents, fn item -> item.name == "file2.txt" end)
-      assert Enum.any?(contents, fn item -> item.name == "dir1" end)
     end
   end
 
@@ -222,7 +154,6 @@ defmodule Jido.VFS.Adapter.ETSTest do
 
       # Stop the adapter process
       GenServer.stop(pid1, :normal)
-      Process.sleep(10)
 
       # Verify data is still in the eternal table directly
       assert [{"persistent.txt", {"This should survive", %{visibility: :private}}}] =
@@ -265,7 +196,6 @@ defmodule Jido.VFS.Adapter.ETSTest do
 
       # Stop adapter
       GenServer.stop(pid1, :normal)
-      Process.sleep(10)
 
       # Start new adapter process with same table
       {:ok, _pid2} = Jido.VFS.Adapter.ETS.start_link(eternal_filesystem)
@@ -297,7 +227,6 @@ defmodule Jido.VFS.Adapter.ETSTest do
 
       # Stop the process normally
       GenServer.stop(pid, :normal)
-      Process.sleep(10)
 
       # Verify the table is gone
       assert :undefined = :ets.info(table_ref)

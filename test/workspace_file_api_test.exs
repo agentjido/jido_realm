@@ -1,5 +1,5 @@
 defmodule Jido.Realm.Host.FileApiTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   alias Jido.Realm.Host
   alias Jido.Realm.Host.Error
 

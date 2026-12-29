@@ -1,154 +1,20 @@
-defmodule Jido.Realm.Host.AppleContainerTest do
-  use ExUnit.Case, async: false
+defmodule Jido.Realm.Host.AppleContainerFixture do
+  @moduledoc false
+  # A fake `container` CLI whose faults are selected by marker files in its directory.
+  import ExUnit.Assertions
 
-  alias Jido.Realm.Host
-  alias Jido.Realm.Host.{Error, Sandbox}
+  alias Jido.Realm.Host.Sandbox
   alias Jido.Realm.Host.Sandbox.Backends.AppleContainer
 
-  @moduletag :tmp_dir
   @host {{:unix, :darwin}, "aarch64-apple-darwin", {26, 0, 0}}
   @image "localhost/jido-apple-fault:fixture"
   @digest "sha256:" <> String.duplicate("a", 64)
 
-  test "rejects unsupported hosts before looking up the CLI" do
-    for host <- [
-          {{:unix, :linux}, "aarch64-linux", {26, 0, 0}},
-          {{:unix, :darwin}, "x86_64-apple-darwin", {26, 0, 0}},
-          {{:unix, :darwin}, "aarch64-apple-darwin", {15, 7, 0}}
-        ] do
-      assert {:error, {:backend_unavailable, :apple_container, :unsupported_host}} =
-               AppleContainer.prepare([image: @image], host, fn _ -> flunk("looked up CLI") end)
-    end
-  end
-
-  test "reports a missing CLI, stopped service, or missing local image", %{tmp_dir: dir} do
-    assert {:error, {:backend_unavailable, :apple_container, :cli_not_found}} =
-             AppleContainer.prepare([image: @image], @host, fn "container" -> nil end)
-
-    cli = install_fake(dir)
-    File.touch!(Path.join(dir, "stopped"))
-
-    assert {:error, {:backend_unavailable, :apple_container, :service_unavailable}} =
-             AppleContainer.prepare([image: @image], @host, fn _ -> cli end)
-
-    File.rm!(Path.join(dir, "stopped"))
-
-    assert {:error, {:image_unavailable, "missing:fixture"}} =
-             AppleContainer.prepare([image: "missing:fixture"], @host, fn _ -> cli end)
-
-    refute File.exists?(Path.join(dir, "owned-resource"))
-  end
-
-  test "public sandbox open leaves the root untouched when Apple is unavailable", %{tmp_dir: dir} do
-    old_path = System.get_env("PATH")
-    System.put_env("PATH", dir)
-    on_exit(fn -> restore_path(old_path) end)
-    root = Path.join(dir, "root")
-
-    assert {:error, {:backend_unavailable, :apple_container, cause}} =
-             Sandbox.open(provider: :apple_container, image: @image, root: root)
-
-    assert cause in [:cli_not_found, :unsupported_host]
-    refute File.exists?(root)
-
-    put_config(:profiles, %{
-      apple_fault: %{provider: :apple_container, image: @image, policy: :full_access}
-    })
-
-    assert {:error, %Error{code: :backend_unavailable}} = Host.open(profile: :apple_fault)
-  end
-
-  test "an attached exit and a delete reply wait for exact all-container absence", %{
-    tmp_dir: dir
-  } do
-    sandbox = open_fault_sandbox(dir)
-    File.touch!(Path.join(dir, "delay-once"))
-
-    assert {:ok, %{status: :exited, exit_status: 7, output: "command output\n", container: id}} =
-             Sandbox.exec(sandbox, "/bin/echo", [])
-
-    # The first delete claimed success while the ID still appeared in the list.
-    # Later lists contain a different ID with the same prefix.
-    assert File.read!(Path.join(dir, "deletions")) == "#{id}\n#{id}\n"
-    assert :ok = Sandbox.write(sandbox, "next.txt", "safe")
-    assert :ok = Sandbox.destroy(sandbox)
-  end
-
-  test "an unconfirmed create stays fenced until that ID can be removed", %{tmp_dir: dir} do
-    sandbox = open_fault_sandbox(dir)
-    File.touch!(Path.join(dir, "lose-create"))
-
-    assert {:error, :quiescence_unknown} = Sandbox.exec(sandbox, "/bin/echo", [])
-    assert {:error, :quiescence_unknown} = Sandbox.write(sandbox, "next.txt", "blocked")
-    assert File.dir?(sandbox.root)
-
-    # The server sees an empty list while the create outcome is still unknown.
-    # Make the resource visible and retry cleanup with the original ID.
-    File.rename!(Path.join(dir, "late-resource"), Path.join(dir, "owned-resource"))
-    assert :ok = Sandbox.destroy(sandbox)
-    refute File.exists?(sandbox.root)
-  end
-
-  test "Workspace blocks writes and saves when removal cannot be confirmed", %{tmp_dir: dir} do
-    cli = install_fake(dir)
-
-    case AppleContainer.prepare([image: @image], native_host(), fn _ -> cli end) do
-      {:error, {:backend_unavailable, :apple_container, :unsupported_host}} ->
-        # Run the same fault through the sandbox controller on other hosts.
-        sandbox = open_fault_sandbox(dir)
-        File.touch!(Path.join(dir, "list-fails"))
-        assert {:error, :quiescence_unknown} = Sandbox.exec(sandbox, "/bin/echo", [])
-        assert {:error, :quiescence_unknown} = Sandbox.write(sandbox, "next.txt", "blocked")
-        File.rm!(Path.join(dir, "list-fails"))
-        assert :ok = Sandbox.destroy(sandbox)
-
-      {:ok, _} ->
-        check_public_fence(dir)
-    end
-  end
-
-  defp check_public_fence(dir) do
-    old_path = System.get_env("PATH")
-    System.put_env("PATH", dir <> ":" <> old_path)
-    on_exit(fn -> restore_path(old_path) end)
-
-    put_config(:profiles, %{
-      apple_fault: %{
-        provider: :apple_container,
-        image: @image,
-        policy: :full_access,
-        store: "test"
-      }
-    })
-
-    put_config(:stores, %{"test" => Path.join(dir, "snapshots")})
-    assert {:ok, workspace} = Host.open(profile: :apple_fault)
-    on_exit(fn -> Host.close(workspace) end)
-
-    File.touch!(Path.join(dir, "list-fails"))
-    assert {:error, %Error{code: :quiescence_unknown}} = Host.run(workspace, ["/bin/echo"])
-
-    assert {:error, %Error{code: :quiescence_unknown}} =
-             Host.write(workspace, "x", "blocked")
-
-    assert {:error, %Error{code: :quiescence_unknown}} = Host.save(workspace)
-    root = File.read!(Path.join(dir, "mount-source"))
-
-    assert {:error, %Error{code: :cleanup_unconfirmed}} =
-             Host.close(workspace, timeout_ms: 100)
-
-    assert File.dir?(root)
-    File.rm!(Path.join(dir, "list-fails"))
-    assert :ok = Host.close(workspace)
-    refute File.exists?(root)
-  end
-
-  defp native_host,
-    do: {:os.type(), List.to_string(:erlang.system_info(:system_architecture)), :os.version()}
-
-  defp open_fault_sandbox(dir) do
+  # Faults that never confirm removal pass a short `cleanup_timeout_ms`.
+  def open_fault_sandbox(dir, backend_opts \\ []) do
     cli = install_fake(dir)
     assert {:ok, opts} = AppleContainer.prepare([image: @image], @host, fn _ -> cli end)
+    opts = Keyword.merge(opts, backend_opts)
     id = "apple-fault-" <> Base.encode16(:crypto.strong_rand_bytes(8), case: :lower)
     root = Path.join(dir, "sandbox")
 
@@ -161,22 +27,7 @@ defmodule Jido.Realm.Host.AppleContainerTest do
     %Sandbox{id: id, pid: pid, root: root, provider: :apple_container}
   end
 
-  defp restore_path(nil), do: System.delete_env("PATH")
-  defp restore_path(path), do: System.put_env("PATH", path)
-
-  defp put_config(key, value) do
-    old = Application.fetch_env(:jido_realm, key)
-    Application.put_env(:jido_realm, key, value)
-
-    on_exit(fn ->
-      case old do
-        {:ok, value} -> Application.put_env(:jido_realm, key, value)
-        :error -> Application.delete_env(:jido_realm, key)
-      end
-    end)
-  end
-
-  defp install_fake(dir) do
+  def install_fake(dir) do
     image = %{
       configuration: %{name: @image, descriptor: %{digest: @digest}},
       variants: [%{platform: %{architecture: "arm64", os: "linux"}}]
@@ -244,5 +95,174 @@ defmodule Jido.Realm.Host.AppleContainerTest do
 
     File.chmod!(cli, 0o755)
     cli
+  end
+end
+
+defmodule Jido.Realm.Host.AppleContainerTest do
+  use ExUnit.Case, async: true
+
+  import Jido.Realm.Host.AppleContainerFixture
+
+  alias Jido.Realm.Host.Sandbox
+  alias Jido.Realm.Host.Sandbox.Backends.AppleContainer
+
+  @moduletag :tmp_dir
+  @host {{:unix, :darwin}, "aarch64-apple-darwin", {26, 0, 0}}
+  @image "localhost/jido-apple-fault:fixture"
+
+  test "rejects unsupported hosts before looking up the CLI" do
+    for host <- [
+          {{:unix, :linux}, "aarch64-linux", {26, 0, 0}},
+          {{:unix, :darwin}, "x86_64-apple-darwin", {26, 0, 0}},
+          {{:unix, :darwin}, "aarch64-apple-darwin", {15, 7, 0}}
+        ] do
+      assert {:error, {:backend_unavailable, :apple_container, :unsupported_host}} =
+               AppleContainer.prepare([image: @image], host, fn _ -> flunk("looked up CLI") end)
+    end
+  end
+
+  test "reports a missing CLI, stopped service, or missing local image", %{tmp_dir: dir} do
+    assert {:error, {:backend_unavailable, :apple_container, :cli_not_found}} =
+             AppleContainer.prepare([image: @image], @host, fn "container" -> nil end)
+
+    cli = install_fake(dir)
+    File.touch!(Path.join(dir, "stopped"))
+
+    assert {:error, {:backend_unavailable, :apple_container, :service_unavailable}} =
+             AppleContainer.prepare([image: @image], @host, fn _ -> cli end)
+
+    File.rm!(Path.join(dir, "stopped"))
+
+    assert {:error, {:image_unavailable, "missing:fixture"}} =
+             AppleContainer.prepare([image: "missing:fixture"], @host, fn _ -> cli end)
+
+    refute File.exists?(Path.join(dir, "owned-resource"))
+  end
+
+  test "an attached exit and a delete reply wait for exact all-container absence", %{
+    tmp_dir: dir
+  } do
+    sandbox = open_fault_sandbox(dir)
+    File.touch!(Path.join(dir, "delay-once"))
+
+    assert {:ok, %{status: :exited, exit_status: 7, output: "command output\n", container: id}} =
+             Sandbox.exec(sandbox, "/bin/echo", [])
+
+    # The first delete claimed success while the ID still appeared in the list.
+    # Later lists contain a different ID with the same prefix.
+    assert File.read!(Path.join(dir, "deletions")) == "#{id}\n#{id}\n"
+    assert :ok = Sandbox.write(sandbox, "next.txt", "safe")
+    assert :ok = Sandbox.destroy(sandbox)
+  end
+
+  test "an unconfirmed create stays fenced until that ID can be removed", %{tmp_dir: dir} do
+    sandbox = open_fault_sandbox(dir, cleanup_timeout_ms: 300)
+    File.touch!(Path.join(dir, "lose-create"))
+
+    assert {:error, :quiescence_unknown} = Sandbox.exec(sandbox, "/bin/echo", [])
+    assert {:error, :quiescence_unknown} = Sandbox.write(sandbox, "next.txt", "blocked")
+    assert File.dir?(sandbox.root)
+
+    # The server sees an empty list while the create outcome is still unknown.
+    # Make the resource visible and retry cleanup with the original ID.
+    File.rename!(Path.join(dir, "late-resource"), Path.join(dir, "owned-resource"))
+    assert :ok = Sandbox.destroy(sandbox)
+    refute File.exists?(sandbox.root)
+  end
+end
+
+defmodule Jido.Realm.Host.AppleContainerPathTest do
+  # These tests change PATH or the snapshot store config, which every process
+  # shares, so they run after the async tests.
+  use ExUnit.Case, async: false
+
+  import Jido.Realm.Host.AppleContainerFixture
+
+  alias Jido.Realm.Host
+  alias Jido.Realm.Host.{Error, Sandbox}
+  alias Jido.Realm.Host.Sandbox.Backends.AppleContainer
+
+  @moduletag :tmp_dir
+  @image "localhost/jido-apple-fault:fixture"
+
+  test "public sandbox open leaves the root untouched when Apple is unavailable", %{tmp_dir: dir} do
+    old_path = System.get_env("PATH")
+    System.put_env("PATH", dir)
+    on_exit(fn -> restore_path(old_path) end)
+    root = Path.join(dir, "root")
+
+    assert {:error, {:backend_unavailable, :apple_container, cause}} =
+             Sandbox.open(provider: :apple_container, image: @image, root: root)
+
+    assert cause in [:cli_not_found, :unsupported_host]
+    refute File.exists?(root)
+
+    profile = %{provider: :apple_container, image: @image, policy: :full_access}
+    assert {:error, %Error{code: :backend_unavailable}} = Host.open(profile: profile)
+  end
+
+  test "Workspace blocks writes and saves when removal cannot be confirmed", %{tmp_dir: dir} do
+    cli = install_fake(dir)
+
+    case AppleContainer.prepare([image: @image], native_host(), fn _ -> cli end) do
+      {:error, {:backend_unavailable, :apple_container, :unsupported_host}} ->
+        # Run the same fault through the sandbox controller on other hosts.
+        sandbox = open_fault_sandbox(dir, cleanup_timeout_ms: 300)
+        File.touch!(Path.join(dir, "list-fails"))
+        assert {:error, :quiescence_unknown} = Sandbox.exec(sandbox, "/bin/echo", [])
+        assert {:error, :quiescence_unknown} = Sandbox.write(sandbox, "next.txt", "blocked")
+        File.rm!(Path.join(dir, "list-fails"))
+        assert :ok = Sandbox.destroy(sandbox)
+
+      {:ok, _} ->
+        check_public_fence(dir)
+    end
+  end
+
+  defp check_public_fence(dir) do
+    old_path = System.get_env("PATH")
+    System.put_env("PATH", dir <> ":" <> old_path)
+    on_exit(fn -> restore_path(old_path) end)
+
+    put_config(:stores, %{"test" => Path.join(dir, "snapshots")})
+
+    profile = %{provider: :apple_container, image: @image, policy: :full_access, store: "test"}
+    assert {:ok, workspace} = Host.open(profile: profile)
+    on_exit(fn -> Host.close(workspace) end)
+
+    File.touch!(Path.join(dir, "list-fails"))
+    assert {:error, %Error{code: :quiescence_unknown}} = Host.run(workspace, ["/bin/echo"])
+
+    assert {:error, %Error{code: :quiescence_unknown}} =
+             Host.write(workspace, "x", "blocked")
+
+    assert {:error, %Error{code: :quiescence_unknown}} = Host.save(workspace)
+    root = File.read!(Path.join(dir, "mount-source"))
+
+    assert {:error, %Error{code: :cleanup_unconfirmed}} =
+             Host.close(workspace, timeout_ms: 100)
+
+    assert File.dir?(root)
+    File.rm!(Path.join(dir, "list-fails"))
+    assert :ok = Host.close(workspace)
+    refute File.exists?(root)
+  end
+
+  defp native_host,
+    do: {:os.type(), List.to_string(:erlang.system_info(:system_architecture)), :os.version()}
+
+  defp restore_path(nil), do: System.delete_env("PATH")
+  defp restore_path(path), do: System.put_env("PATH", path)
+
+  defp put_config(key, value) do
+    old = Application.fetch_env(:jido_realm, key)
+    Application.put_env(:jido_realm, key, value)
+
+    on_exit(fn ->
+      case old do
+        {:ok, value} -> Application.put_env(:jido_realm, key, value)
+        :error -> Application.delete_env(:jido_realm, key)
+      end
+    end)
   end
 end

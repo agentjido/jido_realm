@@ -1,30 +1,10 @@
 defmodule Jido.Shell.AgentTest do
-  use Jido.Shell.Case, async: false
+  use Jido.Shell.Case, async: true
 
   import Mimic
 
   alias Jido.Shell.Agent
   alias Jido.Shell.VFS
-
-  defp poll_until(fun, timeout \\ 100, interval \\ 5) do
-    deadline = System.monotonic_time(:millisecond) + timeout
-    do_poll(fun, deadline, interval)
-  end
-
-  defp do_poll(fun, deadline, interval) do
-    case fun.() do
-      {:ok, result} ->
-        {:ok, result}
-
-      :retry ->
-        if System.monotonic_time(:millisecond) < deadline do
-          Process.sleep(interval)
-          do_poll(fun, deadline, interval)
-        else
-          {:error, :timeout}
-        end
-    end
-  end
 
   setup do
     VFS.init()
@@ -268,13 +248,8 @@ defmodule Jido.Shell.AgentTest do
 
       assert_receive {:DOWN, ^ref, :process, ^pid, _reason}
 
-      {:ok, :done} =
-        poll_until(fn ->
-          case Jido.Shell.ShellSession.lookup(session_id) do
-            {:error, :not_found} -> {:ok, :done}
-            {:ok, _} -> :retry
-          end
-        end)
+      # lookup/1 reports a dead registered process as not found.
+      assert {:error, :not_found} = Jido.Shell.ShellSession.lookup(session_id)
     end
 
     test "returns the same session error as the other calls for a non-existent session" do
@@ -325,7 +300,6 @@ defmodule Jido.Shell.AgentTest do
 
     test "ignores pre-start session events until command_started arrives" do
       session_id = "mock_session_#{System.unique_integer([:positive])}"
-      copy(Jido.Shell.ShellSessionServer)
 
       expect(Jido.Shell.ShellSessionServer, :subscribe, fn ^session_id, pid when pid == self() ->
         {:ok, :subscribed}

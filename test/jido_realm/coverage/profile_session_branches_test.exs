@@ -170,10 +170,8 @@ defmodule Jido.Realm.Coverage.ProfileSessionBranchesTest do
     deadline = System.monotonic_time(:millisecond) + 5_000
     args = {workspace_id(), self(), profile, nil, opener, deadline, release}
 
-    assert {:ok, pid} =
-             DynamicSupervisor.start_child(ProfileSession.Supervisor, {ProfileSession, args})
-
-    monitor = Process.monitor(pid)
+    # start_monitor monitors atomically, so an early exit keeps its reason.
+    assert {:ok, {pid, monitor}} = :gen_server.start_monitor(ProfileSession, args, [])
     send(opener, :stop)
 
     assert_receive {:DOWN, ^monitor, :process, ^pid, :normal}, 5_000

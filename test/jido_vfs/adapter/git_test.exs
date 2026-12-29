@@ -1,5 +1,5 @@
 defmodule Jido.VFS.Adapter.GitTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :git
 
@@ -42,8 +42,8 @@ defmodule Jido.VFS.Adapter.GitTest do
     test "uses existing repository and current branch", %{test_repo: repo_path} do
       # Create repo manually first
       File.mkdir_p!(repo_path)
-      System.cmd("git", ["init"], cd: repo_path)
-      System.cmd("git", ["checkout", "-b", "feature"], cd: repo_path)
+      {_, 0} = System.cmd("git", ["init", "-q", "-b", "main"], cd: repo_path)
+      {_, 0} = System.cmd("git", ["checkout", "-q", "-b", "feature"], cd: repo_path)
 
       {Git, config} = Git.configure(path: repo_path)
 
@@ -53,7 +53,7 @@ defmodule Jido.VFS.Adapter.GitTest do
     test "switches to target branch if it exists", %{test_repo: repo_path} do
       # Create repo with multiple branches
       File.mkdir_p!(repo_path)
-      System.cmd("git", ["init"], cd: repo_path)
+      {_, 0} = System.cmd("git", ["init", "-q", "-b", "main"], cd: repo_path)
       File.write!(Path.join(repo_path, "test.txt"), "initial")
       System.cmd("git", ["add", "."], cd: repo_path)
 
@@ -63,8 +63,8 @@ defmodule Jido.VFS.Adapter.GitTest do
         cd: repo_path
       )
 
-      System.cmd("git", ["checkout", "-b", "develop"], cd: repo_path)
-      System.cmd("git", ["checkout", "main"], cd: repo_path)
+      {_, 0} = System.cmd("git", ["checkout", "-q", "-b", "develop"], cd: repo_path)
+      {_, 0} = System.cmd("git", ["checkout", "-q", "main"], cd: repo_path)
 
       {Git, config} = Git.configure(path: repo_path, branch: "develop")
 

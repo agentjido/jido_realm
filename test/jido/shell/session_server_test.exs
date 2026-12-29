@@ -174,7 +174,7 @@ defmodule Jido.Shell.ShellSessionServerTest do
 
     test "removes transport when it crashes" do
       session_id = ShellSession.generate_id()
-      {:ok, _} = ShellSessionServer.start_link(session_id: session_id, workspace_id: "test")
+      {:ok, server} = ShellSessionServer.start_link(session_id: session_id, workspace_id: "test")
 
       transport =
         spawn(fn ->
@@ -188,8 +188,11 @@ defmodule Jido.Shell.ShellSessionServerTest do
       {:ok, state} = ShellSessionServer.get_state(session_id)
       assert MapSet.member?(state.transports, transport)
 
+      # Receive tracing reports the transport's DOWN when it reaches the server;
+      # the next call runs after the server handles it.
+      :erlang.trace(server, true, [:receive])
       Process.exit(transport, :kill)
-      wait_until_transport_removed(session_id, transport)
+      assert_receive {:trace, ^server, :receive, {:DOWN, _, :process, ^transport, :killed}}
 
       {:ok, state} = ShellSessionServer.get_state(session_id)
       refute MapSet.member?(state.transports, transport)
@@ -543,25 +546,6 @@ defmodule Jido.Shell.ShellSessionServerTest do
 
       assert {:error, %Jido.Shell.Error{code: {:session, :not_found}}} =
                ShellSessionServer.get_state(session_id)
-    end
-  end
-
-  defp wait_until_transport_removed(session_id, transport, attempts \\ 100)
-  defp wait_until_transport_removed(_session_id, _transport, 0), do: :ok
-
-  defp wait_until_transport_removed(session_id, transport, attempts) do
-    case ShellSessionServer.get_state(session_id) do
-      {:ok, %{transports: transports}} ->
-        if MapSet.member?(transports, transport) do
-          Process.sleep(10)
-          wait_until_transport_removed(session_id, transport, attempts - 1)
-        else
-          :ok
-        end
-
-      _ ->
-        Process.sleep(10)
-        wait_until_transport_removed(session_id, transport, attempts - 1)
     end
   end
 end

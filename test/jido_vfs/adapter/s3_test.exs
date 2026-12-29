@@ -1,5 +1,5 @@
 defmodule Jido.VFS.Adapter.S3Test do
-  use ExUnit.Case
+  use ExUnit.Case, async: true
   import Jido.VFS.AdapterTest
 
   @moduletag :s3

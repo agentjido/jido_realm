@@ -3,26 +3,6 @@ defmodule Jido.Shell.ShellSessionTest do
 
   alias Jido.Shell.ShellSession
 
-  defp poll_until(fun, timeout \\ 100, interval \\ 5) do
-    deadline = System.monotonic_time(:millisecond) + timeout
-    do_poll(fun, deadline, interval)
-  end
-
-  defp do_poll(fun, deadline, interval) do
-    case fun.() do
-      {:ok, result} ->
-        {:ok, result}
-
-      :retry ->
-        if System.monotonic_time(:millisecond) < deadline do
-          Process.sleep(interval)
-          do_poll(fun, deadline, interval)
-        else
-          {:error, :timeout}
-        end
-    end
-  end
-
   describe "generate_id/0" do
     test "generates unique IDs with sess- prefix" do
       id = ShellSession.generate_id()
@@ -77,7 +57,7 @@ defmodule Jido.Shell.ShellSessionTest do
     end
 
     test "accepts custom session_id" do
-      custom_id = "sess-custom-123"
+      custom_id = "sess-custom-#{System.unique_integer([:positive])}"
       {:ok, ^custom_id} = ShellSession.start("test", session_id: custom_id)
       assert {:ok, _} = ShellSession.lookup(custom_id)
     end
@@ -120,13 +100,8 @@ defmodule Jido.Shell.ShellSessionTest do
 
       assert_receive {:DOWN, ^ref, :process, ^pid, _reason}
 
-      {:ok, :done} =
-        poll_until(fn ->
-          case ShellSession.lookup(session_id) do
-            {:error, :not_found} -> {:ok, :done}
-            {:ok, _} -> :retry
-          end
-        end)
+      # lookup/1 reports a dead registered process as not found.
+      assert {:error, :not_found} = ShellSession.lookup(session_id)
     end
 
     test "returns error for non-existent session" do

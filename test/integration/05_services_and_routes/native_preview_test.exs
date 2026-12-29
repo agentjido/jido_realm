@@ -1,5 +1,5 @@
 defmodule Jido.Realm.Integration.NativePreviewTest do
-  use ExUnit.Case
+  use ExUnit.Case, async: true
 
   alias Jido.Realm
   alias Jido.Realm.Conformance.{AgentJobs, BindingFixture, Files, Scenarios}
@@ -60,18 +60,21 @@ defmodule Jido.Realm.Integration.NativePreviewTest do
 
     @impl true
     def run(%{mode: :start} = input, context) do
+      # apply/3 calls the deprecated API without a compile-time deprecation warning.
       result =
-        Jido.Realm.start_preview(context, :work, :native, input.name,
-          args: input.args,
-          cwd: input.cwd,
-          timeout_ms: input.timeout_ms
-        )
+        apply(Jido.Realm, :start_preview, [
+          context,
+          :work,
+          :native,
+          input.name,
+          [args: input.args, cwd: input.cwd, timeout_ms: input.timeout_ms]
+        ])
 
       reply(result, context)
     end
 
     def run(%{mode: :stop, name: id}, context) do
-      case Jido.Realm.stop_preview(context, :work, id) do
+      case apply(Jido.Realm, :stop_preview, [context, :work, id]) do
         :ok -> reply({:ok, %{}}, context)
         error -> reply(error, context)
       end
@@ -110,6 +113,11 @@ defmodule Jido.Realm.Integration.NativePreviewTest do
     else
       :ok = :gen_tcp.close(socket)
     end
+
+    # The stubborn child writes to a named pipe, so the test's read returns
+    # once the child has set its TERM trap.
+    if context[:service] == :stubborn,
+      do: {_, 0} = System.cmd("mkfifo", [Path.join(context.tmp_dir, "child-ready")])
 
     command =
       case context[:service] do
@@ -301,8 +309,7 @@ defmodule Jido.Realm.Integration.NativePreviewTest do
   defp with_surviving_child(ctx, check) do
     %{id: id} = started(ctx)
     [leader, child, _] = read_pids(ctx)
-    marker = Path.join(Path.dirname(ctx.pids), "child-ready")
-    assert eventually(fn -> File.exists?(marker) end)
+    assert File.read!(Path.join(Path.dirname(ctx.pids), "child-ready")) == "ready"
 
     try do
       # The child survives the group signal after the leader exits.
@@ -357,6 +364,8 @@ defmodule Jido.Realm.Integration.NativePreviewTest do
     List.to_string(body)
   end
 
+  # The OS reports no exit or reaping of processes this test does not parent,
+  # so liveness checks of the fixture's processes poll `kill -0`.
   defp eventually(fun, attempts \\ 120)
   defp eventually(fun, 0), do: fun.()
 

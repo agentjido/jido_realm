@@ -1,5 +1,5 @@
 defmodule Jido.Shell.Command.MkdirTest do
-  use Jido.Shell.Case, async: false
+  use Jido.Shell.Case, async: true
 
   alias Jido.Shell.Command.Mkdir
   alias Jido.Shell.ShellSession

@@ -77,7 +77,7 @@ defmodule Jido.Shell.CommandRunnerTest do
       result = CommandRunner.execute(state, "unknown_cmd && echo skipped", emit)
 
       assert {:error, %Jido.Shell.Error{code: {:shell, :unknown_command}}} = result
-      refute_receive {:emit, {:output, "skipped\n"}}
+      refute_received {:emit, {:output, "skipped\n"}}
     end
 
     test "preserves state updates across chained commands", %{state: state} do

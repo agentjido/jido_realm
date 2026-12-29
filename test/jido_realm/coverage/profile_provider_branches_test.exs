@@ -81,21 +81,12 @@ defmodule Jido.Realm.Coverage.ProfileProviderBranchesTest do
   defp call_while_lifetime_dies({:memory, workspace}, fun) do
     lifetime = workspace.lifetime
     :ok = :sys.suspend(lifetime)
+    # Receive tracing reports the call when it reaches the suspended lifetime.
+    :erlang.trace(lifetime, true, [:receive])
     task = Task.async(fun)
-    wait_for_message(lifetime)
+    assert_receive {:trace, ^lifetime, :receive, {:"$gen_call", _, _}}
     Process.exit(lifetime, :kill)
     Task.await(task)
-  end
-
-  defp wait_for_message(pid) do
-    case Process.info(pid, :message_queue_len) do
-      {:message_queue_len, 0} ->
-        Process.sleep(5)
-        wait_for_message(pid)
-
-      {:message_queue_len, _} ->
-        :ok
-    end
   end
 
   describe "open with a custom provider" do

@@ -1,5 +1,5 @@
 defmodule Jido.Shell.Backend.SpriteTest do
-  use Jido.Shell.Case, async: false
+  use Jido.Shell.Case, async: true
 
   alias Jido.Shell.Backend.Sprite
   alias Jido.Shell.Limits

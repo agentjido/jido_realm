@@ -1,5 +1,5 @@
 defmodule Jido.Realm.Integration.ArtifactTest do
-  use ExUnit.Case
+  use ExUnit.Case, async: true
 
   alias Jido.Realm.Artifacts
   alias Jido.Realm.Conformance.{AgentJobs, BindingFixture, Files, Scenarios}

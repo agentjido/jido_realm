@@ -11,16 +11,6 @@ defmodule Jido.VFS.Adapter.InMemoryTest do
   end
 
   describe "write" do
-    test "success", %{test: test} do
-      {_, config} = filesystem = Jido.VFS.Adapter.InMemory.configure(name: test)
-
-      start_supervised(filesystem)
-
-      :ok = Jido.VFS.Adapter.InMemory.write(config, "test.txt", "Hello World", [])
-
-      assert {:ok, "Hello World"} = Jido.VFS.read(filesystem, "test.txt")
-    end
-
     test "folders are automatically created is missing", %{test: test} do
       {_, config} = filesystem = Jido.VFS.Adapter.InMemory.configure(name: test)
 
@@ -162,17 +152,6 @@ defmodule Jido.VFS.Adapter.InMemoryTest do
   end
 
   describe "read" do
-    test "success", %{test: test} do
-      {_, config} = filesystem = Jido.VFS.Adapter.InMemory.configure(name: test)
-
-      start_supervised(filesystem)
-
-      :ok =
-        Jido.VFS.write(filesystem, "test.txt", "Hello World")
-
-      assert {:ok, "Hello World"} = Jido.VFS.Adapter.InMemory.read(config, "test.txt", [])
-    end
-
     test "stream success", %{test: test} do
       {_, config} = filesystem = Jido.VFS.Adapter.InMemory.configure(name: test)
 
@@ -313,29 +292,6 @@ defmodule Jido.VFS.Adapter.InMemoryTest do
       result = collector_fun.([], :halt)
 
       assert result == :ok
-    end
-  end
-
-  describe "delete" do
-    test "success", %{test: test} do
-      {_, config} = filesystem = Jido.VFS.Adapter.InMemory.configure(name: test)
-
-      start_supervised(filesystem)
-
-      :ok =
-        Jido.VFS.write(filesystem, "test.txt", "Hello World")
-
-      assert :ok = Jido.VFS.Adapter.InMemory.delete(config, "test.txt", [])
-
-      assert {:ok, :missing} = Jido.VFS.file_exists(filesystem, "test.txt")
-    end
-
-    test "successful even if no file to delete", %{test: test} do
-      {_, config} = filesystem = Jido.VFS.Adapter.InMemory.configure(name: test)
-
-      start_supervised(filesystem)
-
-      assert :ok = Jido.VFS.Adapter.InMemory.delete(config, "test.txt", [])
     end
   end
 

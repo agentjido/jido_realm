@@ -1,5 +1,5 @@
 defmodule Jido.Realm.NamedRealmsTest do
-  use ExUnit.Case
+  use ExUnit.Case, async: true
 
   import Jido.Realm.Conformance.Scenarios, only: [realm_case: 3]
 

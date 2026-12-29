@@ -1,5 +1,5 @@
 defmodule Jido.Shell.Backend.Bash.JidoInteropTest do
-  use Jido.Shell.Case, async: false
+  use Jido.Shell.Case, async: true
 
   alias Jido.Shell.Backend.Bash.JidoInterop
   alias Jido.Shell.Backend.Bash.VfsAdapter

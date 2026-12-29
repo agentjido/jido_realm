@@ -158,7 +158,7 @@ defmodule Jido.Shell.Environment.SpriteTest do
                agent_mod: FakeAgentMod
              )
 
-    refute_receive {:agent_run, _, _, _}, 20
+    refute_received {:agent_run, _, _, _}
   end
 
   test "teardown/2 verifies absent sprites immediately" do
@@ -178,7 +178,7 @@ defmodule Jido.Shell.Environment.SpriteTest do
     assert_receive {:agent_stop, "sess-t1"}
     assert_receive {:sprites_new, "token", []}
     assert_receive {:get_sprite_called, {:client, "token", []}, "sprite-1"}
-    refute_receive {:destroy_called, _}, 20
+    refute_received {:destroy_called, _}
   end
 
   test "teardown accepts the supported not-found response formats" do

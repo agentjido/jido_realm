@@ -1,14 +1,16 @@
 defmodule Jido.Realm.Host.ProfileTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Jido.Realm.Host
   alias Jido.Realm.Host.{Error, Snapshot}
+  alias Jido.Realm.TestSupport.AppConfig
 
   @moduletag :tmp_dir
 
   setup %{tmp_dir: root} do
     image = System.get_env("JIDO_SANDBOX_IMAGE", "alpine:latest")
-    common = %{policy: :full_access, store: "reports"}
+    store_name = AppConfig.unique("reports")
+    common = %{policy: :full_access, store: store_name}
 
     profiles = %{
       memory: Map.merge(common, %{provider: :memory, require: %{isolation: :mediated}}),
@@ -23,36 +25,41 @@ defmodule Jido.Realm.Host.ProfileTest do
         })
     }
 
+    # Each test registers its own profile and store names.
+    names = Map.new(profiles, fn {name, _} -> {name, AppConfig.unique(name)} end)
+    AppConfig.put(:profiles, Map.new(profiles, fn {name, profile} -> {names[name], profile} end))
     store = Path.join(root, "reports")
-    configure(:profiles, profiles)
-    configure(:stores, %{"reports" => store})
-    %{store: store}
+    AppConfig.put(:stores, %{store_name => store})
+    %{store: store, profiles: names}
   end
 
-  test "the memory facade accepts literal argv, restores a snapshot, and deduplicates identical saves" do
-    snapshot = report(:memory)
+  test "the memory facade accepts literal argv, restores a snapshot, and deduplicates identical saves",
+       %{profiles: profiles} do
+    snapshot = report(profiles.memory)
     assert {:ok, ^snapshot} = Snapshot.parse(Jason.decode!(Jason.encode!(snapshot)))
 
-    with_workspace(:memory, snapshot, fn ws ->
+    with_workspace(profiles.memory, snapshot, fn ws ->
       assert {:ok, "report\n"} = Host.read(ws, "reports/output data.txt")
       assert {:ok, []} = Host.list(ws, "empty")
       assert {:ok, ^snapshot} = Host.save(ws)
     end)
   end
 
-  test "invalid profile options fail closed and a read-only restore denies changes" do
-    assert {:error, %Error{code: :unknown_profile}} = Host.open(profile: :missing)
+  test "invalid profile options fail closed and a read-only restore denies changes",
+       %{profiles: profiles} do
+    assert {:error, %Error{code: :unknown_profile}} =
+             Host.open(profile: AppConfig.unique(:missing))
 
     assert {:error, %Error{code: :invalid_input}} =
-             Host.open(profile: :memory, policy: :read_only)
+             Host.open(profile: profiles.memory, policy: :read_only)
 
     assert {:error, %Error{code: :unsupported_capability}} =
-             Host.open(profile: :network_mismatch)
+             Host.open(profile: profiles.network_mismatch)
 
     assert {:error, %Error{code: :invalid_input}} = Host.open(from: %{})
-    snapshot = report(:memory)
+    snapshot = report(profiles.memory)
 
-    with_workspace(:read_only, snapshot, fn ws ->
+    with_workspace(profiles.read_only, snapshot, fn ws ->
       assert {:ok, "report\n"} = Host.read(ws, "reports/output data.txt")
       assert {:error, %Error{code: :policy_denied}} = Host.write(ws, "forbidden", "no")
 
@@ -63,29 +70,38 @@ defmodule Jido.Realm.Host.ProfileTest do
     end)
   end
 
-  test "the Realm application configuration selects the current host profile" do
-    configure(:profiles, %{memory: %{provider: :memory, policy: :read_only}})
+  test "the Realm application configuration selects the current host profile",
+       %{profiles: profiles} do
+    AppConfig.put(:profiles, %{profiles.memory => %{provider: :memory, policy: :read_only}})
 
-    with_workspace(:memory, nil, fn ws ->
+    with_workspace(profiles.memory, nil, fn ws ->
       assert {:error, %Error{code: :policy_denied}} = Host.write(ws, "forbidden", "no")
     end)
   end
 
-  test "a damaged snapshot fails validation before open", %{store: store} do
-    snapshot = report(:memory)
+  test "a damaged snapshot fails validation before open", %{store: store, profiles: profiles} do
+    snapshot = report(profiles.memory)
     File.write!(Path.join(store, snapshot.digest), "corrupt")
 
     assert {:error, %Error{code: :invalid_snapshot}} =
-             Host.open(profile: :memory, from: snapshot)
+             Host.open(profile: profiles.memory, from: snapshot)
   end
 
-  test "a running command reserves the tree until it finishes" do
-    with_workspace(:memory, nil, fn ws ->
-      run = Task.async(fn -> Host.run(ws, ["sleep", "1"], timeout_ms: 5_000) end)
-      wait_until_running(ws, 500)
+  test "a running command reserves the tree until it ends", %{profiles: profiles} do
+    with_workspace(profiles.memory, nil, fn ws ->
+      notify = {self(), make_ref()}
+      {_, ref} = notify
+
+      run =
+        Task.async(fn ->
+          Host.run(ws, ["sleep", "30"], timeout_ms: 60_000, notify_start: notify)
+        end)
+
+      assert_receive {:workspace_command_started, ^ref, id}
       assert {:error, %Error{code: :busy}} = Host.save(ws)
       assert {:error, %Error{code: :busy}} = Host.write(ws, "busy.txt", "no")
-      assert {:ok, %{exit_status: 0}} = Task.await(run)
+      assert :ok = Host.cancel(ws, id)
+      assert {:ok, %{exit_status: nil}} = Task.await(run)
       assert {:ok, %{kind: "snapshot"}} = Host.save(ws)
     end)
   end
@@ -95,11 +111,11 @@ defmodule Jido.Realm.Host.ProfileTest do
   end
 
   @tag :integration
-  test "the same workflow and snapshot run on memory and Docker" do
-    memory = report(:memory)
-    assert ^memory = report(:docker)
+  test "the same workflow and snapshot run on memory and Docker", %{profiles: profiles} do
+    memory = report(profiles.memory)
+    assert ^memory = report(profiles.docker)
 
-    with_workspace(:docker, memory, fn ws ->
+    with_workspace(profiles.docker, memory, fn ws ->
       assert {:ok, "report\n"} = Host.read(ws, "reports/output data.txt")
       assert {:ok, []} = Host.list(ws, "empty")
 
@@ -131,33 +147,6 @@ defmodule Jido.Realm.Host.ProfileTest do
       assert {:ok, "report\n"} = Host.read(ws, "reports/output data.txt")
       assert {:ok, snapshot} = Host.save(ws)
       snapshot
-    end)
-  end
-
-  defp wait_until_running(ws, remaining) when remaining > 0 do
-    case Host.info(ws) do
-      {:ok, %{session: :running}} ->
-        :ok
-
-      _ ->
-        receive do
-        after
-          10 -> wait_until_running(ws, remaining - 10)
-        end
-    end
-  end
-
-  defp wait_until_running(_, _), do: flunk("the command did not start")
-
-  defp configure(key, value) do
-    previous = Application.fetch_env(:jido_realm, key)
-    Application.put_env(:jido_realm, key, value)
-
-    on_exit(fn ->
-      case previous do
-        {:ok, value} -> Application.put_env(:jido_realm, key, value)
-        :error -> Application.delete_env(:jido_realm, key)
-      end
     end)
   end
 end

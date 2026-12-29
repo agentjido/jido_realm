@@ -1,5 +1,5 @@
 defmodule Jido.Shell.Command.WriteTest do
-  use Jido.Shell.Case, async: false
+  use Jido.Shell.Case, async: true
 
   alias Jido.Shell.Command.Write
   alias Jido.Shell.ShellSession

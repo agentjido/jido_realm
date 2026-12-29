@@ -1,5 +1,5 @@
 defmodule Jido.Shell.Backend.SSHTest do
-  use Jido.Shell.Case, async: false
+  use Jido.Shell.Case, async: true
 
   alias Jido.Shell.Backend.SSH
   alias Jido.Shell.Limits
@@ -22,7 +22,7 @@ defmodule Jido.Shell.Backend.SSHTest do
           {:error, :econnrefused}
 
         _ ->
-          conn = spawn(fn -> Process.sleep(:infinity) end)
+          conn = spawn(fn -> receive do: (:never -> :ok) end)
           notify({:connect, host, port, opts, conn})
           {:ok, conn}
       end
@@ -248,8 +248,8 @@ defmodule Jido.Shell.Backend.SSHTest do
     {:ok, worker_pid, _state} = SSH.execute(state, "sleep ssh", [], [])
     assert_receive {:fake_ssh, {:exec, _, _, _}}
 
-    # Give the worker a moment to register in ETS
-    Process.sleep(20)
+    # The worker relays channel output only after it registers the channel.
+    assert_receive {:command_event, {:output, "sleeping\n"}}
 
     assert :ok = SSH.cancel(state, worker_pid)
     assert_receive {:fake_ssh, {:close_channel, _, _}}
@@ -504,7 +504,7 @@ defmodule Jido.Shell.Backend.SSHTest do
 
   test "cancel handles invalid refs and missing worker channel registrations" do
     {:ok, state} = init_fake()
-    idle_worker = spawn(fn -> Process.sleep(200) end)
+    idle_worker = spawn(fn -> receive do: (:never -> :ok) end)
 
     assert :ok = SSH.cancel(state, idle_worker)
     assert {:error, :invalid_command_ref} = SSH.cancel(state, :not_a_pid)
@@ -512,7 +512,7 @@ defmodule Jido.Shell.Backend.SSHTest do
 
   test "cancel tolerates invalid commands table and terminate tolerates close/delete failures" do
     {:ok, state} = init_fake()
-    idle_worker = spawn(fn -> Process.sleep(200) end)
+    idle_worker = spawn(fn -> receive do: (:never -> :ok) end)
 
     assert :ok = SSH.cancel(%{state | commands_table: :invalid_table}, idle_worker)
 

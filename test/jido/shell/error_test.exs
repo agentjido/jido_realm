@@ -149,7 +149,6 @@ defmodule Jido.Shell.ErrorTest do
         case error.code do
           {:vfs, :not_found} -> :file_not_found
           {:vfs, _} -> :other_vfs_error
-          _ -> :unknown
         end
 
       assert result == :file_not_found

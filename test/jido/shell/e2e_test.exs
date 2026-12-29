@@ -6,7 +6,7 @@ defmodule Jido.Shell.E2ETest do
   simulating real interactive usage patterns.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Jido.Shell.TestShell
 
@@ -344,12 +344,9 @@ defmodule Jido.Shell.E2ETest do
       TestShell.subscribe(shell)
 
       TestShell.run_async(shell, "invalidcmd")
-      events = TestShell.collect_events(shell)
 
-      assert Enum.any?(events, fn
-               {:error, %Jido.Shell.Error{code: {:shell, :unknown_command}}} -> true
-               _ -> false
-             end)
+      assert {:ok, {:error, %Jido.Shell.Error{code: {:shell, :unknown_command}}}} =
+               TestShell.await_event(shell, :error)
     end
   end
 
@@ -379,7 +376,6 @@ defmodule Jido.Shell.E2ETest do
       {:ok, _} = TestShell.await_event(shell, :command_started)
       TestShell.cancel(shell)
       {:ok, _} = TestShell.await_event(shell, :command_cancelled)
-      _ = TestShell.collect_events(shell, 200)
 
       # Should be able to run new command
       assert {:ok, "recovered"} = TestShell.run(shell, "echo recovered")
@@ -391,18 +387,12 @@ defmodule Jido.Shell.E2ETest do
       shell = TestShell.start!()
       TestShell.subscribe(shell)
 
-      # Start a slow command async (seq emits output slowly)
-      TestShell.run_async(shell, "seq 10 1")
-
-      # Wait for it to actually start
+      TestShell.run_async(shell, "sleep 10")
       {:ok, _} = TestShell.await_event(shell, :command_started)
 
-      # Now try to run another command - should get busy error
-      result = TestShell.run(shell, "echo hi", timeout: 100)
-      assert result == {:error, :busy}
+      assert {:error, :busy} = TestShell.run(shell, "echo hi", timeout: 100)
 
-      # Wait for seq to complete
-      TestShell.collect_events(shell, 15_000)
+      assert :ok = TestShell.cancel(shell)
     end
 
     test "can run command after previous completes" do

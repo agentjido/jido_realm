@@ -72,15 +72,9 @@ excludes = [
 
 excludes = if git_available?, do: excludes, else: [:git | excludes]
 
-unless minio_available? do
-  IO.puts("\n⚠️  MinIO not available - VFS S3 tests use the in-process fake S3")
-end
+# Mimic replaces a module for every process, so copy before any test runs.
+Mimic.copy(Jido.Shell.ShellSessionServer)
+Mimic.copy(Jido.Shell.Transport.IEx)
 
-unless git_available? do
-  IO.puts("\n⚠️  Git user not configured - Git tests will be skipped")
-end
-
-IO.puts("\n📋 To run integration tests: mix test --include integration")
-IO.puts("📋 To run git tests: mix test --include git")
-
-ExUnit.start(exclude: excludes)
+# Events from busy async tests can take longer than the 100 ms default.
+ExUnit.start(exclude: excludes, assert_receive_timeout: 1_000)

@@ -55,13 +55,17 @@ defmodule Jido.Realm.CodingRecoveryTest do
     assert {:ok, %{id: ^id, status: :running}} = run(ctx, id, "true")
     assert {:error, :request_conflict} = run(ctx, id, "false")
 
+    # The worker sends its result to the session before it exits.
+    ref = Process.monitor(worker)
     send(worker, :finish)
+    assert_receive {:DOWN, ^ref, :process, ^worker, _}
 
     assert {:ok, %{id: ^id, status: :succeeded, output: "confirmed"} = terminal} =
-             wait_for_terminal(ctx, id, 50)
+             Session.run_status(ctx.session, ctx.profile, id)
 
+    # A rerun would block in Observer until :finish, so this reply is the replay.
     assert {:ok, ^terminal} = run(ctx, id, "true")
-    refute_receive {:started, _, _}
+    refute_received {:started, _, _}
     assert :ok = Session.close(ctx.session, ctx.profile)
   end
 
@@ -85,15 +89,4 @@ defmodule Jido.Realm.CodingRecoveryTest do
   defp run(ctx, id, command),
     do:
       Session.coding_run(ctx.session, ctx.profile, :bash, %{command: command}, id, [:read, :run])
-
-  defp wait_for_terminal(ctx, id, attempts) do
-    case Session.run_status(ctx.session, ctx.profile, id) do
-      {:ok, %{status: :running}} when attempts > 0 ->
-        Process.sleep(10)
-        wait_for_terminal(ctx, id, attempts - 1)
-
-      result ->
-        result
-    end
-  end
 end

@@ -37,7 +37,9 @@ defmodule Jido.Realm.Conformance.Scenarios do
   end
 
   def prepare(context, agent_module, bindings, variant) do
-    instance = context.module
+    # Parameterized modules run their variants concurrently, so each test
+    # gets its own Jido instance.
+    instance = Module.concat(context.module, "Run#{System.unique_integer([:positive])}")
     ExUnit.Callbacks.start_supervised!({Jido, name: instance})
 
     {runtime_bindings, observers} =

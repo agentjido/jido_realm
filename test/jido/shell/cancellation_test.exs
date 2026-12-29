@@ -36,7 +36,7 @@ defmodule Jido.Shell.CancellationTest do
       assert {:error, %Jido.Shell.Error{code: {:session, :invalid_state_transition}}} =
                ShellSessionServer.cancel(session_id)
 
-      refute_receive {:jido_shell_session, _, _}, 100
+      refute_received {:jido_shell_session, _, _}
     end
 
     test "allows new command after cancellation", %{session_id: session_id} do
@@ -46,7 +46,8 @@ defmodule Jido.Shell.CancellationTest do
       {:ok, :cancelled} = ShellSessionServer.cancel(session_id)
       assert_receive {:jido_shell_session, _, :command_cancelled}, @event_timeout
 
-      wait_until_idle(session_id)
+      # The session clears the command in the handler that sends the event.
+      assert {:ok, %{current_command: nil}} = ShellSessionServer.get_state(session_id)
 
       {:ok, :accepted} = ShellSessionServer.run_command(session_id, "echo done")
       assert_receive {:jido_shell_session, _, {:command_started, "echo done"}}, @event_timeout
@@ -76,8 +77,8 @@ defmodule Jido.Shell.CancellationTest do
 
       {:ok, :cancelled} = ShellSessionServer.cancel(session_id)
       assert_receive {:jido_shell_session, _, :command_cancelled}, @event_timeout
-      wait_until_idle(session_id)
 
+      # The session clears the command in the handler that sends the event.
       {:ok, state} = ShellSessionServer.get_state(session_id)
       refute state.current_command
     end
@@ -93,20 +94,6 @@ defmodule Jido.Shell.CancellationTest do
                      @event_timeout
 
       {:ok, :cancelled} = ShellSessionServer.cancel(session_id)
-    end
-  end
-
-  defp wait_until_idle(session_id, attempts \\ 100)
-  defp wait_until_idle(_session_id, 0), do: :ok
-
-  defp wait_until_idle(session_id, attempts) do
-    case ShellSessionServer.get_state(session_id) do
-      {:ok, %{current_command: nil}} ->
-        :ok
-
-      _ ->
-        Process.sleep(10)
-        wait_until_idle(session_id, attempts - 1)
     end
   end
 end

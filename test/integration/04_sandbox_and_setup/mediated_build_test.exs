@@ -1,5 +1,5 @@
 defmodule Jido.Realm.Integration.MediatedBuildTest do
-  use ExUnit.Case, parameterize: [%{kind: :local}, %{kind: :memory}]
+  use ExUnit.Case, async: true, parameterize: [%{kind: :local}, %{kind: :memory}]
 
   alias Jido.Realm.Conformance.{AgentJobs, BindingFixture, Files, Scenarios}
   alias Jido.Realm.Runner

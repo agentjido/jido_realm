@@ -1,5 +1,5 @@
 defmodule Jido.Realm.Coverage.SandboxBranchesTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Jido.Realm.Host.Sandbox
   alias Jido.Realm.Host.Sandbox.Backends.Local
@@ -40,8 +40,10 @@ defmodule Jido.Realm.Coverage.SandboxBranchesTest do
     def start_service(state, spec) do
       executable = Map.get(spec, :executable)
 
-      if executable == "block",
-        do: Process.sleep(String.to_integer(hd(spec.args)))
+      # Suspend the controller right after this start replies, before it can
+      # handle any later request. The test resumes it with :sys.resume/1.
+      if executable == "suspend",
+        do: send(self(), {:system, {state.test, :suspended}, :suspend})
 
       handle =
         if executable == "port",
@@ -134,18 +136,12 @@ defmodule Jido.Realm.Coverage.SandboxBranchesTest do
     assert_receive {:DOWN, ^ref, :process, ^pid, _}, 5_000
   end
 
-  defp await_unregistered(id, attempts) when attempts > 0 do
-    case Sandbox.attach(id) do
-      {:error, :not_found} ->
-        :ok
+  # Receive tracing reports each message as it reaches the controller's
+  # mailbox, so a test can wait for the controller's own events.
+  defp trace_controller(pid), do: :erlang.trace(pid, true, [:receive])
 
-      {:ok, _} ->
-        Process.sleep(10)
-        await_unregistered(id, attempts - 1)
-    end
-  end
-
-  defp await_unregistered(_, _), do: flunk("the controller stayed registered")
+  # Waits until the controller has handled a message that has already arrived.
+  defp await_handled(pid), do: _ = :sys.get_state(pid)
 
   describe "Sandbox API" do
     test "open refuses an owner that is not a pid" do
@@ -457,10 +453,13 @@ defmodule Jido.Realm.Coverage.SandboxBranchesTest do
       sandbox = scripted_sandbox(tmp_dir)
       File.write!(Path.join(sandbox.root, ".fail-stop"), "cleanup_unconfirmed")
 
+      trace_controller(sandbox.pid)
+
       {:ok, id} =
         Sandbox.start_service(sandbox, %{kind: :exec, executable: "ref", timeout: 20})
 
-      Process.sleep(100)
+      assert_receive {:trace, _, :receive, {:timeout, ^id}}
+      await_handled(sandbox.pid)
 
       assert {:ok, %{status: :running, cleanup_error: {:error, :cleanup_unconfirmed}}} =
                Sandbox.service_status(sandbox, id)
@@ -496,13 +495,16 @@ defmodule Jido.Realm.Coverage.SandboxBranchesTest do
 
     test "an owner exit with a failed release unregisters and retries on request",
          %{tmp_dir: tmp_dir} do
-      owner = spawn(fn -> Process.sleep(:infinity) end)
+      owner = spawn(fn -> receive do: (:never -> :ok) end)
       {pid, id, root} = start_scripted(tmp_dir, owner: owner)
       {:ok, sandbox} = Sandbox.attach(id)
       File.write!(Path.join(root, ".fail-destroy"), "")
+      trace_controller(pid)
 
       Process.exit(owner, :kill)
-      await_unregistered(id, 100)
+      assert_receive {:trace, ^pid, :receive, {:DOWN, _, :process, ^owner, :killed}}
+      await_handled(pid)
+      assert {:error, :not_found} = Sandbox.attach(id)
 
       assert {:ok, %{sandbox: %Sandbox{id: ^id}}} = Sandbox.info(sandbox)
       assert File.exists?(root)
@@ -515,25 +517,29 @@ defmodule Jido.Realm.Coverage.SandboxBranchesTest do
   end
 
   describe "exec deadline" do
-    # The controller is blocked past the client deadline before it handles its own
-    # timeout, so the client sees a running service after the deadline.
-    defp block_controller(sandbox) do
-      assert_receive {:started, "hang", _}
-      Process.sleep(500)
+    # The controller stays suspended from its start reply until the client's
+    # first status request is queued. The controller's own timeout is queued
+    # after that request, so the client sees a running service past its
+    # deadline and the controller times the service out before the client's stop.
+    defp exec_past_deadline(sandbox, control) do
+      pid = sandbox.pid
+      trace_controller(pid)
+      control = Map.put(control, :wait_ms, 0)
 
-      Task.async(fn ->
-        Sandbox.start_service(sandbox, %{kind: :exec, executable: "block", args: ["3000"]})
-      end)
+      exec =
+        Task.async(fn -> Sandbox.exec(sandbox, "suspend", [], [timeout: 60_000], control) end)
+
+      assert_receive {:suspended, :ok}
+      assert_receive {:trace, ^pid, :receive, {:"$gen_call", _, {:service_status, id}}}
+      send(pid, {:timeout, id})
+      :ok = :sys.resume(pid)
+      Task.await(exec)
     end
 
     test "without a stop flag, exec stops the service and returns timeout",
          %{tmp_dir: tmp_dir} do
       sandbox = scripted_sandbox(tmp_dir)
-      exec = Task.async(fn -> Sandbox.exec(sandbox, "hang", [], timeout: 1_000) end)
-      blocker = block_controller(sandbox)
-
-      assert {:error, :timeout} = Task.await(exec, 10_000)
-      assert {:ok, _} = Task.await(blocker, 10_000)
+      assert {:error, :timeout} = exec_past_deadline(sandbox, %{})
     end
 
     test "with an unset stop flag, exec returns the controller's timed-out record",
@@ -541,13 +547,8 @@ defmodule Jido.Realm.Coverage.SandboxBranchesTest do
       sandbox = scripted_sandbox(tmp_dir)
       stop = :atomics.new(1, [])
 
-      exec =
-        Task.async(fn -> Sandbox.exec(sandbox, "hang", [], [timeout: 1_000], %{stop: stop}) end)
-
-      blocker = block_controller(sandbox)
-
-      assert {:ok, %{status: :timed_out, exit_status: 124}} = Task.await(exec, 10_000)
-      assert {:ok, _} = Task.await(blocker, 10_000)
+      assert {:ok, %{status: :timed_out, exit_status: 124}} =
+               exec_past_deadline(sandbox, %{stop: stop})
     end
   end
 end

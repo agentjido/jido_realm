@@ -250,7 +250,7 @@ defmodule Jido.Realm.Host.Sandbox.Backends.AppleContainer do
   defp configured?(_, _, _, _, _), do: false
 
   defp failed_launch(state, id, creation_confirmed) do
-    case remove(state.cli, id, creation_confirmed) do
+    case remove(state, id, creation_confirmed) do
       :ok ->
         {:error, {:start_failed, :container_launch}}
 
@@ -268,7 +268,7 @@ defmodule Jido.Realm.Host.Sandbox.Backends.AppleContainer do
 
   @impl true
   def finish_service(state, service, code) do
-    with :ok <- remove(state.cli, service.container, service.creation_confirmed) do
+    with :ok <- remove(state, service.container, service.creation_confirmed) do
       {:ok, %{service | status: :exited, exit_status: code}}
     end
   end
@@ -278,15 +278,16 @@ defmodule Jido.Realm.Host.Sandbox.Backends.AppleContainer do
 
   def stop_service(state, service) do
     with :ok <- Local.stop_service(nil, service) do
-      remove(state.cli, service.container, service.creation_confirmed)
+      remove(state, service.container, service.creation_confirmed)
     end
   end
 
   @impl true
   def destroy(_), do: :ok
 
-  defp remove(cli, id, creation_confirmed) do
-    confirm_removal(cli, id, creation_confirmed, now() + @cleanup_timeout_ms)
+  defp remove(state, id, creation_confirmed) do
+    timeout = Map.get(state, :cleanup_timeout_ms, @cleanup_timeout_ms)
+    confirm_removal(state.cli, id, creation_confirmed, now() + timeout)
   end
 
   defp confirm_removal(cli, id, known, deadline) do

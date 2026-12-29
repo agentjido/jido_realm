@@ -1,5 +1,5 @@
 defmodule Jido.Shell.Backend.LuaTest do
-  use Jido.Shell.Case, async: false
+  use Jido.Shell.Case, async: true
 
   alias Jido.Shell.ShellSession
   alias Jido.Shell.ShellSessionServer
@@ -161,7 +161,9 @@ defmodule Jido.Shell.Backend.LuaTest do
                     {:error, %Jido.Shell.Error{code: {:command, :output_limit_exceeded}}}},
                    @event_timeout
 
-    refute_receive {:jido_shell_session, ^session_id, {:output, _}}, 100
+    # The session sends its events before it answers this call.
+    {:ok, _} = ShellSessionServer.get_state(session_id)
+    refute_received {:jido_shell_session, ^session_id, {:output, _}}
 
     {:ok, :accepted} = ShellSessionServer.run_command(session_id, "print(x)")
     assert_receive {:jido_shell_session, ^session_id, {:command_started, _}}, @event_timeout
@@ -208,12 +210,11 @@ defmodule Jido.Shell.Backend.LuaTest do
     session_id = start_session(wid)
     {:ok, state} = ShellSessionServer.get_state(session_id)
     lua_pid = state.backend_state.lua_session
-    assert Process.alive?(lua_pid)
+    ref = Process.monitor(lua_pid)
 
     :ok = ShellSession.stop(session_id)
 
-    wait_until(fn -> not Process.alive?(lua_pid) end, 2_000)
-    refute Process.alive?(lua_pid)
+    assert_receive {:DOWN, ^ref, :process, ^lua_pid, _}, 2_000
   end
 
   test "persistent: false — globals do not carry over between run_command calls", %{
@@ -228,18 +229,5 @@ defmodule Jido.Shell.Backend.LuaTest do
     assert_receive {:jido_shell_session, ^session_id, {:command_started, _}}, @event_timeout
     # fresh VM each call — x is nil, our print renders nil as ""
     assert {:ok, "\n", ""} = receive_output(session_id)
-  end
-
-  defp wait_until(fun, timeout, interval \\ 20, elapsed \\ 0)
-
-  defp wait_until(_fun, timeout, _interval, elapsed) when elapsed >= timeout, do: :timeout
-
-  defp wait_until(fun, timeout, interval, elapsed) do
-    if fun.() do
-      :ok
-    else
-      Process.sleep(interval)
-      wait_until(fun, timeout, interval, elapsed + interval)
-    end
   end
 end

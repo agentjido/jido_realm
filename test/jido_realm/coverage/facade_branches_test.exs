@@ -98,18 +98,19 @@ defmodule Jido.Realm.Coverage.FacadeBranchesTest do
     assert {:error, :unsupported_runtime} = Realm.exec(context, nil, :lua, "main.lua")
   end
 
+  # apply/3 calls the deprecated API without a compile-time deprecation warning.
   test "start_preview on Bash with only a source reference starts a checked preview" do
     context = session_context()
 
     assert {:error, :preview_unavailable} =
-             Realm.start_preview(context, nil, :bash, :site, source_ref: "abc")
+             apply(Realm, :start_preview, [context, nil, :bash, :site, [source_ref: "abc"]])
   end
 
   test "start_checked_preview on a file backend requires a managed session" do
     context = context(%{binding: %{target: {Memory, start_supervised!(Memory)}, grants: :all}})
 
     assert {:error, :managed_session_required} =
-             Realm.start_checked_preview(context, nil, :site, "abc")
+             apply(Realm, :start_checked_preview, [context, nil, :site, "abc"])
   end
 
   test "invoke returns the whole result when a command runs on a runner" do

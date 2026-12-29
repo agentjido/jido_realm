@@ -10,49 +10,47 @@ defmodule Jido.Shell.Command.SeqTest do
   end
 
   describe "run/3" do
-    test "prints sequence with defaults", %{state: state} do
+    test "prints ten numbers 100 ms apart by default", %{state: state} do
+      start = System.monotonic_time(:millisecond)
+
       events =
         capture_events(fn emit ->
           Seq.run(state, %{args: []}, emit)
         end)
 
-      assert length(events) == 10
-      assert {:output, "1\n"} in events
-      assert {:output, "10\n"} in events
+      assert System.monotonic_time(:millisecond) - start >= 900
+      assert events == Enum.map(1..10, &{:output, "#{&1}\n"})
     end
 
-    test "prints custom count", %{state: state} do
+    test "prints a custom count with the default delay", %{state: state} do
+      start = System.monotonic_time(:millisecond)
+
       events =
         capture_events(fn emit ->
-          Seq.run(state, %{args: ["3"]}, emit)
+          Seq.run(state, %{args: ["1"]}, emit)
         end)
 
+      assert System.monotonic_time(:millisecond) - start >= 100
+      assert events == [{:output, "1\n"}]
+    end
+
+    test "respects a custom delay", %{state: state} do
+      start = System.monotonic_time(:millisecond)
+
+      events =
+        capture_events(fn emit ->
+          Seq.run(state, %{args: ["3", "50"]}, emit)
+        end)
+
+      assert System.monotonic_time(:millisecond) - start >= 100
       assert length(events) == 3
     end
 
-    test "respects delay", %{state: state} do
-      start = System.monotonic_time(:millisecond)
-
-      capture_events(fn emit ->
-        Seq.run(state, %{args: ["3", "50"]}, emit)
-      end)
-
-      elapsed = System.monotonic_time(:millisecond) - start
-      assert elapsed >= 100
-    end
-
-    test "returns count on success", %{state: state} do
-      result = Seq.run(state, %{args: ["5", "0"]}, fn _ -> :ok end)
-      assert {:ok, 5} = result
-    end
-
-    test "works with zero delay", %{state: state} do
-      events =
-        capture_events(fn emit ->
-          Seq.run(state, %{args: ["2", "0"]}, emit)
-        end)
-
-      assert length(events) == 2
+    test "returns the count and works with zero delay", %{state: state} do
+      parent = self()
+      assert {:ok, 2} = Seq.run(state, %{args: ["2", "0"]}, &send(parent, {:event, &1}))
+      assert_received {:event, {:output, "1\n"}}
+      assert_received {:event, {:output, "2\n"}}
     end
 
     test "returns validation error for invalid count", %{state: state} do

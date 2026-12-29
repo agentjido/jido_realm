@@ -4,6 +4,9 @@ defmodule Jido.VFS.CopyFailureTest do
   alias Jido.VFS.Errors
   alias JidoVfsTest.CopyCollector, as: Collector
 
+  # Copies run in the calling process, so every destination call has sent its
+  # message by the time the copy returns and refute_received needs no wait.
+
   defmodule Source do
     def read(config, _, _opts), do: config
   end
@@ -95,7 +98,7 @@ defmodule Jido.VFS.CopyFailureTest do
       if strategy == :stream do
         assert_receive {:write, staging, "", []}
         assert_receive {:delete, ^staging}
-        refute_receive {:move, _, _, _}
+        refute_received {:move, _, _, _}
       end
 
       assert File.ls!(directory) == []
@@ -116,7 +119,7 @@ defmodule Jido.VFS.CopyFailureTest do
                  copy_between_temp_dir: directory
                )
 
-      refute_receive {:write, _, _, _}
+      refute_received {:write, _, _, _}
       assert File.ls!(directory) == []
     end
   end
@@ -168,7 +171,7 @@ defmodule Jido.VFS.CopyFailureTest do
 
     assert filesystem_reason in [:eexist, :enotdir]
     assert File.read!(file) == "occupied"
-    refute_receive {:write, _, _, _}
+    refute_received {:write, _, _, _}
   end
 
   @tag :tmp_dir
@@ -217,9 +220,9 @@ defmodule Jido.VFS.CopyFailureTest do
                  copy_between_strategy: :stream
                )
 
-      refute_receive {:write, "to", _, _}
-      refute_receive {:append, "to", _, _}
-      refute_receive {:move, _, _, _}
+      refute_received {:write, "to", _, _}
+      refute_received {:append, "to", _, _}
+      refute_received {:move, _, _, _}
     end
   end
 

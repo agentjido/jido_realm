@@ -1,5 +1,5 @@
 defmodule Jido.Shell.Transport.IExTest do
-  use Jido.Shell.Case, async: false
+  use Jido.Shell.Case, async: true
 
   import ExUnit.CaptureIO
 
@@ -18,6 +18,23 @@ defmodule Jido.Shell.Transport.IExTest do
     end)
 
     {workspace_id, session_id}
+  end
+
+  # Sends the test `event` as if from the session once the command starts.
+  defp inject_after_start(session_id, event) do
+    parent = self()
+
+    spawn_link(fn ->
+      {:ok, :subscribed} = ShellSessionServer.subscribe(session_id, self())
+      send(parent, :injector_ready)
+
+      receive do
+        {:jido_shell_session, ^session_id, {:command_started, _}} ->
+          send(parent, {:jido_shell_session, session_id, event})
+      end
+    end)
+
+    assert_receive :injector_ready
   end
 
   describe "attach/1" do
@@ -115,12 +132,7 @@ defmodule Jido.Shell.Transport.IExTest do
 
     test "prints synthetic cancelled event" do
       {workspace_id, session_id} = start_session!()
-      parent = self()
-
-      spawn(fn ->
-        Process.sleep(25)
-        send(parent, {:jido_shell_session, session_id, :command_cancelled})
-      end)
+      inject_after_start(session_id, :command_cancelled)
 
       output =
         capture_io("sleep 1\nexit\n", fn ->
@@ -132,12 +144,7 @@ defmodule Jido.Shell.Transport.IExTest do
 
     test "prints synthetic command crash events" do
       {workspace_id, session_id} = start_session!()
-      parent = self()
-
-      spawn(fn ->
-        Process.sleep(25)
-        send(parent, {:jido_shell_session, session_id, {:command_crashed, :boom}})
-      end)
+      inject_after_start(session_id, {:command_crashed, :boom})
 
       output =
         capture_io("sleep 1\nexit\n", fn ->
@@ -149,12 +156,7 @@ defmodule Jido.Shell.Transport.IExTest do
 
     test "prints generic non-struct errors" do
       {workspace_id, session_id} = start_session!()
-      parent = self()
-
-      spawn(fn ->
-        Process.sleep(25)
-        send(parent, {:jido_shell_session, session_id, {:error, :oops}})
-      end)
+      inject_after_start(session_id, {:error, :oops})
 
       output =
         capture_io("sleep 1\nexit\n", fn ->

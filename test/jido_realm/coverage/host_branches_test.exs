@@ -1,5 +1,5 @@
 defmodule Jido.Realm.Coverage.HostBranchesTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Jido.Realm.Host
   alias Jido.Realm.Host.Error
@@ -7,21 +7,8 @@ defmodule Jido.Realm.Coverage.HostBranchesTest do
   @revision String.duplicate("a", 64)
 
   setup do
-    previous = Application.fetch_env(:jido_realm, :profiles)
-
-    Application.put_env(:jido_realm, :profiles, %{
-      coverage_memory: %{provider: :memory, policy: :full_access}
-    })
-
-    on_exit(fn ->
-      case previous do
-        {:ok, value} -> Application.put_env(:jido_realm, :profiles, value)
-        :error -> Application.delete_env(:jido_realm, :profiles)
-      end
-    end)
-
     {:ok, legacy} = Host.open()
-    {:ok, profiled} = Host.open(profile: :coverage_memory)
+    {:ok, profiled} = Host.open(profile: %{provider: :memory, policy: :full_access})
 
     on_exit(fn ->
       Host.close(legacy)

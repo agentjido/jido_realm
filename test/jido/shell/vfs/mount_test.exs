@@ -1,5 +1,5 @@
 defmodule Jido.Shell.VFS.MountTest do
-  use Jido.Shell.Case, async: false
+  use Jido.Shell.Case, async: true
 
   alias Jido.Shell.VFS.Mount
 

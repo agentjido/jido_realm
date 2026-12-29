@@ -1,5 +1,5 @@
 defmodule Jido.Realm.Integration.BackgroundRunTest do
-  use ExUnit.Case, parameterize: [%{kind: :local}, %{kind: :memory}]
+  use ExUnit.Case, async: true, parameterize: [%{kind: :local}, %{kind: :memory}]
 
   alias Jido.Realm.Conformance.{AgentJobs, BindingFixture, Files, Scenarios}
   alias Jido.Realm.Runner
@@ -36,18 +36,16 @@ defmodule Jido.Realm.Integration.BackgroundRunTest do
        runners: %{lua: {Runner.Lua, []}},
        files: %{"report.lua" => script, "gate" => "42"}}
 
-    %{agent: agent, observe: %{work: observe}} =
+    %{agent: agent, observe: %{work: observe}, bindings: %{work: work}} =
       Scenarios.prepare(context, AgentJobs.Programmer, [work: binding], context.kind)
 
     assert :background in AgentJobs.succeeded(agent, :open, %{realm: :work}).capabilities
     %{id: id} = AgentJobs.succeeded(agent, :start_background, %{realm: :work, path: "report.lua"})
     assert_receive {:blocked, worker}, 2_000
 
+    # The run sent its progress to the session before it blocked on the read.
     assert %{id: ^id, status: :running, truncated: true, output: progress} =
-             await(
-               fn -> AgentJobs.succeeded(agent, :run_status, %{realm: :work, id: id}) end,
-               & &1.truncated
-             )
+             AgentJobs.succeeded(agent, :run_status, %{realm: :work, id: id})
 
     assert byte_size(progress) == Runner.output_limit()
     assert String.starts_with?(progress, "preparing report\n")
@@ -65,13 +63,12 @@ defmodule Jido.Realm.Integration.BackgroundRunTest do
       path: "report.lua"
     })
 
+    # Receive tracing reports the run's result when it reaches the session.
+    session = work[:session]
+    :erlang.trace(session, true, [:receive])
     send(worker, :continue)
-
-    result =
-      await(
-        fn -> AgentJobs.succeeded(agent, :run_status, %{realm: :work, id: id}) end,
-        &(&1.status != :running)
-      )
+    assert_receive {:trace, ^session, :receive, {:operation_result, _, _}}, 2_000
+    result = AgentJobs.succeeded(agent, :run_status, %{realm: :work, id: id})
 
     assert %{
              id: ^id,
@@ -85,19 +82,5 @@ defmodule Jido.Realm.Integration.BackgroundRunTest do
     assert String.starts_with?(result.output, "preparing report\n")
     assert observe.("report.txt") == {:ok, "42"}
     AgentJobs.succeeded(agent, :close, %{realm: :work})
-  end
-
-  defp await(read, ready?, attempts \\ 100)
-  defp await(read, _ready?, 0), do: read.()
-
-  defp await(read, ready?, attempts) do
-    result = read.()
-
-    if ready?.(result) do
-      result
-    else
-      Process.sleep(10)
-      await(read, ready?, attempts - 1)
-    end
   end
 end

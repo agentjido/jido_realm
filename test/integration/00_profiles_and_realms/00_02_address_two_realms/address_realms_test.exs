@@ -1,5 +1,5 @@
 defmodule Jido.Realm.Integration.AddressRealmsTest do
-  use ExUnit.Case
+  use ExUnit.Case, async: true
 
   import Jido.Realm.Conformance.Scenarios
 

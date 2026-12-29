@@ -1,5 +1,5 @@
 defmodule Jido.Realm.Host.BackendFileViewTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   alias Jido.Realm.Host
 
   defmodule Remote do

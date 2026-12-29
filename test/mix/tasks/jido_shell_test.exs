@@ -1,13 +1,11 @@
 defmodule Mix.Tasks.JidoShellTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   import Mimic
 
   setup :set_mimic_from_context
   setup :verify_on_exit!
 
   test "runs interactive shell with default workspace" do
-    copy(Jido.Shell.Transport.IEx)
-
     expect(Jido.Shell.Transport.IEx, :start, fn "default" ->
       :ok
     end)
@@ -16,8 +14,6 @@ defmodule Mix.Tasks.JidoShellTest do
   end
 
   test "runs interactive shell with explicit workspace" do
-    copy(Jido.Shell.Transport.IEx)
-
     expect(Jido.Shell.Transport.IEx, :start, fn "my_workspace" ->
       :ok
     end)
@@ -26,8 +22,6 @@ defmodule Mix.Tasks.JidoShellTest do
   end
 
   test "raises when transport returns an error" do
-    copy(Jido.Shell.Transport.IEx)
-
     expect(Jido.Shell.Transport.IEx, :start, fn "default" ->
       {:error, Jido.Shell.Error.session(:not_found, %{})}
     end)
@@ -38,8 +32,6 @@ defmodule Mix.Tasks.JidoShellTest do
   end
 
   test "raises when transport returns a non-structured error reason" do
-    copy(Jido.Shell.Transport.IEx)
-
     expect(Jido.Shell.Transport.IEx, :start, fn "default" ->
       {:error, :boom}
     end)

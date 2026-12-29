@@ -1,5 +1,5 @@
 defmodule Jido.Shell.Command.BashTest do
-  use Jido.Shell.Case, async: false
+  use Jido.Shell.Case, async: true
 
   alias Jido.Shell.Command.Bash
   alias Jido.Shell.ShellSession
@@ -183,9 +183,9 @@ defmodule Jido.Shell.Command.BashTest do
     } do
       for script <- [
             ~S|c=curl; $c https://example.com; write /after.txt x|,
-            ~S|curl https://example.com \|\| true; write /after.txt x|,
+            ~S[curl https://example.com || true; write /after.txt x],
             ~S|(curl https://example.com); write /after.txt x|,
-            ~S|curl https://example.com \| cat; write /after.txt x|,
+            ~S[curl https://example.com | cat; write /after.txt x],
             ~S|x=$(curl https://example.com); write /after.txt x|,
             ~S|for h in example.com; do wget "https://$h"; done; write /after.txt x|
           ] do
@@ -279,17 +279,20 @@ defmodule Jido.Shell.Command.BashTest do
       {:ok, :subscribed} = ShellSessionServer.subscribe(session_id, self())
 
       {:ok, :accepted} =
-        ShellSessionServer.run_command(session_id, "bash -c \"sleep 5\"",
+        ShellSessionServer.run_command(session_id, "bash -c \"echo ready; sleep 5\"",
           execution_context: %{limits: %{max_runtime_ms: 500}}
         )
 
-      assert wait_until(fn -> interpreters(workspace_id) != [] end)
+      # The interpreter printed this, so it is running.
+      assert_receive {:jido_shell_session, ^session_id, {:output, "ready\n"}}, 2_000
+      assert [interpreter] = interpreters(workspace_id)
+      ref = Process.monitor(interpreter)
 
       assert_receive {:jido_shell_session, ^session_id,
                       {:error, %Jido.Shell.Error{code: {:command, :runtime_limit_exceeded}}}},
                      2_000
 
-      assert wait_until(fn -> interpreters(workspace_id) == [] end)
+      assert_receive {:DOWN, ^ref, :process, ^interpreter, _}, 2_000
     end
   end
 
@@ -306,14 +309,6 @@ defmodule Jido.Shell.Command.BashTest do
     Elixir.Bash.Session.get_state(pid)
   catch
     :exit, _ -> nil
-  end
-
-  defp wait_until(fun, attempts \\ 50) do
-    cond do
-      fun.() -> true
-      attempts == 0 -> false
-      true -> Process.sleep(20) && wait_until(fun, attempts - 1)
-    end
   end
 
   defp capture_events(fun) do

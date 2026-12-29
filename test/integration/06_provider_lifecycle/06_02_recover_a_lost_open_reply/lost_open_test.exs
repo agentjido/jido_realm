@@ -1,5 +1,5 @@
 defmodule Jido.Realm.Integration.LostOpenTest do
-  use ExUnit.Case
+  use ExUnit.Case, async: true
 
   alias Jido.Realm.Conformance.{AgentJobs, Files, Scenarios}
   alias Jido.Realm.{Placement, Session}

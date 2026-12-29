@@ -94,8 +94,9 @@ defmodule Jido.Realm.Integration.AppleEditAgentTest do
       assert {:error, %{message: denied}} = Coding.Edit.run(%{patch | path: "mix.lock"}, context)
       assert denied =~ "permission_denied"
 
+      # apply/3 calls the deprecated API without a compile-time deprecation warning.
       assert {:error, :stale_source} =
-               Realm.start_checked_preview(context, :work, "app", green.source_ref)
+               apply(Realm, :start_checked_preview, [context, :work, "app", green.source_ref])
 
       assert {:error, :stale_source} =
                Realm.coding_run(context, :work, :check, %{
@@ -124,12 +125,12 @@ defmodule Jido.Realm.Integration.AppleEditAgentTest do
       assert byte_size(bounded) <= Jido.Realm.Runner.output_limit()
 
       assert {:error, {:service_exited, _}} =
-               Realm.start_checked_preview(
+               apply(Realm, :start_checked_preview, [
                  context,
                  :work,
                  "failing",
                  Guest.check(guest, "project").source_ref
-               )
+               ])
 
       observe(guest, 1, snapshot(guest, "round-1"))
 

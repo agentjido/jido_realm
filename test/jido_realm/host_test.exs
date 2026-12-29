@@ -1,5 +1,5 @@
 defmodule Jido.Realm.HostTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Jido.Realm.Host
 

@@ -1,5 +1,5 @@
 defmodule Jido.Shell.IdentifierMigrationTest do
-  use Jido.Shell.Case, async: false
+  use Jido.Shell.Case, async: true
 
   alias Jido.Shell.Agent
   alias Jido.Shell.ShellSession

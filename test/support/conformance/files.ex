@@ -19,7 +19,7 @@ defmodule Jido.Realm.Conformance.Files do
       end
 
     quote do
-      use ExUnit.Case, parameterize: unquote(parameters)
+      use ExUnit.Case, async: true, parameterize: unquote(parameters)
 
       alias Jido.Realm.Conformance.Files
 
@@ -27,7 +27,8 @@ defmodule Jido.Realm.Conformance.Files do
 
       setup %{fixture: fixture} = context do
         %{runtime_options: options, observe: observe} = fixture.prepare(context)
-        %{server: Files.start_agent(__MODULE__, options), observe: observe}
+        instance = Module.concat(__MODULE__, Macro.camelize(to_string(context.binding)))
+        %{instance: instance, server: Files.start_agent(instance, options), observe: observe}
       end
 
       test "creates, reads, edits, and deletes a file", %{server: server, observe: observe} do
@@ -93,9 +94,9 @@ defmodule Jido.Realm.Conformance.Files do
       end
 
       test "keeps agents bound to their own store",
-           %{fixture: fixture, server: server, observe: observe} = context do
+           %{fixture: fixture, instance: instance, server: server, observe: observe} = context do
         %{runtime_options: options, observe: observe_other} = fixture.prepare(context)
-        other = Files.start_agent(__MODULE__, "other-files", options)
+        other = Files.start_agent(instance, "other-files", options)
         path = "notes.txt"
 
         Files.assert_reply(other, :create, path, %{content: "other agent"})

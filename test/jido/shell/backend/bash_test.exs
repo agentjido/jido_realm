@@ -1,5 +1,5 @@
 defmodule Jido.Shell.Backend.BashTest do
-  use Jido.Shell.Case, async: false
+  use Jido.Shell.Case, async: true
 
   alias Jido.Shell.Backend.Bash, as: BashBackend
   alias Jido.Shell.ShellSession
@@ -201,13 +201,11 @@ defmodule Jido.Shell.Backend.BashTest do
       session_id = start_session(wid)
       {:ok, state} = ShellSessionServer.get_state(session_id)
       bash_pid = state.backend_state.interpreter.pid
-      assert Process.alive?(bash_pid)
+      ref = Process.monitor(bash_pid)
 
       :ok = ShellSession.stop(session_id)
 
-      # Give the GenServer a tick to fully terminate.
-      wait_until(fn -> not Process.alive?(bash_pid) end, 2_000)
-      refute Process.alive?(bash_pid)
+      assert_receive {:DOWN, ^ref, :process, ^bash_pid, _}, 2_000
     end
   end
 
@@ -256,9 +254,8 @@ defmodule Jido.Shell.Backend.BashTest do
     end
 
     test "cancel/2 is a no-op for dead pids", %{state: state} do
-      dead_pid = spawn(fn -> :ok end)
-      Process.sleep(10)
-      refute Process.alive?(dead_pid)
+      {dead_pid, ref} = spawn_monitor(fn -> :ok end)
+      assert_receive {:DOWN, ^ref, :process, ^dead_pid, _}
       assert :ok = BashBackend.cancel(state, dead_pid)
     end
 
@@ -266,11 +263,10 @@ defmodule Jido.Shell.Backend.BashTest do
       assert {:error, :invalid_command_ref} = BashBackend.cancel(state, :not_a_pid)
     end
 
-    test "cancel/2 kills a live task", %{state: state} do
-      pid = spawn(fn -> Process.sleep(:infinity) end)
-      assert :ok = BashBackend.cancel(state, pid)
-      wait_until(fn -> not Process.alive?(pid) end, 500)
-      refute Process.alive?(pid)
+    test "cancel/2 kills a task that ignores the interrupt", %{state: state} do
+      {pid, ref} = spawn_monitor(fn -> receive do: (:never -> :ok) end)
+      assert :ok = BashBackend.cancel(Map.put(state, :cancel_wait_ms, 0), pid)
+      assert_receive {:DOWN, ^ref, :process, ^pid, :shutdown}
     end
 
     test "configure_network/2 is a no-op", %{state: state} do
@@ -331,7 +327,9 @@ defmodule Jido.Shell.Backend.BashTest do
                       {:error, %Jido.Shell.Error{code: {:command, :output_limit_exceeded}}}},
                      @event_timeout
 
-      refute_receive {:jido_shell_session, ^session_id, {:output, _}}, 100
+      # The session sends its events before it answers this call.
+      {:ok, _} = ShellSessionServer.get_state(session_id)
+      refute_received {:jido_shell_session, ^session_id, {:output, _}}
     end
 
     test "output limit counts stdout and stderr together across chunks", %{workspace_id: wid} do
@@ -478,8 +476,9 @@ defmodule Jido.Shell.Backend.BashTest do
         })
 
       # Kill the bash session to trigger the fallback path in cwd/1
+      ref = Process.monitor(state.interpreter.pid)
       Bash.Session.stop(state.interpreter.pid)
-      Process.sleep(50)
+      assert_receive {:DOWN, ^ref, :process, _, _}
 
       assert {:ok, "/fallback", _state} = BashBackend.cwd(state)
     end
@@ -620,8 +619,9 @@ defmodule Jido.Shell.Backend.BashTest do
       assert_receive {:jido_shell_session, ^session_id, {:command_started, _}}, @event_timeout
       assert {:ok, "stable\n", ""} = receive_output(session_id)
 
-      # No cwd_changed event should have been sent
-      refute_receive {:jido_shell_session, ^session_id, {:cwd_changed, _}}, 100
+      # The session sends its events before it answers this call.
+      {:ok, _} = ShellSessionServer.get_state(session_id)
+      refute_received {:jido_shell_session, ^session_id, {:cwd_changed, _}}
     end
   end
 
@@ -633,19 +633,6 @@ defmodule Jido.Shell.Backend.BashTest do
       assert_receive {:jido_shell_session, ^session_id, {:command_started, _}}, @event_timeout
       assert {:ok, "", stderr} = receive_output(session_id)
       assert stderr =~ "error_msg"
-    end
-  end
-
-  defp wait_until(fun, timeout, interval \\ 20, elapsed \\ 0)
-
-  defp wait_until(_fun, timeout, _interval, elapsed) when elapsed >= timeout, do: :timeout
-
-  defp wait_until(fun, timeout, interval, elapsed) do
-    if fun.() do
-      :ok
-    else
-      Process.sleep(interval)
-      wait_until(fun, timeout, interval, elapsed + interval)
     end
   end
 end

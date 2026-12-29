@@ -1,5 +1,5 @@
 defmodule Jido.Realm.Host.OwnedWorkspaceTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   alias Jido.Realm.Host
 
   test "one owned environment shares shell edits and checked captures" do

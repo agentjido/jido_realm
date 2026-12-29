@@ -10,18 +10,34 @@ defmodule Jido.Realm.WorkspaceContractTest do
   test "file-only bindings reject managed operations and can still run file actions" do
     context = context(%{bindings: %{"work" => %{target: {Memory, nil}, grants: :all}}})
     assert {:error, :managed_session_required} = Realm.open(context, :work)
-    assert {:error, :managed_session_required} = Realm.run(context, :work, :lua, "run.lua")
-    assert {:error, :managed_session_required} = Realm.start_run(context, :work, :lua, "run.lua")
+
+    # apply/3 calls the deprecated API without a compile-time deprecation warning.
+    assert {:error, :managed_session_required} =
+             apply(Realm, :run, [context, :work, :lua, "run.lua"])
+
+    assert {:error, :managed_session_required} =
+             apply(Realm, :start_run, [context, :work, :lua, "run.lua"])
+
     assert {:error, :managed_session_required} = Realm.run_status(context, :work, "id")
 
     assert {:error, :managed_session_required} =
-             Realm.start_preview(context, :work, :python, "run.py")
+             apply(Realm, :start_preview, [context, :work, :python, "run.py"])
 
     assert {:error, :invalid_run_options} =
-             Realm.start_preview(context, :work, :python, "run.py", outputs: ["out.txt"])
+             apply(Realm, :start_preview, [
+               context,
+               :work,
+               :python,
+               "run.py",
+               [outputs: ["out.txt"]]
+             ])
 
-    assert {:error, :managed_session_required} = Realm.stop_preview(context, :work, "id")
-    assert {:error, :managed_session_required} = Realm.share_preview(context, :work, "id", 300)
+    assert {:error, :managed_session_required} =
+             apply(Realm, :stop_preview, [context, :work, "id"])
+
+    assert {:error, :managed_session_required} =
+             apply(Realm, :share_preview, [context, :work, "id", 300])
+
     assert {:error, :managed_session_required} = Realm.commands(context, :work)
     assert {:error, :managed_session_required} = Realm.invoke(context, :work, "build", %{})
 
