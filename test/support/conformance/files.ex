@@ -126,7 +126,7 @@ defmodule Jido.Realm.Conformance.Files do
   end
 
   def start_agent(instance, options) do
-    ExUnit.Callbacks.start_supervised!({Jido, name: instance})
+    Jido.Realm.Conformance.Scenarios.start_instance!(instance)
     start_agent(instance, "files", options)
   end
 

@@ -40,7 +40,7 @@ defmodule Jido.Realm.Conformance.Scenarios do
     # Parameterized modules run their variants concurrently, so each test
     # gets its own Jido instance.
     instance = Module.concat(context.module, "Run#{System.unique_integer([:positive])}")
-    ExUnit.Callbacks.start_supervised!({Jido, name: instance})
+    start_instance!(instance)
 
     {runtime_bindings, observers} =
       Enum.reduce(bindings, {%{}, %{}}, fn {name, fixture}, {runtime_bindings, observers} ->
@@ -62,6 +62,23 @@ defmodule Jido.Realm.Conformance.Scenarios do
       placements: observers,
       observe: Map.new(observers, fn {name, opened} -> {name, opened.observe} end)
     }
+  end
+
+  # Jido's registration guard can read its Registry before the Registry finishes
+  # starting, crash, and refuse agent claims until it restarts. The instance's
+  # Registry is complete once it starts, so a guard that answers a call stays
+  # up. A guard that exits was already crashing, and the supervisor call waits
+  # for its restart.
+  def start_instance!(instance) do
+    supervisor = ExUnit.Callbacks.start_supervised!({Jido, name: instance})
+
+    try do
+      :sys.get_state(Jido.Instance.Names.registration_guard(instance))
+    catch
+      :exit, _ -> Supervisor.count_children(supervisor)
+    end
+
+    supervisor
   end
 
   def start_agent(instance, agent_module, runtime_bindings) do
