@@ -37,9 +37,7 @@ defmodule Jido.Shell.Command.Bash do
   @impl true
   def run(state, args, emit) do
     with {:ok, script} <- load_script(state, args.args),
-         {:ok, interpreter} <- Interpreter.start(state.workspace_id, state.cwd, state.env) do
-      watcher = stop_when_down(self(), interpreter)
-
+         {:ok, interpreter} <- Interpreter.start(state.workspace_id, state.cwd, state.env, self()) do
       try do
         execution_context = Map.get(state.meta, :execution_context, %{})
 
@@ -48,22 +46,9 @@ defmodule Jido.Shell.Command.Bash do
           cwd_update(state.cwd, Interpreter.cwd(interpreter))
         end
       after
-        Process.exit(watcher, :kill)
         Interpreter.stop(interpreter)
       end
     end
-  end
-
-  # The command process can be killed at its runtime limit, which skips
-  # `after`, so a watcher stops the interpreter when the command goes down.
-  defp stop_when_down(owner, interpreter) do
-    spawn(fn ->
-      ref = Process.monitor(owner)
-
-      receive do
-        {:DOWN, ^ref, :process, ^owner, _reason} -> Interpreter.stop(interpreter)
-      end
-    end)
   end
 
   defp cwd_update(cwd, {:ok, cwd}), do: {:ok, nil}

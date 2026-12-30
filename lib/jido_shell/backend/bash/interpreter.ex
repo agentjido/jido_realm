@@ -34,8 +34,8 @@ defmodule Jido.Shell.Backend.Bash.Interpreter do
   @type session :: %{pid: pid(), policy_key: reference()}
 
   @doc false
-  @spec start(String.t(), String.t(), map()) :: {:ok, session()} | {:error, Error.t()}
-  def start(workspace_id, cwd, env) do
+  @spec start(String.t(), String.t(), map(), pid()) :: {:ok, session()} | {:error, Error.t()}
+  def start(workspace_id, cwd, env, owner) do
     policy_key = make_ref()
 
     env =
@@ -57,7 +57,7 @@ defmodule Jido.Shell.Backend.Bash.Interpreter do
     # `Bash.Session.new/1` registers each session under a new atom, so start
     # the session under the library's supervisor directly.
     with :ok <- ensure_dep_available(),
-         {:ok, pid} <- start_session(opts),
+         {:ok, pid} <- start_session(opts, owner),
          :ok <- install_prelude(pid) do
       {:ok, %{pid: pid, policy_key: policy_key}}
     end
@@ -311,10 +311,33 @@ defmodule Jido.Shell.Backend.Bash.Interpreter do
     end
   end
 
-  defp start_session(opts) do
-    case DynamicSupervisor.start_child(Bash.SessionSupervisor, {Bash.Session, opts}) do
+  defp start_session(opts, owner) do
+    child =
+      Supervisor.child_spec({Bash.Session, opts}, start: {__MODULE__, :start_link, [opts, owner]})
+
+    case DynamicSupervisor.start_child(Bash.SessionSupervisor, child) do
       {:ok, pid} -> {:ok, pid}
       {:error, reason} -> {:error, Error.command(:start_failed, %{reason: reason})}
+    end
+  end
+
+  # Run in the supervisor: the owner can die even before start_child returns.
+  # Monitoring an already dead owner also delivers DOWN.
+  @doc false
+  @spec start_link(keyword(), pid()) :: GenServer.on_start()
+  def start_link(opts, owner) do
+    with {:ok, pid} <- Bash.Session.start_link(opts) do
+      spawn(fn ->
+        owner_ref = Process.monitor(owner)
+        session_ref = Process.monitor(pid)
+
+        receive do
+          {:DOWN, ^owner_ref, :process, ^owner, _} -> stop_pid(pid)
+          {:DOWN, ^session_ref, :process, ^pid, _} -> :ok
+        end
+      end)
+
+      {:ok, pid}
     end
   end
 
@@ -332,23 +355,9 @@ defmodule Jido.Shell.Backend.Bash.Interpreter do
     end
   end
 
-  # The prelude never changes at runtime and takes a while to parse, so parse
-  # it once per VM.
-  defp prelude_ast do
-    key = {__MODULE__, :prelude}
-
-    case :persistent_term.get(key, nil) do
-      nil ->
-        with {:ok, ast} <- Bash.parse(prelude()) do
-          :persistent_term.put(key, ast)
-          {:ok, ast}
-        end
-
-      ast ->
-        {:ok, ast}
-    end
-  end
-
+  # Parse the static prelude at compile time. Parsing all the shims on the
+  # first command can consume its entire runtime limit before the script runs.
+  #
   # The bash library implements neither aliases nor a separate "$@" (it
   # expands like "$*"), so each familiar name is a shell function that
   # forwards its positional parameters one by one to the `jido.*` interop
@@ -357,28 +366,32 @@ defmodule Jido.Shell.Backend.Bash.Interpreter do
   # builtins handle `bash`, `help`, and the session's own `cd` and `pwd`; a
   # `cd` state update from inside a shell function would not reach it. Network commands go through the
   # network policy check; external commands are blocked by the command policy.
-  defp prelude do
+  if Code.ensure_loaded?(Bash) do
+    shim = fn name, target ->
+      branches =
+        Enum.map_join(0..@forwarded_args, " ", fn count ->
+          args = Enum.map_join(1..count//1, "", &~s( "${#{&1}}"))
+          "#{count}) #{target}#{args};;"
+        end)
+
+      "#{name}() { case $# in #{branches} *) #{target} $@;; esac; }"
+    end
+
     commands =
       Jido.Shell.Command.Registry.commands()
       |> Map.keys()
       |> Enum.reject(&(&1 in ~w(bash help cd pwd)))
       |> Enum.sort()
-      |> Enum.map(&shim(&1, "jido.#{&1}"))
+      |> Enum.map(&shim.(&1, "jido.#{&1}"))
 
-    network = Enum.map(NetworkPolicy.network_commands(), &shim(&1, "jido.network_command #{&1}"))
+    network = Enum.map(NetworkPolicy.network_commands(), &shim.(&1, "jido.network_command #{&1}"))
 
-    Enum.join(commands ++ network, "\n")
+    @prelude Bash.parse(Enum.join(commands ++ network, "\n"))
+  else
+    @prelude {:error, :bash_dep_unavailable}
   end
 
-  defp shim(name, target) do
-    branches =
-      Enum.map_join(0..@forwarded_args, " ", fn count ->
-        args = Enum.map_join(1..count//1, "", &~s( "${#{&1}}"))
-        "#{count}) #{target}#{args};;"
-      end)
-
-    "#{name}() { case $# in #{branches} *) #{target} $@;; esac; }"
-  end
+  defp prelude_ast, do: @prelude
 
   defp signal(pid) when is_pid(pid) do
     if Process.alive?(pid), do: Bash.Session.signal(pid, :sigint, grace: @cancel_grace_ms)

@@ -73,6 +73,7 @@ excludes = [
 excludes = if git_available?, do: excludes, else: [:git | excludes]
 
 # Mimic replaces a module for every process, so copy before any test runs.
+Mimic.copy(Bash.Session)
 Mimic.copy(Jido.Shell.ShellSessionServer)
 Mimic.copy(Jido.Shell.Transport.IEx)
 
