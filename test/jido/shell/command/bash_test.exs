@@ -294,6 +294,28 @@ defmodule Jido.Shell.Command.BashTest do
 
       assert_receive {:DOWN, ^ref, :process, ^interpreter, _}, 2_000
     end
+
+    test "stops the interpreter if the command dies during prelude installation", %{state: state} do
+      parent = self()
+
+      # Hold the real interpreter before the script can run, even with a cached prelude.
+      Mimic.stub(Elixir.Bash.Session, :execute, fn pid, _prelude, _opts ->
+        send(parent, {:installing, pid})
+        Process.sleep(:infinity)
+      end)
+
+      command =
+        Task.async(fn -> Bash.run(state, %{args: ["-c", "echo ready"]}, &send(parent, &1)) end)
+
+      assert_receive {:installing, interpreter}, 2_000
+      assert [^interpreter] = interpreters(state.workspace_id)
+      ref = Process.monitor(interpreter)
+      assert Process.alive?(interpreter)
+
+      assert nil == Task.shutdown(command, :brutal_kill)
+      assert_receive {:DOWN, ^ref, :process, ^interpreter, _}, 2_000
+      refute_received {:output, _}
+    end
   end
 
   defp interpreters(workspace_id) do
