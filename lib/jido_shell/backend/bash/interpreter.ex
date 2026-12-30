@@ -378,8 +378,7 @@ defmodule Jido.Shell.Backend.Bash.Interpreter do
     end
 
     commands =
-      Jido.Shell.Command.Registry.commands()
-      |> Map.keys()
+      Jido.Shell.Command.Registry.list()
       |> Enum.reject(&(&1 in ~w(bash help cd pwd)))
       |> Enum.sort()
       |> Enum.map(&shim.(&1, "jido.#{&1}"))
