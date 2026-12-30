@@ -86,7 +86,7 @@ defmodule Jido.Shell.Backend.Bash do
          workspace_id = Map.get(config, :workspace_id, ""),
          cwd = Map.get(config, :cwd, "/"),
          env = Map.get(config, :env, %{}),
-         {:ok, interpreter} <- Interpreter.start(workspace_id, cwd, env) do
+         {:ok, interpreter} <- Interpreter.start(workspace_id, cwd, env, session_pid) do
       {:ok,
        %{
          interpreter: interpreter,

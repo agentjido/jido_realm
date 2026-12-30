@@ -3,6 +3,13 @@ defmodule Jido.Shell.Command.Registry do
   Registry for looking up command modules by name.
   """
 
+  # The Bash prelude needs these names at compile time, before the commands
+  # that use the interpreter are available. Resolve only this fixed list of
+  # builtins to modules, never a name supplied by a caller.
+  @commands Map.new(~w(echo pwd ls cat cd mkdir write bash sleep seq help env rm cp), fn name ->
+              {name, Module.concat(Jido.Shell.Command, Macro.camelize(name))}
+            end)
+
   @doc """
   Looks up a command module by name.
 
@@ -28,22 +35,5 @@ defmodule Jido.Shell.Command.Registry do
   Returns the full command registry map.
   """
   @spec commands() :: %{String.t() => module()}
-  def commands do
-    %{
-      "echo" => Jido.Shell.Command.Echo,
-      "pwd" => Jido.Shell.Command.Pwd,
-      "ls" => Jido.Shell.Command.Ls,
-      "cat" => Jido.Shell.Command.Cat,
-      "cd" => Jido.Shell.Command.Cd,
-      "mkdir" => Jido.Shell.Command.Mkdir,
-      "write" => Jido.Shell.Command.Write,
-      "bash" => Jido.Shell.Command.Bash,
-      "sleep" => Jido.Shell.Command.Sleep,
-      "seq" => Jido.Shell.Command.Seq,
-      "help" => Jido.Shell.Command.Help,
-      "env" => Jido.Shell.Command.Env,
-      "rm" => Jido.Shell.Command.Rm,
-      "cp" => Jido.Shell.Command.Cp
-    }
-  end
+  def commands, do: @commands
 end

@@ -33,6 +33,10 @@ defmodule Jido.Shell.Command.RegistryTest do
       assert commands["echo"] == Jido.Shell.Command.Echo
       assert commands["pwd"] == Jido.Shell.Command.Pwd
       assert commands["bash"] == Jido.Shell.Command.Bash
+
+      for {name, module} <- commands do
+        assert module.name() == name
+      end
     end
   end
 end
