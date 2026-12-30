@@ -326,7 +326,9 @@ defmodule Jido.Realm.MixProject do
     File.rm_rf!(output)
     File.mkdir_p!(output)
 
-    for {file, index} <- Enum.with_index(integration_example_files()) do
+    examples = integration_example_files()
+
+    for {file, index} <- Enum.with_index(examples) do
       coverage_run(
         [
           "coveralls.json",
@@ -340,8 +342,20 @@ defmodule Jido.Realm.MixProject do
       )
     end
 
-    coverage_run(["coveralls.json", "--import-cover", output] ++ args)
-    coverage_run(["coveralls", "--import-cover", output] ++ args)
+    # The examples already ran in isolation. --include integration would also
+    # opt into the live Sprite suite on machines with a token.
+    tests =
+      Path.wildcard("test/**/*_test.exs") --
+        ["test/jido_vfs/adapter/sprite_integration_test.exs" | examples]
+
+    realm = Path.wildcard("examples/realm/{01,02,03,11}_*/example_test.exs")
+    docker = if System.get_env("JIDO_SANDBOX_DOCKER") == "1", do: ~w(--include docker), else: []
+
+    selection =
+      ["--import-cover", output, "--include", "integration"] ++ docker ++ tests ++ realm ++ args
+
+    coverage_run(["coveralls.json" | selection])
+    coverage_run(["coveralls" | selection])
   end
 
   defp coverage_run(args) do
