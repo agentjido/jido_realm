@@ -1,0 +1,37 @@
+name: Hosted required checks
+on:
+  workflow_call:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  ci:
+    name: CI
+    uses: agentjido/github-actions/.github/workflows/jido-ci.yml@fa16d77ff51210b52c1c283e96875eb9d5ca668c
+    with:
+      audit_command: |
+        workbench=examples/realm/10_coding_agent_workbench
+        fixture=test/integration/09_model_driven_files/apple_edit_fixture
+        tmp=$(mktemp -d)
+        trap 'rm -rf "$tmp"' EXIT
+        cp "$fixture/mix.exs.seed" "$tmp/mix.exs"
+        cp "$fixture/mix.lock.seed" "$tmp/mix.lock"
+
+        status=0
+        echo "Auditing mix.lock"
+        mix hex.audit || status=1
+        echo "Auditing $workbench/mix.lock"
+        (cd "$workbench" && mix deps.get --check-locked && mix hex.audit) || status=1
+        echo "Auditing $fixture/mix.lock.seed"
+        (cd "$tmp" && mix deps.get --check-locked && mix hex.audit) || status=1
+        exit "$status"
+      credo_command: mix credo --strict
+      changelog_guard_mode: no_unreleased
+      # Hex refuses the erlexec system_env and the Cowlib override. Both are
+      # build choices from #48; see #62 before publishing.
+      validate_hex_package: false
+      docs_command: mix docs -f html
+      test_command: >-
+        mix test &&
+        MIX_ENV=test mix test.realm &&
+        MIX_ENV=test mix test.integration
