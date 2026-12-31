@@ -77,7 +77,7 @@ defmodule Jido.Realm.MixProject do
   defp deps do
     [
       # Runtime
-      {:zoi, "~> 0.19.0"},
+      {:zoi, "0.20.1", override: true},
       {:splode, "~> 0.3.0"},
       {:jason, "~> 1.4"},
       {:telemetry, "~> 1.0"},
