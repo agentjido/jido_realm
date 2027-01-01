@@ -3,17 +3,6 @@ defmodule Jido.Realm.Host.CommandRef do
 
   alias Jido.Realm.Host.InfrastructureRef
 
-  @schema Zoi.map(
-            %{
-              kind: Zoi.literal("command"),
-              format: Zoi.literal(1),
-              infrastructure: InfrastructureRef.schema(),
-              command_id: Jido.Realm.Host.Schemas.durable_id_schema()
-            },
-            coerce: true,
-            unrecognized_keys: :error
-          )
-
   @type t :: %{
           kind: String.t(),
           format: 1,
@@ -23,7 +12,18 @@ defmodule Jido.Realm.Host.CommandRef do
 
   @doc "Returns the schema for the durable reference."
   @spec schema() :: Zoi.schema()
-  def schema, do: @schema
+  def schema do
+    Zoi.map(
+      %{
+        kind: Zoi.literal("command"),
+        format: Zoi.literal(1),
+        infrastructure: InfrastructureRef.schema(),
+        command_id: Jido.Realm.Host.Schemas.durable_id_schema()
+      },
+      coerce: true,
+      unrecognized_keys: :error
+    )
+  end
 
   @doc "Builds a reference from a resource reference and provider command ID."
   @spec new(InfrastructureRef.t() | map(), String.t()) ::
@@ -34,5 +34,5 @@ defmodule Jido.Realm.Host.CommandRef do
 
   @doc "Validates a reference, including one decoded from JSON."
   @spec parse(term()) :: {:ok, t()} | {:error, [Zoi.Error.t()]}
-  def parse(value), do: Zoi.parse(@schema, value)
+  def parse(value), do: Zoi.parse(schema(), value)
 end

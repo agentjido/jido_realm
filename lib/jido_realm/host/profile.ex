@@ -116,47 +116,6 @@ defmodule Jido.Realm.Host.Profile do
                          unrecognized_keys: :error
                        )
 
-  @schema Zoi.map(
-            %{
-              provider: Zoi.union([Zoi.enum(@providers), Zoi.tuple({Zoi.atom(), Zoi.any()})]),
-              infrastructure: Zoi.optional(InfrastructureRef.provider_schema()),
-              policy: Policy.schema(),
-              image: Zoi.string() |> Zoi.min(1) |> Zoi.optional(),
-              runner: Zoi.enum([:port, :erlexec]) |> Zoi.optional(),
-              checkout: Zoi.string() |> Zoi.min(1) |> Zoi.optional(),
-              store: Zoi.string() |> Zoi.regex(~r/\A[A-Za-z0-9_-]{1,128}\z/) |> Zoi.optional(),
-              tools: Zoi.array(Zoi.string() |> Zoi.min(1)) |> Zoi.optional(),
-              service: Zoi.optional(@service_schema),
-              discovery: Discovery.schema(),
-              limits:
-                Zoi.map(
-                  %{
-                    timeout_ms: Schemas.run_timeout_schema() |> Zoi.optional(),
-                    output_limit: Schemas.run_output_limit_schema() |> Zoi.optional(),
-                    batch_timeout_ms: Schemas.run_timeout_schema() |> Zoi.optional(),
-                    batch_output_limit: Schemas.run_output_limit_schema() |> Zoi.optional(),
-                    write_stream_bytes:
-                      Zoi.integer() |> Zoi.min(1) |> Zoi.max(1_073_741_824) |> Zoi.optional()
-                  },
-                  unrecognized_keys: :error
-                )
-                |> Zoi.default(%{}),
-              require:
-                Zoi.map(
-                  %{
-                    isolation: Zoi.enum(@isolation) |> Zoi.optional(),
-                    network: Zoi.literal(:disabled) |> Zoi.optional(),
-                    stdin: Zoi.literal(:pipe) |> Zoi.optional(),
-                    cancellation: Zoi.enum(@cancellation) |> Zoi.optional(),
-                    runtime_limits: Zoi.optional(@runtime_limits_schema)
-                  },
-                  unrecognized_keys: :error
-                )
-                |> Zoi.default(%{})
-            },
-            unrecognized_keys: :error
-          )
-
   @type t :: %{
           required(:provider) => atom() | {module(), term()},
           required(:policy) => Policy.t(),
@@ -168,7 +127,48 @@ defmodule Jido.Realm.Host.Profile do
 
   @doc "Returns the schema for a host profile."
   @spec schema() :: Zoi.schema()
-  def schema, do: @schema
+  def schema do
+    Zoi.map(
+      %{
+        provider: Zoi.union([Zoi.enum(@providers), Zoi.tuple({Zoi.atom(), Zoi.any()})]),
+        infrastructure: Zoi.optional(InfrastructureRef.provider_schema()),
+        policy: Policy.schema(),
+        image: Zoi.string() |> Zoi.min(1) |> Zoi.optional(),
+        runner: Zoi.enum([:port, :erlexec]) |> Zoi.optional(),
+        checkout: Zoi.string() |> Zoi.min(1) |> Zoi.optional(),
+        store: Zoi.string() |> Zoi.regex(~r/\A[A-Za-z0-9_-]{1,128}\z/) |> Zoi.optional(),
+        tools: Zoi.array(Zoi.string() |> Zoi.min(1)) |> Zoi.optional(),
+        service: Zoi.optional(@service_schema),
+        discovery: Discovery.schema(),
+        limits:
+          Zoi.map(
+            %{
+              timeout_ms: Schemas.run_timeout_schema() |> Zoi.optional(),
+              output_limit: Schemas.run_output_limit_schema() |> Zoi.optional(),
+              batch_timeout_ms: Schemas.run_timeout_schema() |> Zoi.optional(),
+              batch_output_limit: Schemas.run_output_limit_schema() |> Zoi.optional(),
+              write_stream_bytes:
+                Zoi.integer() |> Zoi.min(1) |> Zoi.max(1_073_741_824) |> Zoi.optional()
+            },
+            unrecognized_keys: :error
+          )
+          |> Zoi.default(%{}),
+        require:
+          Zoi.map(
+            %{
+              isolation: Zoi.enum(@isolation) |> Zoi.optional(),
+              network: Zoi.literal(:disabled) |> Zoi.optional(),
+              stdin: Zoi.literal(:pipe) |> Zoi.optional(),
+              cancellation: Zoi.enum(@cancellation) |> Zoi.optional(),
+              runtime_limits: Zoi.optional(@runtime_limits_schema)
+            },
+            unrecognized_keys: :error
+          )
+          |> Zoi.default(%{})
+      },
+      unrecognized_keys: :error
+    )
+  end
 
   @doc false
   @spec provider_capabilities(term()) ::
@@ -192,7 +192,7 @@ defmodule Jido.Realm.Host.Profile do
 
   defp parse(options) do
     with {:ok, attrs} <- attributes(options),
-         {:ok, profile} <- Zoi.parse(@schema, attrs),
+         {:ok, profile} <- Zoi.parse(schema(), attrs),
          :ok <- validate_policy(profile.policy),
          :ok <- Discovery.validate(profile.discovery),
          :ok <- validate_provider(profile),

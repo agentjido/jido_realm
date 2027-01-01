@@ -78,4 +78,5 @@ Mimic.copy(Jido.Shell.ShellSessionServer)
 Mimic.copy(Jido.Shell.Transport.IEx)
 
 # Events from busy async tests can take longer than the 100 ms default.
+:ok = JidoVfsTest.SpriteFakeClient.start_checkpoint_table()
 ExUnit.start(exclude: excludes, assert_receive_timeout: 1_000)

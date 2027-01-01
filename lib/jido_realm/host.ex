@@ -20,17 +20,6 @@ defmodule Jido.Realm.Host do
   @batch_max_request_bytes 4_194_304
   @input_max_bytes 16_384
   @file_chunk_max_bytes 1_048_576
-  @run_options Zoi.keyword(
-                 [
-                   cwd: Zoi.string() |> Zoi.default("."),
-                   timeout_ms: Schemas.run_timeout_schema() |> Zoi.default(30_000),
-                   output_limit: Schemas.run_output_limit_schema() |> Zoi.default(1_048_576),
-                   stdin: Zoi.enum([:closed, :pipe]) |> Zoi.default(:closed),
-                   notify_start: Zoi.optional(Zoi.tuple({Zoi.pid(), Zoi.reference()})),
-                   command: Zoi.optional(CommandRef.schema())
-                 ],
-                 unrecognized_keys: :error
-               )
   @opaque t :: Handle.t()
   @type mutation_result :: :ok | {:error, Error.t()}
   @type recovered_command ::
@@ -721,10 +710,25 @@ defmodule Jido.Realm.Host do
   defp profile_file_path?(operation, path),
     do: Schemas.relative_path?(path) and (path != "." or operation == :list)
 
+  # Regexes in the command schema can contain runtime references on OTP 28.
+  defp run_options do
+    Zoi.keyword(
+      [
+        cwd: Zoi.string() |> Zoi.default("."),
+        timeout_ms: Schemas.run_timeout_schema() |> Zoi.default(30_000),
+        output_limit: Schemas.run_output_limit_schema() |> Zoi.default(1_048_576),
+        stdin: Zoi.enum([:closed, :pipe]) |> Zoi.default(:closed),
+        notify_start: Zoi.optional(Zoi.tuple({Zoi.pid(), Zoi.reference()})),
+        command: Zoi.optional(CommandRef.schema())
+      ],
+      unrecognized_keys: :error
+    )
+  end
+
   defp profile_run_options([tool | _] = argv, opts)
        when is_binary(tool) and byte_size(tool) > 0 do
     with true <- valid_arguments?(argv) and Keyword.keyword?(opts) and unique_keys?(opts),
-         {:ok, opts} <- Zoi.parse(@run_options, opts),
+         {:ok, opts} <- Zoi.parse(run_options(), opts),
          true <- Schemas.relative_path?(Keyword.fetch!(opts, :cwd)) do
       {:ok, Map.new(opts)}
     else

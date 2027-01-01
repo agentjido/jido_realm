@@ -69,8 +69,6 @@ defmodule JidoVfsTest.SpriteFakeClient do
   end
 
   def create_checkpoint(%Sprite{} = sprite, opts \\ []) do
-    ensure_checkpoint_table()
-
     checkpoint_id = "cp_#{System.unique_integer([:positive, :monotonic])}"
     checkpoint_dir = checkpoint_dir(sprite, checkpoint_id)
     create_time = DateTime.utc_now() |> DateTime.truncate(:second)
@@ -105,8 +103,6 @@ defmodule JidoVfsTest.SpriteFakeClient do
   end
 
   def delete_checkpoint(%Sprite{} = sprite, checkpoint_id, _opts \\ []) do
-    ensure_checkpoint_table()
-
     entries =
       checkpoint_entries(sprite)
       |> Enum.reject(&(&1.id == checkpoint_id))
@@ -480,22 +476,13 @@ defmodule JidoVfsTest.SpriteFakeClient do
     end
   end
 
-  defp ensure_checkpoint_table do
-    case :ets.whereis(@checkpoint_table) do
-      :undefined ->
-        :ets.new(@checkpoint_table, [:named_table, :public, :set])
-        :ok
-
-      _ ->
-        :ok
-    end
-  rescue
-    ArgumentError -> :ok
+  # The suite owns the table so a short-lived test cannot drop another test's snapshots.
+  def start_checkpoint_table do
+    :ets.new(@checkpoint_table, [:named_table, :public, :set])
+    :ok
   end
 
   defp checkpoint_entries(%Sprite{name: name}) do
-    ensure_checkpoint_table()
-
     case :ets.lookup(@checkpoint_table, name) do
       [{^name, entries}] -> entries
       [] -> []
@@ -508,13 +495,11 @@ defmodule JidoVfsTest.SpriteFakeClient do
   end
 
   defp put_checkpoint_entries(%Sprite{name: name}, entries) do
-    ensure_checkpoint_table()
     :ets.insert(@checkpoint_table, {name, entries})
     :ok
   end
 
   defp clear_checkpoint_entries(%Sprite{name: name}) do
-    ensure_checkpoint_table()
     :ets.delete(@checkpoint_table, name)
     File.rm_rf(checkpoint_base_dir(name))
     :ok
