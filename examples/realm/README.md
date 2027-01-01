@@ -22,6 +22,7 @@ if it does not exist.
 | [03 Build and revise a report](03_build_and_revise_a_report/README.md) | A Jido agent runs Lua files through Realm, checks the file boundary, and preserves the last successful report when a run fails. | Local + Lua, Memory + Lua |
 | [04 Prepare and preview an app](04_prepare_and_preview_an_app/README.md) | A test runner starts an offline setup container and a separate app container. A loopback preview serves the setup output and closes on stop. | Apple Container |
 | [11 Work on a shared checkout](11_work_on_a_shared_checkout/README.md) | An agent edits a checkout, runs a check, and saves the tree. A read-only agent opens that revision in a fresh BEAM. | Docker |
+| [12 Approve one file revision](12_revision_approval/README.md) | An editor applies only the reviewed revision. A conflict requires a fresh read and approval. | Memory |
 
 The integration ladder also has a [Node report agent](../../test/integration/04_sandbox_and_setup/04_01_confine_code_to_approved_files/README.md).
 It accepts one job signal and uses `Realm.exec` to run the program in Docker.
