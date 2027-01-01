@@ -33,12 +33,17 @@ defmodule Jido.Realm.Examples.RevisionApproval.Edit do
   def run(%{path: path, revision: revision, content: bytes}, context) do
     # The host puts only this proposal in the store. Use the grant once,
     # even when the provider reports a conflict.
-    grant = {Map.get(context, :jido_tool_call_id), path, revision, bytes}
+    request = Map.get(context, :review_request)
+    call = Map.get(context, :jido_tool_call_id, :legacy)
 
     allowed =
       Agent.get_and_update(context.reviews, fn
-        {:approved, _id, ^grant} -> {true, :idle}
-        other -> {false, other}
+        {:approved, _id, {^request, id, scope, ^path, ^revision, ^bytes}}
+        when id == call or (scope == :group and call == :legacy) ->
+          {true, :idle}
+
+        other ->
+          {false, other}
       end)
 
     if allowed do
@@ -116,7 +121,8 @@ defmodule Jido.Realm.Examples.RevisionApproval do
         tool_policy: policy()
       })
 
-    AgentServer.submit(server, request, context: Map.put(services, :reviews, reviews))
+    context = Map.merge(services, %{reviews: reviews, review_request: request.id})
+    AgentServer.submit(server, request, context: context)
   end
 
   def present(reviews, store, wait, request) do
@@ -138,7 +144,7 @@ defmodule Jido.Realm.Examples.RevisionApproval do
         diff: diff(before, content)
       }
 
-      grant = {Map.get(match, :tool_call_id), path, revision, content}
+      grant = {match.request_id, id, review.scope, path, revision, content}
 
       Agent.get_and_update(reviews, fn
         :idle -> {{:ok, review}, {:pending, review, match, grant}}

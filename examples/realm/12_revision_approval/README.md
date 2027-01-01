@@ -41,7 +41,9 @@ remove the temporary persistence directory.
 3. `present/4` checks the trusted review event against the pending wait.
    It accepts a single edit to the allowed path. It reads the current
    revision before showing the diff. The host keeps the replacement
-   bytes with the original tool call.
+   bytes with the original tool call ID and request ID. The Action checks the
+   request ID even on older versions that omit the call ID. When Core sends
+   a call ID, that ID must match too.
 4. Authenticate the reviewer before calling `decide/5`. The example
    supplies a test identity. The host checks that the wait is open and
    consumes the stored review once. Changing a displayed field or replaying
@@ -64,7 +66,13 @@ It cannot reuse the denied grant.
 The packaged Jido 3.0.0-beta.3 supports group review only. The host
 accepts only a single edit in that group. Denial stops the request.
 The same tests check the applicable behavior with each version.
-The package keeps its released dependency constraint.
+The package keeps its released dependency constraint. To require continuation
+in a host with a newer Core, run the strict check below. It fails on a
+group-only version.
+
+```sh
+JIDO_REQUIRE_CALL_REVIEW=1 mix test examples/realm/12_revision_approval/example_test.exs
+```
 
 ## Limits
 

@@ -67,6 +67,8 @@ defmodule Jido.Realm.Examples.RevisionApprovalTest do
   test "the host approves the exact proposal once", c do
     review = propose(c, c.first)
     assert review.diff == "-def value, do: 41\n+def value, do: 42\n"
+    %{active_turn_id: turn, waits: [wait]} = Server.status(c.server)
+    match = Enum.find(wait.options, &(&1.name == "approved")).match
     input = %{path: @source, revision: review.revision, content: @updated}
     context = %{reviews: c.reviews, jido_tool_call_id: review.call_id}
     assert {:error, _} = Edit.run(input, context)
@@ -80,6 +82,14 @@ defmodule Jido.Realm.Examples.RevisionApprovalTest do
     assert updated.content == @updated
     refute updated.revision == c.first.revision
     assert {:error, :stale_review} = decide(c, review, :approved)
+    assert {:error, _} = Edit.run(input, Map.put(context, :review_request, match.request_id))
+
+    if review.scope == :call do
+      data = Map.put(match, :actor_id, "maintainer")
+      replay = Jido.Signal.new!("jido.ai.review.approved", data, source: "/host/reviewer")
+      assert {:error, :stale_wait} = Server.call(c.server, replay, resume_wait: {turn, wait.id})
+    end
+
     assert_store(c, updated)
   end
 
@@ -122,11 +132,35 @@ defmodule Jido.Realm.Examples.RevisionApprovalTest do
         assert_received {:model, %{"guide" => %{"content" => @instructions}}}
 
       :group ->
-        # Jido beta.3 stops here. It cannot continue after denial.
+        # A host that requires continuation must check the Core feature explicitly.
+        refute System.get_env("JIDO_REQUIRE_CALL_REVIEW") == "1",
+               "This Core version only supports group review. Use a build with per-call review."
+
         assert %{status: :blocked, reason_code: :review} = result
     end
 
     assert {:error, :stale_review} = decide(c, review, :approved)
+    assert_store(c, c.first)
+  end
+
+  test "an identical edit from a different request or call cannot take the grant", c do
+    input = %{path: @source, revision: c.first.revision, content: @updated}
+
+    for scope <- [:group, :call] do
+      grant =
+        {:approved, "review", {"request", "replace", scope, @source, c.first.revision, @updated}}
+
+      Agent.update(c.reviews, fn _ -> grant end)
+      context = %{reviews: c.reviews, review_request: "request", jido_tool_call_id: "replace"}
+      assert {:error, _} = Edit.run(input, %{context | review_request: "other"})
+      assert {:error, _} = Edit.run(input, %{context | jido_tool_call_id: "other"})
+
+      if scope == :call,
+        do: assert({:error, _} = Edit.run(input, Map.delete(context, :jido_tool_call_id)))
+
+      assert Agent.get(c.reviews, & &1) == grant
+    end
+
     assert_store(c, c.first)
   end
 
