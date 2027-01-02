@@ -65,7 +65,7 @@ defmodule Jido.Realm.Host.Examples.OTPUpgradeTest do
     assert :ok = TargetCoverage.export(target)
     assert %{status: :recovery_required, id: failed_id} = run(session, plan)
 
-    wait_for_restart(target, generation)
+    wait_for_restart(target, pid, generation)
     TargetCoverage.start(target)
 
     assert {:ok, %{controller: %{blocked_by: ^failed_id}, identity: %{release: ~c"1"}}} =
@@ -163,10 +163,16 @@ defmodule Jido.Realm.Host.Examples.OTPUpgradeTest do
     record
   end
 
-  defp wait_for_restart(target, old_generation) do
+  defp wait_for_restart(target, old_pid, old_generation) do
+    # A peer call lost during restart can consume the entire 10-second wait.
+    # Use a short probe until the new counter registers, then reconnect.
     LifecycleSupport.await(
       fn ->
-        with {:ok, ^target} <- OTP.reconnect(target),
+        counter =
+          Sandbox.call(target.sandbox, target.service, :erlang, :whereis, [:counter_server], 250)
+
+        with {:ok, pid} when is_pid(pid) and pid != old_pid <- counter,
+             {:ok, ^target} <- OTP.reconnect(target),
              {:ok, %{identity: %{generation: generation}}} <- OTP.inspect(target) do
           generation != old_generation
         else
