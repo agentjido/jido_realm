@@ -77,7 +77,8 @@ defmodule Jido.Realm.MixProject do
   defp deps do
     [
       # Runtime
-      {:zoi, "0.20.1", override: true},
+      # Drop the override once a jido release accepts zoi ~> 0.20.1 (agentjido/jido#777).
+      {:zoi, "~> 0.20.1", override: true},
       {:splode, "~> 0.3.0"},
       {:jason, "~> 1.4"},
       {:telemetry, "~> 1.0"},
