@@ -1,5 +1,7 @@
 # Migrate from jido_shell and jido_vfs
 
+Current migration guide. Reviewed 2027-01-02.
+
 `jido_realm` now contains `Jido.Shell` and `Jido.VFS`. Replace the standalone
 packages with `jido_realm` alone. Module names, function signatures, error
 structs and session event tuples stay the same, so most code needs no change.
@@ -40,6 +42,47 @@ The command prints nothing once the tree is clean. `jido_workspace` was the
 former name of Realm and depends on both packages, so remove it too. After the
 switch, `mix jido_realm.doctor --lane core` reports `jido_vfs` and `jido_shell`
 as attention items if either application is still present.
+
+## Upgrade to Sprites 0.3 through another dependency
+
+If `mix deps.tree` shows that another library pins Realm before the
+[Shell and VFS merge](https://github.com/agentjido/jido_realm/pull/74),
+upgrade that library first. Forcing only Sprites 0.3.0 onto the old graph
+leaves conflicting Cowlib requirements: the old Realm pins 2.22.x, while
+Gun 2.9.0 needs at least 2.23.0.
+
+1. Choose a version of the parent library that drops the standalone packages
+   and pins Realm at or after the [Sprites upgrade](https://github.com/agentjido/jido_realm/pull/80).
+   Remove your own standalone entries in the same change. If the parent still
+   requires them, stay on the old graph until it migrates. You don't need
+   to install an intermediate Realm revision.
+2. Remove any temporary Realm override once the parent pins the new revision.
+   Drop the Sprites override once all parents accept 0.3. If your app doesn't
+   use the SDK directly, let Realm bring it in.
+3. If your app depends directly on Sprites but only indirectly on Realm,
+   keep the temporary **application** Cowlib override from
+   [#102](https://github.com/agentjido/jido_realm/issues/102):
+
+   ```elixir
+   {:sprites, "~> 0.3.0"},
+   {:cowlib, "~> 2.24.0", override: true}
+   ```
+
+   Sprites 0.3.0 requires Cowlib 2.19.x. In this layout Realm's override
+   sits deeper in the tree. Mix can fetch the locked packages and still
+   reject Cowlib 2.24.0 at compile time. Remove the application override
+   when the locked SDK accepts the Cowlib version required by Gun and the
+   clean build below passes without it. [#77](https://github.com/agentjido/jido_realm/issues/77)
+   tracks the upstream releases and Realm's own override separately.
+4. Run `mix deps.update` with the parent's package name. Check the tree above,
+   review and commit the application lock, then run `mix deps.get --check-locked`
+   and `mix compile` from a clean checkout.
+
+From the Realm checkout, run `bash scripts/check_sprite_consumer.sh` to
+build a consumer with direct Sprites and transitive Realm against Realm's
+lock. It runs the [provider lifecycle tests](../../test/integration/06_provider_lifecycle/06_04_allocate_or_reuse_a_sprite/README.md)
+with a controlled transport. Closing a session must preserve a borrowed
+Sprite and delete an owned one. No Sprite account is needed.
 
 ## Move the configuration to `:jido_realm`
 
