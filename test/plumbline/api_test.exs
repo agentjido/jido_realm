@@ -743,15 +743,15 @@ defmodule Jido.Realm.PublicAPITest do
   end
 
   public_api Jido.Realm.Plugin do
-    @function decode_authoring_data: 2
-    @function encode_authoring_data: 2
-    @function endpoint_kinds: 0
-    @function endpoints: 1
-    @function id: 0
-    @function verify: 2
-    @function verify_connection: 2
-    @function vsn: 0
     @macro realms: 1
+    @spec decode_authoring_data(term(), Jido.Catalog.source()) :: {:error, term()} | {:ok, term()}
+    @spec encode_authoring_data(map(), Jido.Catalog.source()) :: {:error, term()} | {:ok, term()}
+    @spec endpoint_kinds() :: [atom()]
+    @spec endpoints(map()) :: [map()]
+    @spec id() :: String.t()
+    @spec verify(map(), map()) :: :ok | {:error, term()}
+    @spec verify_connection(map(), map()) :: :ok | {:error, term()}
+    @spec vsn() :: pos_integer()
   end
 
   public_api Jido.Realm.Preview do
